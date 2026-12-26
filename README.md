@@ -2,9 +2,10 @@
 
 **One person. A whole AI engineering team.**
 
-Kairen is an open source control center for AI agents that build software. You
-say what you want; a team of agents specifies it, codes it, tests it, reviews
-it and merges it, on all your projects at once. You keep the decisions.
+Kairen is a control center for AI agents that build software: SaaS, mobile
+apps, APIs, websites. You say what you want; a team of agents specifies it,
+codes it, tests it, reviews it and merges it, on all your projects at once. You
+keep the decisions.
 
 [Install Kairen](docs/getting-started.md) · [How it works](#how-it-works) · [KNR Platforms](https://knrplatforms.com)
 
@@ -128,13 +129,20 @@ If Kairen is useful to you, a star helps other people find it.
 
 ## License
 
-Copyright © 2026 Nathanael Regnier. Licensed under the
-[GNU Affero General Public License, version 3](LICENSE) (AGPL-3.0-only).
+Copyright © 2026 Nathanael Regnier. The source is public under the
+[PolyForm Noncommercial License 1.0.0](LICENSE).
 
-In short, and without replacing the license: you may use, change and share
-Kairen, at work too. If you share it, modified or not, pass on its source and
-this license. If you let other people use a modified one over a network, offer
-them its source.
+In short, and without replacing the license:
+
+- **Free** for any noncommercial purpose: personal projects, study, research,
+  charities, schools, public institutions. You may change Kairen and share your
+  version, with this license and its notice.
+- **A commercial license is needed** for the rest: selling Kairen or a service
+  based on it, using it at work in a company, or building a product you sell
+  with it. Write to [contact@knrplatforms.com](mailto:contact@knrplatforms.com).
+
+The first versions in this repository were published under the AGPL-3.0, and
+those versions stay under it.
 
 The license covers the code. It does not give the right to present another
 product as Kairen or Veqi, or as endorsed by their author: give a fork its own

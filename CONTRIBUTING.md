@@ -35,9 +35,10 @@ credited in the commit.
 By opening a pull request, you state that:
 
 - you wrote the contribution, or have the right to submit it;
-- it is licensed under [AGPL-3.0-only](LICENSE), like the rest of Kairen;
+- it is licensed under [PolyForm Noncommercial 1.0.0](LICENSE), like the rest
+  of Kairen;
 - you also allow Kairen's maintainer to distribute it under other terms,
   commercial ones included. You keep your copyright.
 
-The last point lets the maintainer offer Kairen under a second license one
-day. The versions published under the AGPL stay under it.
+The last point lets the maintainer sell commercial licenses to Kairen, your
+contribution included.

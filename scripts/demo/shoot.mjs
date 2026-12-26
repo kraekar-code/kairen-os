@@ -3,11 +3,14 @@
  *
  *   AUTH_SECRET=<the server's> node scripts/demo/shoot.mjs <http://localhost:port> <output folder> [screen …]
  *
+ * Named only, the `film-…` screens shoot the material of a film:
+ * Veqi's face frame by frame, and pieces of the interface at 3x.
+ *
  * Playwright must be installed. Veqi's conversations and its call are played
  * by the browser below, not by a model: the interface is the real one, the
  * words are invented, and no key or paid call is involved.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { encode } from "next-auth/jwt";
@@ -21,20 +24,20 @@ if (!origin || !out || !secret) {
 }
 mkdirSync(out, { recursive: true });
 
-const FERN = "/projects/fernhouse";
+const MAIN = "/projects/billquilt";
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const SCREENS = {
   dashboard: { path: "/" },
   factory: { path: "/", act: (page) => scrollTo(page, "AI Factory") },
   hq: { path: "/office", wait: 7000, act: (page) => page.getByText("Drag to pan").evaluate((hint) => hint.remove()) },
-  project: { path: FERN },
-  missions: { path: `${FERN}/missions` },
-  mission: { path: `${FERN}/missions/48` },
-  "mission-live": { path: `${FERN}/missions/48`, act: (page) => scrollTo(page, "Watering reminders that follow the weather") },
-  merge: { path: `${FERN}/merge-queue` },
-  explore: { path: `${FERN}/explore/12`, act: (page) => scrollTo(page, "Should Fernhouse have a paid plan?") },
-  releases: { path: `${FERN}/releases` },
+  project: { path: MAIN },
+  missions: { path: `${MAIN}/missions` },
+  mission: { path: `${MAIN}/missions/48` },
+  "mission-live": { path: `${MAIN}/missions/48`, act: (page) => scrollTo(page, "Stripe subscriptions with a free trial") },
+  merge: { path: `${MAIN}/merge-queue` },
+  explore: { path: `${MAIN}/explore/12`, act: (page) => scrollTo(page, "Which plans should Billquilt sell?") },
+  releases: { path: `${MAIN}/releases` },
   agents: { path: "/agents" },
   team: { path: "/agents", size: { width: 1440, height: 1500 } },
   costs: { path: "/costs" },
@@ -42,13 +45,68 @@ const SCREENS = {
   voice: { path: "/?veqi=focus:demo-0001", call: true, act: startCall },
   face: { path: "/?veqi=focus:demo-0001", size: { width: 1700, height: 1750 }, call: true, act: startCall },
   "phone-dashboard": { path: "/", size: PHONE },
-  "phone-mission": { path: `${FERN}/missions/48`, size: PHONE },
+  "phone-mission": { path: `${MAIN}/missions/48`, size: PHONE },
   "phone-factory": { path: "/", size: PHONE, act: (page) => scrollTo(page, "AI Factory") },
-  "phone-live": { path: `${FERN}/missions/48`, size: PHONE, act: (page) => scrollTo(page, "Watering reminders that follow the weather") },
-  "phone-attention": { path: FERN, size: PHONE, act: (page) => scrollTo(page, "Needs your attention") },
-  "phone-explore": { path: `${FERN}/explore/12`, size: PHONE, act: (page) => scrollTo(page, "Should Fernhouse have a paid plan?") },
+  "phone-live": { path: `${MAIN}/missions/48`, size: PHONE, act: (page) => scrollTo(page, "Stripe subscriptions with a free trial") },
+  "phone-attention": { path: MAIN, size: PHONE, act: (page) => scrollTo(page, "Needs your attention") },
+  "phone-explore": { path: `${MAIN}/explore/12`, size: PHONE, act: (page) => scrollTo(page, "Which plans should Billquilt sell?") },
   "phone-veqi": { path: "/?veqi=focus:demo-0001", size: PHONE, wait: 2500 },
 };
+
+const PART = { width: 620, height: 1100 };
+const FILM = {
+  "film-face": { path: "/?veqi=focus:demo-0001", size: { width: 1700, height: 1750 }, call: true, act: filmFace },
+  "film-rows": { path: "/", size: PART, scale: 3, act: (page) => shootParts(page, "row", page.locator("section,div,li,a").filter({ hasText: /^#\d+/ })) },
+  "film-attention": { path: MAIN, size: { width: 480, height: 1100 }, scale: 3, act: (page) => shootParts(page, "attention", page.locator("section").filter({ has: page.getByRole("heading", { name: "Needs your attention" }) })) },
+  "film-proposal": { path: "/?veqi=focus:demo-0001", size: { width: 480, height: 1100 }, scale: 3, wait: 2500, act: (page) => shootParts(page, "proposal", page.getByText("Proposed mission").locator("..")) },
+};
+
+/** One picture per element the locator finds. */
+async function shootParts(page, name, parts) {
+  await page.addStyleTag({ content: "*{animation:none!important;transition:none!important}" });
+  const theme = await page.evaluate(() => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const count = await parts.count();
+  console.log(name, theme, count);
+  for (let index = 0; index < Math.min(count, 8); index += 1) await parts.nth(index).screenshot({ path: path.join(out, `film-${name}-${index}-${theme}.png`) });
+}
+
+const FACE_FRAMES = 300;
+/** In the page: time stops for the animation, and moves 1/30 s each time `__step` is called. Veqi is silent for the first 4.5 s, then speaks. */
+function stopTime() {
+  const realFrame = window.requestAnimationFrame.bind(window);
+  const realNow = performance.now.bind(performance);
+  const waiting = [];
+  let now = 0;
+  let start = 0;
+  window.requestAnimationFrame = (callback) => (start ? waiting.push(callback) : realFrame((time) => (start ? waiting.push(callback) : callback(time))));
+  performance.now = () => (start ? now : realNow());
+  const hear = AnalyserNode.prototype.getFloatTimeDomainData;
+  AnalyserNode.prototype.getFloatTimeDomainData = function (samples) {
+    if (!start) return hear.call(this, samples);
+    const t = (now - start) / 1000 - 4.5;
+    const syllables = Math.max(0, Math.sin(t * 15)) * 0.6 + Math.max(0, Math.sin(t * 9.3 + 1)) * 0.4;
+    const phrase = Math.sin(t * 2.1) > -0.75 ? 1 : 0;
+    samples.fill(t > 0 ? 0.012 + 0.19 * syllables * phrase : 0);
+  };
+  window.__stop = () => (start = now = realNow());
+  window.__step = () => {
+    now += 1000 / 30;
+    for (const callback of waiting.splice(0)) callback(now);
+  };
+}
+async function filmFace(page) {
+  await startCall(page);
+  await page.evaluate(() => window.__stop());
+  await page.waitForTimeout(100);
+  mkdirSync(path.join(out, "face"), { recursive: true });
+  for (let first = 0; first < FACE_FRAMES; first += 10) {
+    const frames = await page.evaluate(() => {
+      const canvas = [...document.querySelectorAll("canvas")].sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      return Array.from({ length: 10 }, () => (window.__step(), canvas.toDataURL("image/jpeg", 0.9)));
+    });
+    frames.forEach((frame, index) => writeFileSync(path.join(out, "face", `${String(first + index).padStart(3, "0")}.jpg`), Buffer.from(frame.split(",")[1], "base64")));
+  }
+}
 
 /** Opens the spoken conversation and waits for Veqi's voice. */
 async function startCall(page) {
@@ -66,16 +124,16 @@ async function scrollTo(page, heading) {
 
 const minutes = (count) => new Date(Date.now() - count * 60_000).toISOString();
 const CONVERSATIONS = [
-  ["focus:demo-0001", "Morning round", "Fernhouse is the one waiting for you.", 2, ["fernhouse"], true],
-  ["focus:demo-0002", "Pantrio's onboarding", "Three screens are enough.", 95, ["pantrio"], false],
-  ["focus:demo-0003", "Names for the hiking app", "Trailmint reads well aloud.", 1500, ["trailmint"], false],
+  ["focus:demo-0001", "Morning round", "Billquilt is the one waiting for you.", 2, ["billquilt"], true],
+  ["focus:demo-0002", "Gymlark's onboarding", "Three screens are enough.", 95, ["gymlark"], false],
+  ["focus:demo-0003", "Pricing for the help desk", "Per seat reads better than per ticket.", 1500, ["deskori"], false],
   ["focus:demo-0004", "What did we ship this week?", "Seventeen missions, across four projects.", 2900, [], false],
 ].map(([id, title, preview, age, projects, pinned]) => ({ id, title, preview, updatedAt: minutes(age), createdAt: minutes(age + 20), pinned, projects, answering: false, unread: false, awaiting: false, failed: false }));
 const THREAD = [
   { id: "m1", role: "user", content: "Morning Veqi. Where are we?", createdAt: minutes(6), proposals: [] },
-  { id: "m2", role: "assistant", createdAt: minutes(6), proposals: [], content: "Good morning. Your agents are working on **four projects**, and two things wait for you:\n\n- **Fernhouse**: *Share a plant's care with a friend* passed QA and review. It merges when you approve it.\n- **Pantrio**: should an allergy hide a recipe, or show it with a warning?\n\nThe weather reminders are being built right now, 2 of 5 steps done." },
-  { id: "m3", role: "user", content: "Hide them. And I'd like people to get a photo diary of each plant.", createdAt: minutes(2), proposals: [] },
-  { id: "m4", role: "assistant", createdAt: minutes(2), content: "I'll note *hide the recipe* for Pantrio. For the photo diary, here is the mission I would open:", proposals: [{ project: "fernhouse", proposal: { kind: "mission", title: "Photo diary for each plant", request: "Let people add a dated photo to a plant and see its growth over time. Photos stay private to the account." } }] },
+  { id: "m2", role: "assistant", createdAt: minutes(6), proposals: [], content: "Good morning. Your agents are working on **four projects**, and two things wait for you:\n\n- **Billquilt**: *Team workspaces with roles* passed QA and review. It merges when you approve it.\n- **Gymlark**: sync health data in the background, or when the app opens?\n\nThe Stripe subscriptions are being built right now, 2 of 5 steps done." },
+  { id: "m3", role: "user", content: "In the background. And I'd like customers to get real-time notifications.", createdAt: minutes(2), proposals: [] },
+  { id: "m4", role: "assistant", createdAt: minutes(2), content: "I'll note *in the background* for Gymlark. For the notifications, here is the mission I would open:", proposals: [{ project: "billquilt", proposal: { kind: "mission", title: "Real-time notifications in the app", request: "Tell people at once when an invoice is viewed or paid, in the app and by email. Each person chooses what they receive." } }] },
 ];
 
 /** In the page: answers Veqi's call from a second peer connection, with a hummed tone for a voice. */
@@ -118,12 +176,13 @@ const token = await encode({ token: { name: "Alex Martin", email: "alex@example.
 const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
 
 async function shoot(name, theme) {
-  const screen = SCREENS[name];
-  const context = await browser.newContext({ viewport: screen.size ?? DESK, deviceScaleFactor: 2, colorScheme: theme, timezoneId, permissions: ["microphone"], ...(screen.size === PHONE ? { isMobile: true, hasTouch: true } : {}) });
+  const screen = SCREENS[name] ?? FILM[name];
+  const context = await browser.newContext({ viewport: screen.size ?? DESK, deviceScaleFactor: screen.scale ?? 2, colorScheme: theme, timezoneId, permissions: ["microphone"], ...(screen.size === PHONE ? { isMobile: true, hasTouch: true } : {}) });
   await context.addCookies([{ name: cookie, value: token, url: origin }]);
   await context.route("**/api/veqi/focus/conversations", (route) => route.fulfill({ json: { conversations: CONVERSATIONS } }));
   await context.route("**/api/veqi/focus/conversations/**", (route) => route.fulfill({ json: { conversation: CONVERSATIONS[0], messages: THREAD } }));
   if (screen.call) await context.addInitScript(playCall);
+  if (name === "film-face") await context.addInitScript(stopTime);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -136,7 +195,7 @@ async function shoot(name, theme) {
   await context.close();
 }
 
-const jobs = (only.length ? only : Object.keys(SCREENS)).flatMap((name) => ["light", "dark"].map((theme) => [name, theme]));
+const jobs = (only.length ? only : Object.keys(SCREENS)).flatMap((name) => (name === "film-face" ? ["dark"] : ["light", "dark"]).map((theme) => [name, theme]));
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) await shoot(...job);
 }));
