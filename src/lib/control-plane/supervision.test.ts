@@ -87,6 +87,10 @@ test("work pushed without a pull request gets its pull request", () => {
   assert.equal(superviseHandOver({ ...finished, branch: "kairen/pr-2" }, context(10, { hasPullRequest: true })).kind, "wait");
   // Finished with nothing pushed.
   assert.equal(superviseHandOver(observation({ health: "finished" }), context(10)).kind, "hand_over_again");
+  // Stopped midway in the project's repository (its spending limit): what it pushed is validated, not paid for again.
+  const stopped = observation({ health: "failed", branch: "claude/issue-1-x", commits: [COMMIT] });
+  assert.equal(superviseHandOver(stopped, context(10)).kind, "open_pull_request");
+  assert.equal(superviseHandOver({ ...stopped, runner: "acme/kairen" }, context(10)).kind, "hand_over_again");
   // Out of automatic hand-overs, the question offers the branch.
   const failed = superviseHandOver(observation({ health: "failed", branch: "claude/issue-1-x", commits: [COMMIT] }), context(10, { attempt: 2 }));
   assert.deepEqual(failed.kind === "ask" ? failed.branch : undefined, "claude/issue-1-x");

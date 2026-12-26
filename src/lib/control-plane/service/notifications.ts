@@ -6,7 +6,7 @@ import { dispatchTelegramNotifications } from "../channels/telegram-notification
 import { type Mission, MISSION_STATUSES, type Notification, type UsageOutcome, type UsageTarget } from "../domain/types";
 import { listNotifications, markResolvedNotificationsRead, type NotificationList, syncNotifications } from "../notifications";
 import { PlanPendingError } from "../plan-tasks";
-import { pushNotifications } from "../push";
+import { isPushServiceUrl, pushNotifications } from "../push";
 import { ReleaseService } from "./releases";
 import { PLAN_COMMANDS, type PlanCommand, ValidationError } from "./shared";
 
@@ -155,6 +155,7 @@ export class ControlService extends ReleaseService {
     if (!this.push) return false;
     const { endpoint, p256dh, auth } = subscription;
     if (!endpoint || !p256dh || !auth) throw new ValidationError("The push subscription is incomplete", "subscription");
+    if (this.repositoryAccess && !isPushServiceUrl(endpoint)) throw new ValidationError("This browser's push service is not supported", "subscription");
     await this.store.savePushSubscription({ id: this.newId(), ownerId, endpoint, p256dh, auth, createdAt: this.now() });
     return true;
   }

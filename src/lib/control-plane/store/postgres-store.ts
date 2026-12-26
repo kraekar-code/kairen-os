@@ -1,3 +1,4 @@
+import type { GitHubIdentity } from "../github/access";
 import { extensionSchema } from "@/extensions/registry";
 import { type DataMigration, migrateSchema } from "@/lib/council/schema-migration";
 import type { SqlClient } from "@/lib/council/sql";
@@ -1170,6 +1171,33 @@ export class PostgresControlStore implements ControlStore {
   }
 
   // ----- AI connection and plan tasks ----------------------------------------
+
+  async getGitHubIdentity(ownerId: string): Promise<GitHubIdentity | undefined> {
+    const rows = await (await this.sql()).query<DataRow>(`SELECT data FROM kairen_github_identities WHERE owner_id = $1`, [ownerId]);
+    return rows[0] ? decode<GitHubIdentity>(rows[0].data) : undefined;
+  }
+
+  async saveGitHubIdentity(ownerId: string, identity: GitHubIdentity): Promise<void> {
+    await (await this.sql()).query(`INSERT INTO kairen_github_identities (owner_id, data) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO UPDATE SET data = EXCLUDED.data`, [ownerId, encode(identity)]);
+  }
+
+  async deleteGitHubIdentity(ownerId: string): Promise<void> {
+    await (await this.sql()).query(`DELETE FROM kairen_github_identities WHERE owner_id = $1`, [ownerId]);
+  }
+
+  async listAccountAiConnections(): Promise<{ ownerId: string; record: AiConnectionRecord }[]> {
+    const rows = await (await this.sql()).query<DataRow & { owner_id: string }>(`SELECT owner_id, data FROM kairen_account_ai_connections`);
+    return rows.map((row) => ({ ownerId: row.owner_id, record: decode<AiConnectionRecord>(row.data) }));
+  }
+
+  async getAccountAiConnection(ownerId: string): Promise<AiConnectionRecord | undefined> {
+    const rows = await (await this.sql()).query<DataRow>(`SELECT data FROM kairen_account_ai_connections WHERE owner_id = $1`, [ownerId]);
+    return rows[0] ? decode<AiConnectionRecord>(rows[0].data) : undefined;
+  }
+
+  async saveAccountAiConnection(ownerId: string, record: AiConnectionRecord): Promise<void> {
+    await (await this.sql()).query(`INSERT INTO kairen_account_ai_connections (owner_id, data) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO UPDATE SET data = EXCLUDED.data`, [ownerId, encode(record)]);
+  }
 
   async getAiConnection(): Promise<AiConnectionRecord | undefined> {
     const rows = await (await this.sql()).query<DataRow>(`SELECT data FROM kairen_ai_connection WHERE id = 'default'`);

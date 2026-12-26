@@ -1385,7 +1385,7 @@ test("a new project stores no team of its own: it reads its owner's, the default
   const stored = (harness.store as unknown as { projects: Map<string, Project> }).projects.get(project.id)!;
   assert.deepEqual(stored.team, []);
   const initial = await harness.service.ownerTeam(OWNER);
-  assert.deepEqual(initial.team, defaultTeam(harness.agents.agents()));
+  assert.deepEqual(initial.team, defaultTeam(harness.agents.agents(OWNER)));
   assert.deepEqual(project.team, initial.team);
 
   const saved = await harness.service.updateTeam(OWNER, simulationTeam({ developer: "simulation" }));

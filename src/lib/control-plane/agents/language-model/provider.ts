@@ -184,7 +184,7 @@ export function createLanguageModelProvider(gateway: ModelGateway, options: Lang
   ): Promise<GatewayModelResponse<T>> {
     if (!context.model) throw new AgentOutputError("No model is configured for this agent");
     // A model that takes no effort level would reject the call; it runs at its default instead.
-    const effort = context.assignment.effort && gateway.registry.get(context.model)?.capabilities.reasoningEffort ? context.assignment.effort : undefined;
+    const effort = context.assignment.effort && gateway.registryFor(context.project.ownerId).get(context.model)?.capabilities.reasoningEffort ? context.assignment.effort : undefined;
     const ceiling = request.maxOutputTokens ?? options.maxOutputTokens ?? 4000;
     const ask = (model: string, escalatedFrom?: string) => gateway.invoke<T>(model, {
       system: withSeatInstructions(request.system, context.assignment),
@@ -210,7 +210,7 @@ export function createLanguageModelProvider(gateway: ModelGateway, options: Lang
     try {
       return await ask(context.model);
     } catch (error) {
-      const stronger = isUnusableAnswer(error) && !context.signal?.aborted ? escalationModel(gateway.registry, context.model) : undefined;
+      const stronger = isUnusableAnswer(error) && !context.signal?.aborted ? escalationModel(gateway.registryFor(context.project.ownerId), context.model) : undefined;
       if (!stronger) throw error;
       return ask(stronger, context.model);
     }

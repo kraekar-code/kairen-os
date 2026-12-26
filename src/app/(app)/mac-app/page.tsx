@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Card, CardHeader, EmptyState, ExternalLink, PageHeader, WorkingDot, buttonClass, cx, relativeTime } from "@/components/control/ui";
 import { macAppBuildPlan, type MacAppStatus } from "@/lib/desktop/mac-app";
+import { separateAccounts } from "@/lib/accounts";
 import { macAppReleasesFromEnv } from "@/lib/desktop/mac-app-runtime";
 import { currentUser, requestNow } from "../data";
 
@@ -29,6 +31,7 @@ export default async function MacAppPage({ searchParams }: PageProps<"/mac-app">
   const now = requestNow();
   const build = (await searchParams).build;
   const notice = typeof build === "string" ? BUILD_NOTICES[build] : undefined;
+  if (separateAccounts()) notFound();
   const releases = macAppReleasesFromEnv();
   let status: MacAppStatus | undefined;
   let failed = false;
@@ -45,7 +48,7 @@ export default async function MacAppPage({ searchParams }: PageProps<"/mac-app">
 
   return (
     <div className="space-y-4 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <PageHeader eyebrow="Kairen for macOS" title="Mac app" description="Kairen in its own window, with the menu bar, ⌥⌘K for a quick idea and the unread count on the Dock. The app loads this site, so web releases reach it without a new download; a new build of the app is offered in the app itself." />
+      <PageHeader eyebrow="Kairen for macOS" title="Mac app" beta description="Kairen in its own window, with the menu bar, ⌥⌘K for a quick idea and the unread count on the Dock. The app loads this site, so web releases reach it without a new download; a new build of the app is offered in the app itself." />
 
       {notice ? (
         <p role="status" className={cx("rounded-xl px-4 py-3 text-sm", notice.tone === "danger" ? "bg-danger-soft text-danger-strong" : "bg-info-soft text-info-strong")}>

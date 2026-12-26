@@ -1,3 +1,4 @@
+import type { GitHubIdentity } from "../github/access";
 import type { AgencyProfile } from "../domain/agency";
 import type { AiConnectionRecord, PlanTask } from "../domain/ai";
 import { isIntegrated } from "../domain/mission-machine";
@@ -57,6 +58,8 @@ export class MemoryControlStore implements ControlStore {
   protected modelCalls: ModelCall[] = [];
   protected branchEvents: BranchEvent[] = [];
   protected aiConnection: AiConnectionRecord | undefined;
+  protected accountAiConnections = new Map<string, AiConnectionRecord>();
+  protected githubIdentities = new Map<string, GitHubIdentity>();
   protected planTasks = new Map<string, PlanTask>();
   /** By endpoint. */
   protected pushSubscriptions = new Map<string, PushSubscriptionRecord>();
@@ -110,6 +113,8 @@ export class MemoryControlStore implements ControlStore {
       modelCalls: this.modelCalls,
       branchEvents: this.branchEvents,
       aiConnections: this.aiConnection ? [this.aiConnection] : [],
+      accountAiConnections: [...this.accountAiConnections].map(([ownerId, record]) => ({ ownerId, record })),
+      githubIdentities: [...this.githubIdentities].map(([ownerId, identity]) => ({ ownerId, identity })),
       planTasks: [...this.planTasks.values()],
     };
   }
@@ -155,6 +160,8 @@ export class MemoryControlStore implements ControlStore {
     this.modelCalls = snapshot.modelCalls ?? [];
     this.branchEvents = snapshot.branchEvents ?? [];
     this.aiConnection = snapshot.aiConnections?.[0];
+    this.accountAiConnections = new Map((snapshot.accountAiConnections ?? []).map(({ ownerId, record }) => [ownerId, record]));
+    this.githubIdentities = new Map((snapshot.githubIdentities ?? []).map(({ ownerId, identity }) => [ownerId, identity]));
     this.planTasks = new Map((snapshot.planTasks ?? []).map((task) => [task.id, task]));
   }
 
@@ -950,6 +957,35 @@ export class MemoryControlStore implements ControlStore {
     this.backlogJobs.set(job.id, clone({ ...job, status: "pending" }));
     this.changed();
     return { job: clone(this.backlogJobs.get(job.id)!), created: true };
+  }
+
+  async getGitHubIdentity(ownerId: string): Promise<GitHubIdentity | undefined> {
+    const identity = this.githubIdentities.get(ownerId);
+    return identity && clone(identity);
+  }
+
+  async saveGitHubIdentity(ownerId: string, identity: GitHubIdentity): Promise<void> {
+    this.githubIdentities.set(ownerId, clone(identity));
+    this.changed();
+  }
+
+  async deleteGitHubIdentity(ownerId: string): Promise<void> {
+    this.githubIdentities.delete(ownerId);
+    this.changed();
+  }
+
+  async listAccountAiConnections(): Promise<{ ownerId: string; record: AiConnectionRecord }[]> {
+    return [...this.accountAiConnections].map(([ownerId, record]) => ({ ownerId, record: clone(record) }));
+  }
+
+  async getAccountAiConnection(ownerId: string): Promise<AiConnectionRecord | undefined> {
+    const record = this.accountAiConnections.get(ownerId);
+    return record && clone(record);
+  }
+
+  async saveAccountAiConnection(ownerId: string, record: AiConnectionRecord): Promise<void> {
+    this.accountAiConnections.set(ownerId, clone(record));
+    this.changed();
   }
 
   async getAiConnection(): Promise<AiConnectionRecord | undefined> {

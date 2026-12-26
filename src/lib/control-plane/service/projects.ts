@@ -9,6 +9,7 @@ import { isValidVersion } from "../domain/release";
 import { AGENT_EFFORTS, AGENT_ROLES, type AgentEffort, type AgentRole, BUSINESS_CONTEXT_FIELD_MAX_CHARS, BUSINESS_STAGES, type BusinessContext, type CommunicationPreferences, type CoreProjectSettings, DEVELOPER_BILLINGS, MISSION_TRACKS, type MissionTrack, type OwnerTeam, PATCH_RELEASE_CADENCES, patchReleaseCadenceOf, type Project, PROJECT_IMAGE_FIELD, type ProjectImageKind, type ProjectSettings, provisioningOf, SEAT_INSTRUCTIONS_MAX_CHARS, type TeamAssignment } from "../domain/types";
 import { bootstrapRepository, INITIAL_README_PATH, type RepositoryBootstrap } from "../github/bootstrap";
 import type { DeveloperSetup } from "../github/developer-setup";
+import type { SetupInspection } from "../github/setup-check";
 import type { RepositoryCreation } from "../github/repository-creation";
 import type { CommandResult } from "../orchestrator";
 import { type ProvisioningResult, provisionProject as runProvisioning, VERCEL_NOT_CONFIGURED } from "../provisioning";
@@ -85,7 +86,7 @@ export function slugFromName(name: string): string {
 export function parseRepository(value: string): { owner: string; name: string } | undefined {
   const trimmed = value.trim().replace(/\.git$/, "").replace(/\/+$/, "");
   const match = /^(?:https?:\/\/github\.com\/|git@github\.com:)?([A-Za-z0-9-]{1,39})\/([A-Za-z0-9._-]{1,100})$/.exec(trimmed);
-  return match ? { owner: match[1], name: match[2] } : undefined;
+  return match && !/^\.{1,2}$/.test(match[2]) ? { owner: match[1], name: match[2] } : undefined;
 }
 
 function cleanUrl(value: string | undefined, field: string): string | undefined {
@@ -165,6 +166,15 @@ function clampInteger(value: number | undefined, min: number, max: number, fallb
   return Math.min(max, Math.max(min, Math.trunc(value)));
 }
 
+/** What the project's setup page shows: the repository's state, or why it cannot be read. */
+export interface DeveloperSetupView {
+  project: Project;
+  inspection?: SetupInspection;
+  problem?: string;
+  /** Where to install Kairen's GitHub App, when the repository cannot be read. */
+  installUrl?: string;
+}
+
 /** Projects, their repository, team and provisioning. */
 export abstract class ProjectService extends AgencyService {
   // Defined further down the chain.
@@ -204,6 +214,7 @@ export abstract class ProjectService extends AgencyService {
   /** The project joins its owner's team (`ownerTeam`): it stores none of its own. */
   async createProject(ownerId: string, input: ProjectInput): Promise<Project> {
     const fields = this.normalizeProjectInput(input);
+    if (fields.repository) await this.requireRepository(ownerId, fields.repository);
     const creation = input.createRepository ? await this.createRepositoryOnGitHub(fields.repository, fields.description || fields.name) : undefined;
     const at = this.now();
     const project: Project = {
@@ -250,9 +261,18 @@ export abstract class ProjectService extends AgencyService {
     return project;
   }
 
+  /** With separate accounts, refuses a repository this person cannot write to on GitHub, or that does not exist yet. */
+  async requireRepository(ownerId: string, repository: { owner: string; name: string }): Promise<void> {
+    if (!this.repositoryAccess) return;
+    const refusal = await this.repositoryAccess.refusal(ownerId, repository, { fresh: true }).catch(errorMessage);
+    if (refusal) throw new ValidationError(`${refusal}. A new repository is created on GitHub first, empty`, "repository");
+  }
+
   /** Creates the project's repository on GitHub before anything reads it; GitHub's refusal is the form's error, and no project is saved. */
   private async createRepositoryOnGitHub(repository: Project["repository"], description: string): Promise<RepositoryCreation> {
     if (!repository) throw new ValidationError("Name the repository to create, as owner/name", "repository");
+    // With separate accounts Kairen cannot tell who may create one: it was checked, so it exists already.
+    if (this.repositoryAccess) return { status: "exists" };
     if (!this.repositoryCreator) throw new ValidationError("Kairen has no GitHub access to create a repository: connect the Kairen GitHub App or a token first", "repository");
     try {
       return await this.repositoryCreator.create({ owner: repository.owner, name: repository.name, description });
@@ -275,6 +295,7 @@ export abstract class ProjectService extends AgencyService {
     if (linked && linked.owner.toLowerCase() === parsed.owner.toLowerCase() && linked.name.toLowerCase() === parsed.name.toLowerCase()) return project;
     if (linked) throw new ValidationError(`${project.name} is already linked to ${linked.owner}/${linked.name}`, "repository");
     const ref = { ...parsed, defaultBranch: "main" };
+    await this.requireRepository(ownerId, ref);
     const creation = await this.createRepositoryOnGitHub(ref, project.description || project.name);
     const saved = await this.store.updateProject({ ...project, repository: ref, updatedAt: this.now() });
     await this.recordRepositoryCreation(saved, creation);
@@ -337,6 +358,7 @@ export abstract class ProjectService extends AgencyService {
     const fields = this.normalizeProjectInput({ ...input, slug: input.slug ?? project.slug });
     // Only a repository the project did not have yet is created: saving the settings again creates nothing.
     const newRepository = fields.repository && (fields.repository.owner !== project.repository?.owner || fields.repository.name !== project.repository?.name);
+    if (fields.repository && newRepository) await this.requireRepository(ownerId, fields.repository);
     const creation = input.createRepository && newRepository ? await this.createRepositoryOnGitHub(fields.repository, fields.description || fields.name) : undefined;
     const designSystemPath = input.designSystemPath === undefined ? designSystemPathOf(project) : normalizeDesignSystemPath(input.designSystemPath);
     if (!designSystemPath) throw new ValidationError("Use a directory of the repository, like design/", "designSystemPath");
@@ -518,10 +540,10 @@ export abstract class ProjectService extends AgencyService {
    * without a repository halts on its seat when a mission reaches it.
    */
   /** `saved`: the team it replaces. A seat it leaves unchanged may stay on an agent whose API key is gone: that must not refuse a change to another seat. */
-  private validateTeam(team: TeamAssignment[], saved: readonly TeamAssignment[] = []): TeamAssignment[] {
-    const agents = this.agents.agents();
+  private validateTeam(ownerId: string, team: TeamAssignment[], saved: readonly TeamAssignment[] = []): TeamAssignment[] {
+    const agents = this.agents.agents(ownerId);
     // Veqi answers on the owner's own keys, whoever pays for the missions.
-    const live = this.agents.liveAgents();
+    const live = this.agents.liveAgents(ownerId);
     const result: TeamAssignment[] = [];
     for (const role of AGENT_ROLES) {
       const seat = team.find((assignment) => assignment.role === role);
@@ -574,7 +596,7 @@ export abstract class ProjectService extends AgencyService {
     const stored = await this.store.getOwnerTeam(ownerId);
     if (stored) return stored;
     try {
-      return await this.store.saveOwnerTeam({ ownerId, team: defaultTeam(this.agents.agents()), updatedAt: this.now(), revision: 0 });
+      return await this.store.saveOwnerTeam({ ownerId, team: defaultTeam(this.agents.agents(ownerId)), updatedAt: this.now(), revision: 0 });
     } catch (error) {
       if (!(error instanceof RevisionConflictError)) throw error;
       const saved = await this.store.getOwnerTeam(ownerId);
@@ -598,14 +620,14 @@ export abstract class ProjectService extends AgencyService {
       const communication = seat.communication ?? stored?.communication;
       return { ...seat, ...(instructions !== undefined ? { instructions } : {}), ...(communication ? { communication } : {}) };
     });
-    const validated = this.validateTeam(merged, current.team);
+    const validated = this.validateTeam(ownerId, merged, current.team);
     return this.store.saveOwnerTeam({ ownerId, team: validated, updatedAt: this.now(), revision: current.revision });
   }
 
   /** Veqi's conversation model, from Veqi's settings: its seat on the team, created when the team has none. */
   async updateVeqiModel(ownerId: string, agentId: string, model: string, revision: number): Promise<OwnerTeam> {
     const { team } = await this.teamEditor(ownerId);
-    const agent = this.agents.liveAgents().find((candidate) => candidate.id === agentId && candidate.roles.includes("assistant") && candidate.kind === "language_model");
+    const agent = this.agents.liveAgents(ownerId).find((candidate) => candidate.id === agentId && candidate.roles.includes("assistant") && candidate.kind === "language_model");
     if (!agent) throw new ValidationError("Choose the model Veqi answers on", "model");
     if (!agent.available) throw new ValidationError(`${agent.label} is unavailable: ${agent.reason ?? "not configured"}`, "model");
     if (!agent.models.some((option) => option.id === model)) throw new ValidationError(`${agent.label} has no such model here`, "model");
@@ -623,8 +645,8 @@ export abstract class ProjectService extends AgencyService {
     if (!team.some((seat) => seat.agentId === "simulation")) return 0;
     // Veqi's seat needs a key of its own: on the plan without one, it stays as it is.
     const defaults = [
-      ...defaultTeam(this.agents.agents()).filter((seat) => seat.role !== "assistant"),
-      ...defaultTeam(this.agents.liveAgents()).filter((seat) => seat.role === "assistant"),
+      ...defaultTeam(this.agents.agents(ownerId)).filter((seat) => seat.role !== "assistant"),
+      ...defaultTeam(this.agents.liveAgents(ownerId)).filter((seat) => seat.role === "assistant"),
     ].filter((seat) => seat.agentId !== "simulation");
     const taken = (role: AgentRole) => defaults.find((seat) => seat.role === role);
     const next = team.map((seat) => (seat.agentId === "simulation" ? (taken(seat.role) ?? seat) : seat));
@@ -734,6 +756,49 @@ export abstract class ProjectService extends AgencyService {
     } catch (error) {
       return { ok: false, message: errorMessage(error) };
     }
+  }
+
+  /** Whether the project's Developer works in its own repository, so that its owner has something to set up there. */
+  hasDeveloperSetup(project: Project): boolean {
+    if (!this.githubStatus(project).connected) return false;
+    const developer = this.agents.resolve(project, "developer");
+    return developer.ok && Boolean(developer.provider.setup);
+  }
+
+  /** Where the repository stands on what the Developer needs, read from GitHub now (`github/setup-check.ts`). */
+  async developerSetup(ownerId: string, slug: string): Promise<DeveloperSetupView> {
+    const project = await this.project(ownerId, slug);
+    const status = this.githubStatus(project);
+    const developer = this.agents.resolve(project, "developer");
+    const github = this.orchestrator.github(project);
+    const installUrl = this.agents.environment.githubInstallUrl;
+    if (!status.connected || !github) return { project, problem: status.reason ?? "This project's repository is not reachable" };
+    if (!developer.ok) return { project, problem: developer.reason };
+    if (!developer.provider.setup) return { project, problem: `${developer.agent.label} needs no setup from here.` };
+    try {
+      return { project, inspection: await developer.provider.setup.inspect(github) };
+    } catch (error) {
+      return { project, problem: errorMessage(error), ...(installUrl ? { installUrl } : {}) };
+    }
+  }
+
+  /** Writes what Kairen itself can on the repository. A missing secret is the owner's to add: not a failure here. */
+  async installDeveloper(ownerId: string, slug: string): Promise<CommandResult> {
+    const project = await this.project(ownerId, slug);
+    await this.bootstrapRepository(project);
+    const setup = await this.prepareDeveloper(project);
+    const view = await this.developerSetup(ownerId, slug);
+    const state = view.inspection?.workflow.status;
+    return state === "installed" || state === "own" ? { ok: true, message: "The workflow is in place" } : { ok: false, message: setup?.message ?? view.problem ?? "Kairen could not add the workflow" };
+  }
+
+  /** Starts a real, short run of the Developer in the repository, on its owner's key. */
+  async checkDeveloper(ownerId: string, slug: string): Promise<CommandResult> {
+    const project = await this.project(ownerId, slug);
+    const github = this.orchestrator.github(project);
+    const developer = this.agents.resolve(project, "developer");
+    if (!github || !developer.ok || !developer.provider.setup) return { ok: false, message: "This project's Developer has nothing to check" };
+    return developer.provider.setup.check(github);
   }
 
   /** Whether Vercel is configured, and each provisioning step's state with the URLs recorded. */

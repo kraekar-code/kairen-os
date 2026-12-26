@@ -32,7 +32,7 @@ export abstract class ReadService extends ProjectService {
       this.store.listRunUsage(project.id),
       this.store.listRuns(project.id, { limit: 60 }),
     ]);
-    const agents = this.agents.agents(project);
+    const agents = this.agents.agents(project.ownerId, project);
     const developer = teamWithDefaults(project.team, agents).find((seat) => seat.role === "developer")?.agentId ?? "claude-code";
     return {
       card: {
@@ -116,7 +116,7 @@ export abstract class ReadService extends ProjectService {
           this.store.listRuns(project.id, { limit: 60 }),
           this.store.listExplorations(project.id),
         ]);
-        const agents = this.agents.agents(project);
+        const agents = this.agents.agents(project.ownerId, project);
         const explorations = stored.map(
           (exploration): WorkflowExploration => ({
             id: exploration.id,
@@ -244,7 +244,7 @@ export abstract class ReadService extends ProjectService {
       this.store.listRunUsage(project.id),
       this.store.listOpenExplorations(project.id),
     ]);
-    const agents = this.agents.agents(project);
+    const agents = this.agents.agents(project.ownerId, project);
     const nextRelease = releases.find((release) => release.status !== "released");
     // Only a live run's own report: one left by an earlier dispatch says nothing about this one.
     const live = missions.filter((mission) => mission.activeRun && mission.dispatch?.runner?.progressTokenHash);
@@ -328,7 +328,7 @@ export abstract class ReadService extends ProjectService {
       mission.dispatch?.runner?.progressTokenHash ? this.store.getRunnerProgress(mission.id) : undefined,
       mission.status === "ready_to_merge" ? this.orchestrator.mergePlan(project) : undefined,
     ]);
-    const agents = this.agents.agents(project);
+    const agents = this.agents.agents(project.ownerId, project);
     const seats = { team: teamWithDefaults(project.team, agents) };
     const team = TEAM_ROLES.map((role) => {
       const assignment = assignmentFor(seats, role);
@@ -399,7 +399,7 @@ export abstract class ReadService extends ProjectService {
   async teamEditor(ownerId: string): Promise<{ agents: AvailableAgent[]; warnings: string[]; team: TeamAssignment[]; revision: number }> {
     // The store first: its reads refresh the AI connection that decides which agents exist.
     const stored = await this.ownerTeam(ownerId);
-    const agents = this.agents.agents();
+    const agents = this.agents.agents(ownerId);
     const team = teamWithDefaults(stored.team, agents);
     return { agents, warnings: independenceWarnings(team, agents), team, revision: stored.revision };
   }

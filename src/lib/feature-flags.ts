@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import registry from "../../feature-flags.json";
+import { separateAccounts } from "./accounts";
 import { flagEnabledIn } from "./control-plane/domain/flag-value";
 import { flagOverrideVariable } from "./control-plane/domain/release";
 
@@ -87,8 +88,9 @@ export function mvpPlanEnabled(env?: Readonly<Record<string, string | undefined>
 /** Idea Lab as a whole: its screens, its Telegram bot and its scheduled analyses. */
 export const IDEA_LAB_FLAG = "idea-lab";
 
+/** Off with separate accounts: its library is one for the whole deployment, nobody's in particular. */
 export function ideaLabEnabled(env?: Readonly<Record<string, string | undefined>>): boolean {
-  return isFeatureEnabled(IDEA_LAB_FLAG, env);
+  return !separateAccounts(env) && isFeatureEnabled(IDEA_LAB_FLAG, env);
 }
 
 /** Idea Lab's launch, only where Idea Lab is on: the Monday Telegram digest of the weekly synthesis (Mission #261), and "Launch as a project" on a Go concept (Mission #254). */

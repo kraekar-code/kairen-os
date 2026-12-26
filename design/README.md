@@ -145,6 +145,12 @@ and voice. **Another service**: one form for a service that speaks OpenAI's API
 (address, key, models) with a `secondary` "Test and save"; read-only when the
 deployment sets it.
 
+**Developer setup** (`/projects/<slug>/setup`): four numbered steps in one
+card, each with its state (`Done`, `To do`, `To fix`, `Running`, `Not
+checked`) and one action. The next step to do carries the only `primary`
+button. Once the check has passed, a `success-soft` banner leads to the
+project and holds it.
+
 `ChoiceCard` is one option among two or a few: name, one line, and in
 `warning-strong` what it lacks ("Needs an OpenAI API key"). An option that
 lacks a key stays selectable. Veqi's settings use it for the conversation model

@@ -64,7 +64,7 @@ export function getIdeaLabThemeStore(): ThemeStore {
 
 /** What a decision's preference is derived on: a fast model on Kairen's gateway (IDEA_LAB_PREFERENCE_MODEL, else a fast model). undefined when no model is configured. */
 export async function ideaLabPreferenceDeps(given?: NodeJS.ProcessEnv): Promise<PreferenceDeps | undefined> {
-  const env = given ?? (await aiEnvironment());
+  const env = given ?? (await aiEnvironment(undefined));
   const { gateway, logger } = getControlPlane();
   const modelId = preferenceModelId(gateway.registry, env);
   if (!modelId || getControlPlane().plan.active) return undefined;
@@ -85,7 +85,7 @@ export function ideaLabDigestDeps(env: NodeJS.ProcessEnv = process.env): DigestD
  * control service's project creation. undefined when no model is configured.
  */
 export async function ideaLabLaunchDeps(ownerId: string, given?: NodeJS.ProcessEnv): Promise<LaunchDeps | undefined> {
-  const env = given ?? (await aiEnvironment());
+  const env = given ?? (await aiEnvironment(undefined));
   const { gateway, logger, service } = getControlPlane();
   const modelId = launcherModelId(gateway.registry, env);
   if (!modelId || getControlPlane().plan.active) return undefined;
@@ -102,7 +102,7 @@ export async function ideaLabLaunchDeps(ownerId: string, given?: NodeJS.ProcessE
 
 /** What the weekly synthesis runs on: the Strategist on Kairen's model gateway (IDEA_LAB_STRATEGIST_MODEL, else the most capable model). undefined when no model is configured. */
 export async function ideaLabSynthesisDeps(given?: NodeJS.ProcessEnv): Promise<SynthesisDeps | undefined> {
-  const env = given ?? (await aiEnvironment());
+  const env = given ?? (await aiEnvironment(undefined));
   const { gateway, logger } = getControlPlane();
   const modelId = strategistModelId(gateway.registry, env);
   if (!modelId || getControlPlane().plan.active) return undefined;
@@ -115,7 +115,7 @@ export async function ideaLabSynthesisDeps(given?: NodeJS.ProcessEnv): Promise<S
  * the dictation's transcription service. undefined when no model is configured.
  */
 export async function ideaLabProcessorDeps(given?: NodeJS.ProcessEnv): Promise<InspirationProcessorDeps | undefined> {
-  const env = given ?? (await aiEnvironment());
+  const env = given ?? (await aiEnvironment(undefined));
   const { gateway, logger } = getControlPlane();
   const modelId = analystModelId(gateway.registry, env);
   if (!modelId || getControlPlane().plan.active) return undefined;

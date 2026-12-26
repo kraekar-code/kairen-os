@@ -3,12 +3,12 @@
 import { AskVeqiPill } from "./ask-veqi-pill";
 import Link from "next/link";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { upload } from "@vercel/blob/client";
+import { uploadAttachment } from "@/lib/attachments/upload";
 import { startTransition, useActionState, useContext, useId, useRef, useState, type FormEvent } from "react";
 import type { ActionState } from "./action-state";
 import { DictationButton } from "@/components/speech/DictationButton";
 import { useVoiceInput, VoiceTextarea } from "@/components/speech/VoiceTextarea";
-import { attachmentPathname, attachmentProblem, formatBytes, MISSION_ATTACHMENT_LIMITS, type AttachmentLimits } from "@/lib/control-plane/domain/attachments";
+import { attachmentProblem, formatBytes, MISSION_ATTACHMENT_LIMITS, type AttachmentLimits } from "@/lib/control-plane/domain/attachments";
 import { MISSION_MODES, type MissionMode } from "@/lib/control-plane/domain/types";
 import { useFlash } from "./flash";
 import { buttonClass, cx } from "./ui";
@@ -184,9 +184,7 @@ export function useDraftAttachments(limits: AttachmentLimits = MISSION_ATTACHMEN
     drafts.forEach((draft, index) => {
       if (draft.error) return;
       const file = picked[index];
-      upload(attachmentPathname(file.name), file, {
-        access: "public",
-        handleUploadUrl: "/api/attachments",
+      uploadAttachment(file, {
         contentType: file.type,
         multipart: file.size > 8 * 1024 * 1024,
         onUploadProgress: ({ percentage }) => patch(draft.key, { progress: percentage }),

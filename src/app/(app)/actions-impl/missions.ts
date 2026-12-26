@@ -11,7 +11,7 @@ import { advanceLater } from "./shared";
 export async function submitRequestAction(slug: string, _previous: ActionState, form: FormData): Promise<ActionState> {
   const owner = await ownerId();
   try {
-    const attachments = await attachmentsFromForm(text(form, "attachments"));
+    const attachments = await attachmentsFromForm(owner, text(form, "attachments"));
     // The composer's mode, when it shows one ("none": no track); without it, the project's default track.
     const chosen = text(form, "track");
     const track = form.get("trackChoice") ? (MISSION_TRACKS.find((candidate) => candidate === chosen) ?? null) : undefined;

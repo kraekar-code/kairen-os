@@ -21,19 +21,28 @@ export type Resolution = ({ ok: true } & ResolvedAgent) | { ok: false; reason: s
 export class AgentRuntime {
   constructor(
     private readonly providers: Partial<Record<AgentProviderId, AgentProvider>>,
+    /** The deployment's, which serves everyone unless each account has its own. */
     readonly environment: AgentEnvironment,
+    private readonly accountEnvironment?: (ownerId: string | undefined) => AgentEnvironment,
   ) {}
 
-  agents(project?: Pick<Project, "repository">): AvailableAgent[] {
-    return describeAgents(this.environment, project).map((agent) =>
+  /** What the agents of this owner can run on. */
+  environmentFor(ownerId: string | undefined): AgentEnvironment {
+    return this.accountEnvironment ? this.accountEnvironment(ownerId) : this.environment;
+  }
+
+  /** The owner's agents as a project sees them; without `project`, for none in particular, whatever repository it may have. */
+  agents(ownerId: string, project?: Pick<Project, "repository">): AvailableAgent[] {
+    return describeAgents(this.environmentFor(ownerId), project).map((agent) =>
       this.providers[agent.provider] ? agent : { ...agent, available: false, reason: agent.reason ?? "Not configured in this deployment" },
     );
   }
 
   /** The agents as Veqi's seat sees them: on the models that have an API key. */
-  liveAgents(): AvailableAgent[] {
-    const { liveModels: models = this.environment.models } = this.environment;
-    return describeAgents({ ...this.environment, models, plan: false });
+  liveAgents(ownerId: string | undefined): AvailableAgent[] {
+    const environment = this.environmentFor(ownerId);
+    const { liveModels: models = environment.models } = environment;
+    return describeAgents({ ...environment, models, plan: false });
   }
 
   /**
@@ -42,9 +51,9 @@ export class AgentRuntime {
    * the pull request on the runner. The saved team is left as it is, for the
    * day the missions go back to API keys.
    */
-  private planSeat(assignment: TeamAssignment, agents: AvailableAgent[]): TeamAssignment {
+  private planSeat(assignment: TeamAssignment, agents: AvailableAgent[], plan: boolean | undefined): TeamAssignment {
     const agent = agents.find((candidate) => candidate.id === assignment.agentId);
-    if (!this.environment.plan || agent?.kind !== "language_model") return assignment;
+    if (!plan || agent?.kind !== "language_model") return assignment;
     const { role } = assignment;
     if (role === "qa" || role === "code_review") {
       const model = agent.models.find((candidate) => candidate.id === assignment.model)?.model ?? DEFAULT_DEVELOPER_MODEL;
@@ -54,9 +63,9 @@ export class AgentRuntime {
   }
 
   /** Veqi answers on a provider that has a key: the seat's, else, when the missions need none, the one that has. */
-  private liveSeat(assignment: TeamAssignment, agents: AvailableAgent[]): TeamAssignment {
+  private liveSeat(assignment: TeamAssignment, agents: AvailableAgent[], plan: boolean | undefined): TeamAssignment {
     const usable = (id: string) => agents.some((agent) => agent.id === id && agent.available);
-    if (!this.environment.plan || usable(assignment.agentId)) return assignment;
+    if (!plan || usable(assignment.agentId)) return assignment;
     const other = LANGUAGE_AGENTS.find(usable);
     return other ? { ...assignment, agentId: other, model: undefined } : assignment;
   }
@@ -66,11 +75,12 @@ export class AgentRuntime {
    * no repository. `live`: work done for Veqi while it answers, which runs on
    * the owner's own API keys as Veqi does, whoever pays for the missions.
    */
-  resolve(project: Pick<Project, "team" | "repository">, role: AgentRole, { live = role === "assistant" } = {}): Resolution {
+  resolve(project: Pick<Project, "ownerId" | "team" | "repository">, role: AgentRole, { live = role === "assistant" } = {}): Resolution {
     const label = roleDisplayName(role);
-    const agents = live ? this.liveAgents() : this.agents(project);
+    const { plan } = this.environmentFor(project.ownerId);
+    const agents = live ? this.liveAgents(project.ownerId) : this.agents(project.ownerId, project);
     const saved = teamWithDefaults(project.team, agents).find((seat) => seat.role === role);
-    const assignment = saved && (live ? this.liveSeat(saved, agents) : this.planSeat(saved, agents));
+    const assignment = saved && (live ? this.liveSeat(saved, agents, plan) : this.planSeat(saved, agents, plan));
     if (!assignment) return { ok: false, reason: `${label} has no seat on the team` };
     const agent = agents.find((candidate) => candidate.id === assignment.agentId);
     if (!agent) return { ok: false, reason: `${label}: the agent '${assignment.agentId}' does not exist` };

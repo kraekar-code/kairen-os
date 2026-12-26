@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClaudeCodeHandoff } from "@/components/control/claude-code-handoff";
@@ -150,7 +151,7 @@ export default async function MissionPage({ params }: PageProps<"/projects/[slug
   // Hands the mission to a Claude Code session the owner drives; only for a project on GitHub.
   const handoff =
     project.repository && !isTerminal(mission.status)
-      ? <ClaudeCodeHandoff repository={`${project.repository.owner}/${project.repository.name}`} links={handoffLinks({ mission, repository: project.repository, missionUrl: missionPageUrlFromEnv(process.env, slug, mission.number) })} />
+      ? <ClaudeCodeHandoff repository={`${project.repository.owner}/${project.repository.name}`} links={handoffLinks({ mission, repository: project.repository, missionUrl: missionPageUrlFromEnv(deploymentEnvironment(), slug, mission.number) })} />
       : null;
 
   // What an opened step shows first: the live state of the work in progress. The

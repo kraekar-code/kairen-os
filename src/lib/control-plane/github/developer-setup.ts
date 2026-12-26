@@ -1,3 +1,4 @@
+import { CLAUDE_HAIKU } from "../agents/catalog";
 import { writeManagedFile } from "./managed-file";
 import { GitHubError, type GitHubPort } from "./port";
 import { errorMessage } from "@/lib/error-message";
@@ -23,11 +24,44 @@ const ACTION = "anthropics/claude-code-action";
 /** The secrets the workflow Kairen writes reads its Anthropic credential from: either will do. */
 export const CLAUDE_SECRETS = ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] as const;
 
+/** What the check job's steps are called: a failed one says what is missing (setup-check.ts). */
+export const CHECK_STEPS = {
+  secret: "The Anthropic secret is there",
+  key: "Anthropic accepts the key",
+  claude: "Claude Code starts in this repository",
+  answer: "Claude Code answered",
+} as const;
+
+/** Reads the run's settings from the comment (`BODY`): only a plain model ID and a whole number of dollars pass. */
+export const SETTINGS_SCRIPT = String.raw`model=$(printf '%s\n' "$BODY" | sed -n 's/^Kairen-Model: \([A-Za-z0-9][A-Za-z0-9._:-]*\)[[:space:]]*$/\1/p' | tail -n 1)
+budget=$(printf '%s\n' "$BODY" | sed -n 's/^Kairen-Budget: \([1-9][0-9]\{0,2\}\)[[:space:]]*$/\1/p' | tail -n 1)
+echo "model=$model" >> "$GITHUB_OUTPUT"
+echo "budget=$budget" >> "$GITHUB_OUTPUT"`;
+
+/** Posts what the run cost (`FILE`, Claude Code's messages) on its thread, in the line Kairen reads (usage.ts). */
+export const USAGE_SCRIPT = String.raw`usage=$(jq -c '[.[] | objects | select(.type == "result")] | last | objects
+  | (.modelUsage // {}) as $models
+  | { costUsd: .total_cost_usd, model: ($models | to_entries | max_by(.value.outputTokens) | .key?),
+      inputTokens: ([$models[].inputTokens] | add // 0), outputTokens: ([$models[].outputTokens] | add // 0),
+      cacheReadTokens: ([$models[].cacheReadInputTokens] | add // 0), cacheWriteTokens: ([$models[].cacheCreationInputTokens] | add // 0),
+      turns: .num_turns, durationMs: .duration_ms, billing: env.BILLING }
+  | with_entries(select(.value != null))' "$FILE") || exit 0
+[ -n "$usage" ] || exit 0
+jq -n --argjson usage "$usage" '{ body: ("Claude Code run: \($usage.turns // 0) turns, $\(($usage.costUsd // 0) * 100 | round / 100)\n\n<!-- Kairen-Usage: \($usage | tojson) -->") }' |
+  gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$THREAD/comments" --input - > /dev/null`;
+
+/** Asks Anthropic whether it accepts the key (`KEY`), which costs nothing. Only a refusal fails. */
+export const KEY_SCRIPT = String.raw`[ -n "$KEY" ] || exit 0
+status=$(printf 'x-api-key: %s\n' "$KEY" | curl -sS -m 30 -o /dev/null -w '%{http_code}' -H @- -H 'anthropic-version: 2023-06-01' https://api.anthropic.com/v1/models || true)
+if [ "$status" = 401 ] || [ "$status" = 403 ]; then echo "::error::Anthropic refused the key ($status)"; exit 1; fi`;
+
 export interface DeveloperSetupOptions {
   /** The GitHub App's URL name when Kairen acts as its bot: the workflow must accept `<bot>[bot]`'s mentions. */
   bot?: string;
   /** Kairen acts as a GitHub App whose name could not be read: the workflow cannot be told which bot to accept. */
   botUnknown?: boolean;
+  /** The workflow reads an API key only: Anthropic does not allow a hosted service to run people's requests on their plan. */
+  apiKeyOnly?: boolean;
 }
 
 export type DeveloperSetup =
@@ -38,8 +72,20 @@ export type DeveloperSetup =
   /** Something only a person can fix; the hand-over would do nothing until then. */
   | { status: "blocked"; message: string; url?: string };
 
-/** The workflow Kairen writes. The Developer's model comes from the `Kairen-Model:` line of the comment that triggered the run. */
-export function claudeWorkflow(bot?: string): string {
+/** `script` as a block under a step's `run: |`. */
+function block(script: string): string {
+  return script.replace(/^/gm, "          ");
+}
+
+/**
+ * The workflow Kairen writes. The Developer's model and the run's ceiling come
+ * from the `Kairen-Model:` and `Kairen-Budget:` lines of the comment that
+ * triggered the run. Its other job, started by Kairen (setup-check.ts), tries
+ * the whole setup on one short answer.
+ */
+export function claudeWorkflow({ bot, apiKeyOnly }: Pick<DeveloperSetupOptions, "bot" | "apiKeyOnly"> = {}): string {
+  const credentials = `          anthropic_api_key: \${{ secrets.ANTHROPIC_API_KEY }}${apiKeyOnly ? "" : "\n          claude_code_oauth_token: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"}`;
+  const bots = bot ? `\n          # Kairen acts as its GitHub App's bot, which the action ignores unless listed.\n          allowed_bots: "${bot}"` : "";
   return `${MANAGED_MARKER}: it hands missions to Claude Code when Kairen mentions @claude,
 # and rewrites this file when its template changes. Remove this line to keep
 # your own changes; Kairen then only checks the workflow.
@@ -54,15 +100,20 @@ on:
     types: [opened, assigned]
   pull_request_review:
     types: [submitted]
+  # Kairen's check of this setup: one short answer from Claude Code.
+  workflow_dispatch:
 
 jobs:
   claude:
+    # Kairen reads the run's outcome from the job of this name.
+    name: Claude Code
     if: |
       (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     permissions:
       contents: write
       pull-requests: write
@@ -73,23 +124,71 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # The body goes through an env var, never into the script, and only a plain model ID passes the pattern.
-      - name: Model chosen in Kairen
+      # The body goes through an env var, never into the script, and only plain values pass the patterns.
+      - name: Model and ceiling chosen in Kairen
         id: kairen
         env:
           BODY: \${{ github.event.comment.body || github.event.review.body || github.event.issue.body }}
         run: |
-          model=$(printf '%s\\n' "$BODY" | sed -n 's/^Kairen-Model: \\([A-Za-z0-9][A-Za-z0-9._:-]*\\)[[:space:]]*$/\\1/p' | tail -n 1)
-          echo "model=$model" >> "$GITHUB_OUTPUT"
-          echo "Model: \${model:-the action's default}"
+${block(SETTINGS_SCRIPT)}
       - uses: ${ACTION}@v1
+        id: claude
         with:
-          anthropic_api_key: \${{ secrets.ANTHROPIC_API_KEY }}
-          claude_code_oauth_token: \${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-${bot ? `          # Kairen posts its mentions as its GitHub App's bot, which the action ignores unless listed.\n          allowed_bots: "${bot}"\n` : ""}          # Kairen waits for the pull request: Claude opens it itself and runs the project's checks first.
+${credentials}${bots}
+          # Kairen waits for the pull request: Claude opens it itself and runs the project's checks first.
           claude_args: |
             \${{ steps.kairen.outputs.model && format('--model {0}', steps.kairen.outputs.model) || '' }}
+            \${{ steps.kairen.outputs.budget && format('--max-budget-usd {0}', steps.kairen.outputs.budget) || '' }}
             --allowedTools "Bash(gh pr create:*),Bash(gh pr view:*),Bash(gh pr list:*),Bash(git merge:*),Bash(git fetch:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(npm:*),Bash(npx:*),Bash(pnpm:*),Bash(yarn:*),Bash(node:*)"
+      - name: Tell Kairen what the run cost
+        if: always() && steps.claude.outputs.execution_file != ''
+        continue-on-error: true
+        env:
+          FILE: \${{ steps.claude.outputs.execution_file }}
+          THREAD: \${{ github.event.issue.number || github.event.pull_request.number }}
+          GH_TOKEN: \${{ github.token }}
+          # Which credential paid, never its value: on a plan the cost is an estimate.
+          BILLING: \${{ secrets.ANTHROPIC_API_KEY != '' && 'api' || 'plan' }}
+        run: |
+${block(USAGE_SCRIPT)}
+
+  check:
+    name: Check the setup
+    if: github.event_name == 'workflow_dispatch'
+    # A second check started by mistake replaces the first rather than adding to it.
+    concurrency:
+      group: kairen-setup-check
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: ${CHECK_STEPS.secret}
+        env:
+          SECRET: \${{ secrets.ANTHROPIC_API_KEY${apiKeyOnly ? "" : " || secrets.CLAUDE_CODE_OAUTH_TOKEN"} }}
+        run: |
+          [ -n "$SECRET" ] || { echo "::error::The secret is missing or empty"; exit 1; }
+      - name: ${CHECK_STEPS.key}
+        env:
+          KEY: \${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+${block(KEY_SCRIPT)}
+      - uses: actions/checkout@v4
+      - name: ${CHECK_STEPS.claude}
+        id: claude
+        uses: ${ACTION}@v1
+        with:
+${credentials}${bots}
+          prompt: "Reply with the single word: ready. Use no tool."
+          claude_args: --model ${CLAUDE_HAIKU} --max-turns 3
+      # The action can skip its work and still succeed.
+      - name: ${CHECK_STEPS.answer}
+        env:
+          CONCLUSION: \${{ steps.claude.outputs.conclusion }}
+        run: |
+          [ "$CONCLUSION" = success ]
 `;
 }
 
@@ -110,16 +209,16 @@ function describe(error: unknown): string {
 
 const PERMISSIONS_HINT = "give the Kairen GitHub App the Workflows: Read and write permission (GitHub → Settings → Developer settings → GitHub Apps → Permissions), then accept the new permission on its installation";
 
-interface Found {
+export interface FoundWorkflow {
   path: string;
   content: string;
   sha: string;
   managed: boolean;
 }
 
-async function findWorkflows(github: GitHubPort, branch: string): Promise<{ claude: Found[]; names: string[] }> {
+export async function findWorkflows(github: GitHubPort, branch: string): Promise<{ claude: FoundWorkflow[]; names: string[] }> {
   const names = (await github.listDirectory(WORKFLOWS_DIR, branch)).filter((name) => /\.ya?ml$/i.test(name));
-  const claude: Found[] = [];
+  const claude: FoundWorkflow[] = [];
   for (const name of names) {
     const path = `${WORKFLOWS_DIR}/${name}`;
     const file = await github.getFile(path, branch);
@@ -141,7 +240,12 @@ async function writeWorkflow(github: GitHubPort, input: { path: string; content:
   return written;
 }
 
-async function checkCredential(github: GitHubPort, workflow: Found | { path: string; content: string }): Promise<DeveloperSetup | undefined> {
+/** GitHub's page to add an Actions secret to the repository. */
+export function newSecretUrl({ owner, name }: { owner: string; name: string }): string {
+  return `https://github.com/${owner}/${name}/settings/secrets/actions/new`;
+}
+
+async function checkCredential(github: GitHubPort, workflow: FoundWorkflow | { path: string; content: string }): Promise<DeveloperSetup | undefined> {
   const secrets = credentialSecrets(workflow.content);
   // A workflow on Bedrock, Vertex or anything else Kairen cannot read: nothing to check.
   if (secrets.length === 0) return undefined;
@@ -155,8 +259,8 @@ async function checkCredential(github: GitHubPort, workflow: Found | { path: str
   }
   return {
     status: "blocked",
-    message: `${workflow.path} runs Claude Code with the ${secrets.join(" or ")} secret, and ${owner}/${name} has none: add it under Settings → Secrets and variables → Actions (an Anthropic API key, or a Claude subscription token from \`claude setup-token\`), then retry.`,
-    url: `https://github.com/${owner}/${name}/settings/secrets/actions/new`,
+    message: `${workflow.path} runs Claude Code with the ${secrets.join(" or ")} secret, and ${owner}/${name} has none: add it under Settings → Secrets and variables → Actions (${secrets.includes("CLAUDE_CODE_OAUTH_TOKEN") ? "an Anthropic API key, or a Claude subscription token from \`claude setup-token\`" : "an Anthropic API key"}), then retry.`,
+    url: newSecretUrl(github.repository),
   };
 }
 
@@ -174,7 +278,7 @@ export async function prepareClaudeCode(github: GitHubPort, options: DeveloperSe
     } catch (error) {
       return { status: "blocked", message: `Kairen could not read ${repo}'s workflows: ${describe(error)}` };
     }
-    const template = claudeWorkflow(options.bot);
+    const template = claudeWorkflow(options);
     const managed = found.claude.find((workflow) => workflow.managed);
     const own = found.claude.find((workflow) => !workflow.managed);
 

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { BranchEvent, BranchEventKind } from "../domain/types";
+import type { BranchEvent, BranchEventKind, Project } from "../domain/types";
 import type { ControlStore } from "../store/store";
 
 /**
@@ -92,6 +92,8 @@ export interface GithubWebhookDeps {
   secret: string | undefined;
   store: Pick<ControlStore, "findProjectsByRepository" | "appendBranchEvents">;
   now?: () => Date;
+  /** Whether the project may still read this repository; every one may without it. */
+  allowed?: (project: Project) => Promise<boolean>;
 }
 
 /** Verifies, parses and stores one delivery. */
@@ -111,7 +113,9 @@ export async function handleGithubWebhook(request: Request, deps: GithubWebhookD
   }
   const parsed = parseGithubDelivery(eventName, payload, (deps.now?.() ?? new Date()).toISOString());
   if (!parsed) return Response.json({ stored: 0 });
-  const projects = await deps.store.findProjectsByRepository(parsed.repository.owner, parsed.repository.name);
+  const named = await deps.store.findProjectsByRepository(parsed.repository.owner, parsed.repository.name);
+  const allowed = await Promise.all(named.map((project) => deps.allowed?.(project) ?? true));
+  const projects = named.filter((_, index) => allowed[index]);
   const events: BranchEvent[] = projects.flatMap((project) => parsed.events.map((event, index) => ({ ...event, id: `${delivery}:${project.id}:${index}`, projectId: project.id })));
   await deps.store.appendBranchEvents(events);
   return Response.json({ stored: events.length });

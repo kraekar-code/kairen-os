@@ -93,7 +93,7 @@ export function effortModel(registry: Pick<ModelRegistry, "get" | "list">, effor
  * project's when the turn is in one), as Kairen's assistant chose it before.
  */
 export function createKairenModelSelector(deps: {
-  gateway: Pick<ModelGateway, "registry" | "stream" | "invoke">;
+  gateway: Pick<ModelGateway, "registryFor" | "stream" | "invoke">;
   agents: Pick<AgentRuntime, "resolve">;
   service: Pick<ControlService, "workspace" | "ownerTeam">;
   turns: KairenTurnRegistry;
@@ -106,6 +106,7 @@ export function createKairenModelSelector(deps: {
     async select({ account, connections, context, conversationId, effort: level }) {
       await deps.refresh?.();
       const kairen = connections.find((connection) => connection.connector === KAIREN_CONNECTOR_ID && connection.status === "active" && kairenAdmits(account, connection.subject, env.KAIREN_ALLOWED_EMAILS));
+      const registry = deps.gateway.registryFor(kairen?.subject);
       let modelId = env.VEQI_MODEL?.trim();
       let label = "Veqi";
       let effort: string | undefined;
@@ -123,24 +124,24 @@ export function createKairenModelSelector(deps: {
             )
           : undefined;
         projectId = project?.id;
-        const team = project ?? { team: (await deps.service.ownerTeam(kairen.subject)).team, repository: undefined };
+        const team = project ?? { ownerId: kairen.subject, team: (await deps.service.ownerTeam(kairen.subject)).team };
         const resolution = deps.agents.resolve(team, "assistant");
         if (!resolution.ok) return { ok: false, reason: `Veqi cannot answer: ${resolution.reason}` };
         modelId = resolution.model;
         label = resolution.agent.label;
-        const configured = modelId ? deps.gateway.registry.get(modelId) : undefined;
+        const configured = modelId ? registry.get(modelId) : undefined;
         if (!modelId || !configured) return { ok: false, reason: `Veqi cannot answer: ${label} has no configured model` };
         effort = resolution.assignment.effort && configured.capabilities.reasoningEffort ? resolution.assignment.effort : undefined;
       }
       // An effort level picks its own model, on the provider the seat (or VEQI_MODEL) runs on.
-      const tiered = level ? effortModel(deps.gateway.registry, level, modelId ? deps.gateway.registry.get(modelId)?.provider : undefined, env) : undefined;
+      const tiered = level ? effortModel(registry, level, modelId ? registry.get(modelId)?.provider : undefined, env) : undefined;
       if (level && tiered) {
         modelId = tiered.id;
         label = `Veqi · ${level[0].toUpperCase()}${level.slice(1)}`;
         effort = tiered.capabilities.reasoningEffort ? EFFORT_TIERS[level].reasoning : undefined;
       }
       if (!modelId) return { ok: false, reason: "Veqi has no model to answer with" };
-      const configured = deps.gateway.registry.get(modelId);
+      const configured = registry.get(modelId);
       if (!configured) return { ok: false, reason: `Veqi cannot answer: the model '${modelId}' is not configured` };
       const id = modelId;
       // The Kairen run of the turn, once its connector opened one: the call records point to it, tagged as Veqi's in every surface.
@@ -274,7 +275,7 @@ export function getVeqi(): VeqiRuntime {
   const holder = globalThis as typeof globalThis & { [KEY]?: VeqiRuntime };
   if (!holder[KEY]) {
     const control = getControlPlane();
-    holder[KEY] = createVeqiRuntime({ control, refresh: () => control.connection.refresh() });
+    holder[KEY] = createVeqiRuntime({ control, refresh: () => control.connections.refresh() });
   }
   return holder[KEY];
 }
@@ -289,13 +290,13 @@ export function kairenChat(user?: KairenUser): VeqiAssistant {
  * Messages API with `ANTHROPIC_API_KEY`, on `VEQI_DOCUMENT_MODEL` (Veqi's
  * default model otherwise); none without a key.
  */
-export function focusDocumentReader(env: NodeJS.ProcessEnv = getControlPlane().connection.env(), ownerId?: string): DocumentReader | undefined {
+export function focusDocumentReader(env: NodeJS.ProcessEnv, ownerId?: string): DocumentReader | undefined {
   const apiKey = providerKey(env, "anthropic");
   return apiKey ? anthropicDocumentReader({ apiKey, model: env.VEQI_DOCUMENT_MODEL?.trim() || DEFAULT_VEQI_MODEL, record: recordServiceCall, ...(ownerId ? { ownerId } : {}) }) : undefined;
 }
 
 /** The signed-in user's Veqi Focus conversations. */
 export function kairenFocus(user: KairenUser): VeqiFocus {
-  const documents = focusDocumentReader(undefined, user.id);
+  const documents = focusDocumentReader(getControlPlane().connections.of(user.id).env(), user.id);
   return new VeqiFocus({ veqi: getVeqi(), user, ...(documents ? { documents } : {}) });
 }

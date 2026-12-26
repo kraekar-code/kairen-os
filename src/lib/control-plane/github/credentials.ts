@@ -74,6 +74,8 @@ export interface GitHubAppOptions {
   privateKey: string;
   /** The app's URL name, for the install link shown when it is missing on a repository. */
   slug?: string;
+  /** Each token opens its one repository, not the whole installation: an installation of an organization covers repositories its members may not all see. */
+  perRepository?: boolean;
   fetchImpl?: typeof fetch;
   now?: () => Date;
 }
@@ -86,8 +88,9 @@ export class GitHubAppCredentials implements GitHubCredentials {
   private readonly key: KeyObject;
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => Date;
+  private readonly perRepository: boolean;
   private readonly installations = new Map<string, { id: number; until: number }>();
-  private readonly tokens = new Map<number, { value: string; expiresAt: number }>();
+  private readonly tokens = new Map<string, { value: string; expiresAt: number }>();
   /** One request per installation at a time, so concurrent calls share a renewal. */
   private readonly pending = new Map<string, Promise<string>>();
 
@@ -96,6 +99,7 @@ export class GitHubAppCredentials implements GitHubCredentials {
     this.appId = options.appId.trim();
     this.key = parsePrivateKey(options.privateKey);
     this.fetchImpl = options.fetchImpl ?? fetch;
+    this.perRepository = options.perRepository ?? false;
     this.now = options.now ?? (() => new Date());
     this.installUrl = options.slug ? `https://github.com/apps/${options.slug.trim()}/installations/new` : undefined;
     if (options.slug?.trim()) this.slug = Promise.resolve(options.slug.trim());
@@ -119,7 +123,12 @@ export class GitHubAppCredentials implements GitHubCredentials {
     return `${repository.owner}/${repository.name}`.toLowerCase();
   }
 
-  private async call<T>(method: string, path: string): Promise<{ status: number; body: T & { message?: string } }> {
+  /** What a cached token opens: its installation, or one repository of it. */
+  private scope(id: number, repository: Pick<RepositoryRef, "owner" | "name">): string {
+    return this.perRepository ? `${id}:${GitHubAppCredentials.key(repository)}` : String(id);
+  }
+
+  private async call<T>(method: string, path: string, body?: unknown): Promise<{ status: number; body: T & { message?: string } }> {
     let response: Response;
     try {
       response = await this.fetchImpl(`${API}${path}`, {
@@ -129,7 +138,9 @@ export class GitHubAppCredentials implements GitHubCredentials {
           Authorization: `Bearer ${appJwt(this.appId, this.key, this.now())}`,
           "X-GitHub-Api-Version": "2022-11-28",
           "User-Agent": "kairen-control-center",
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
         cache: "no-store",
       });
@@ -180,16 +191,17 @@ export class GitHubAppCredentials implements GitHubCredentials {
     if (running) return running;
     const next = (async () => {
       const id = await this.installationId(repository);
-      const cached = this.tokens.get(id);
+      const scope = this.scope(id, repository);
+      const cached = this.tokens.get(scope);
       if (cached && cached.expiresAt - RENEW_BEFORE_MS > this.now().getTime()) return cached.value;
-      const { status, body } = await this.call<{ token: string; expires_at: string }>("POST", `/app/installations/${id}/access_tokens`);
+      const { status, body } = await this.call<{ token: string; expires_at: string }>("POST", `/app/installations/${id}/access_tokens`, this.perRepository ? { repositories: [repository.name] } : undefined);
       if (status === 404) {
         // Uninstalled since it was looked up.
         this.installations.delete(key);
         throw new GitHubError(`The Kairen GitHub App is no longer installed on ${repository.owner}/${repository.name}${this.installUrl ? ` — install it: ${this.installUrl}` : ""}`, 404);
       }
       if (status !== 201 || typeof body.token !== "string") throw new GitHubError(`GitHub did not issue an installation token: ${status} ${body.message ?? ""}`.trim(), status);
-      this.tokens.set(id, { value: body.token, expiresAt: Date.parse(body.expires_at) || this.now().getTime() + 55 * 60_000 });
+      this.tokens.set(scope, { value: body.token, expiresAt: Date.parse(body.expires_at) || this.now().getTime() + 55 * 60_000 });
       return body.token;
     })().finally(() => this.pending.delete(key));
     this.pending.set(key, next);
@@ -199,7 +211,7 @@ export class GitHubAppCredentials implements GitHubCredentials {
   invalidate(repository: Pick<RepositoryRef, "owner" | "name">): void {
     const key = GitHubAppCredentials.key(repository);
     const installation = this.installations.get(key);
-    if (installation) this.tokens.delete(installation.id);
+    if (installation) this.tokens.delete(this.scope(installation.id, repository));
     this.installations.delete(key);
   }
 }

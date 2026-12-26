@@ -90,7 +90,7 @@ export async function createMissionResponse(
     advance?: (projectId: string) => void;
     logger?: CouncilLogger;
     /** Checks the referenced files against the store; absent, a body with attachments is refused. */
-    verifyAttachments?: (references: AttachmentReference[]) => Promise<MissionAttachment[]>;
+    verifyAttachments?: (references: AttachmentReference[], ownerId: string) => Promise<MissionAttachment[]>;
     /** The signed-in owner, consulted only when the request has no `Authorization` header. */
     session?: SessionOwner;
   } = {},
@@ -118,7 +118,7 @@ export async function createMissionResponse(
     const references = rawAttachments ? parseAttachmentReferences(JSON.stringify(rawAttachments), MISSION_ATTACHMENT_LIMITS) : [];
     if (references.length > 0) {
       if (!options.verifyAttachments) throw new AttachmentError("Attachments are not configured");
-      attachments = await options.verifyAttachments(references);
+      attachments = await options.verifyAttachments(references, owner);
     }
   } catch (error) {
     if (error instanceof AttachmentError) return Response.json({ error: error.message }, { status: 400 });

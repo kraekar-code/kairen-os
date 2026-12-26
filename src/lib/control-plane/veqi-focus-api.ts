@@ -198,10 +198,10 @@ export const INCOGNITO_DISCARD_LIMIT = 100;
  * session, deleted from the store when it ends. Only attachments uploaded to
  * Kairen's store are touched; anything else is ignored (200 `{ discarded }`).
  */
-export async function focusIncognitoDiscardResponse(deps: { remove: (urls: string[]) => Promise<void> }, request: Request): Promise<Response> {
+export async function focusIncognitoDiscardResponse(deps: { remove: (urls: string[]) => Promise<void>; folder?: string }, request: Request): Promise<Response> {
   const body = await readJson(request);
   if (!body || !Array.isArray(body.urls) || body.urls.length > INCOGNITO_DISCARD_LIMIT) return json({ error: `Expected urls as a list of at most ${INCOGNITO_DISCARD_LIMIT} files` }, 400);
-  const urls = [...new Set((body.urls as unknown[]).filter((url): url is string => typeof url === "string" && isBlobUrl(url) && isAttachmentPathname(new URL(url).pathname.slice(1))))];
+  const urls = [...new Set((body.urls as unknown[]).filter((url): url is string => typeof url === "string" && isBlobUrl(url) && isAttachmentPathname(new URL(url).pathname.slice(1), deps.folder)))];
   if (urls.length) await deps.remove(urls);
   return json({ discarded: urls.length });
 }

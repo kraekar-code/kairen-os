@@ -36,6 +36,7 @@ import type { MockupDraft } from "../domain/mockups";
 import type { ModelCallUsage } from "../usage";
 import type { RefinementDiagnostics } from "../domain/run-diagnostics";
 import type { DeveloperSetup } from "../github/developer-setup";
+import type { SetupInspection } from "../github/setup-check";
 
 /**
  * Role contracts (architecture §D): what each role receives and must
@@ -763,6 +764,11 @@ export interface AgentProvider extends Partial<BusinessCoach>, Partial<Auditor> 
    * connection tested. Agents that need nothing have none.
    */
   prepare?(context: AgentCallContext): Promise<DeveloperSetup>;
+  /** The guided setup of an agent that works in the project's own repository: where it stands, and a real try of it. Absent when a runner does the work. */
+  setup?: {
+    inspect(github: GitHubPort): Promise<SetupInspection>;
+    check(github: GitHubPort): Promise<{ ok: boolean; message: string }>;
+  };
   refine?(context: AgentCallContext, input: RefinementInput): Promise<RefinementOutput>;
   /** The Product Owner checks, before an Autopilot mission's first Developer run, whether one critical question must be settled first. Optional: without it, Autopilot starts with no question. */
   launchQuestion?(context: AgentCallContext, input: LaunchQuestionInput): Promise<LaunchQuestionOutput>;

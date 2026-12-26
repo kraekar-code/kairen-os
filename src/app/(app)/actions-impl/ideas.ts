@@ -9,10 +9,10 @@ import { PlanPendingError } from "@/lib/control-plane/plan-tasks";
 import { BriefValidationError } from "@/lib/control-plane/project-brief";
 import { controlServiceLaunchPorts } from "@/lib/control-plane/project-launch";
 import { aiEnvironment, getControlPlane } from "@/lib/control-plane/runtime";
-import { IdeaConvertedError, NotFoundError, ValidationError } from "@/lib/control-plane/service";
+import { IdeaConvertedError, NotFoundError, parseRepository, ValidationError } from "@/lib/control-plane/service";
 import { recordServiceCall } from "@/lib/control-plane/service-calls";
 import { errorMessage } from "@/lib/error-message";
-import { ideaLabLaunchEnabled, marathonEnabled } from "@/lib/feature-flags";
+import { ideaLabEnabled, ideaLabLaunchEnabled, marathonEnabled } from "@/lib/feature-flags";
 import { CONCEPT_STATUS_LABEL, recordDecision } from "@/lib/idea-lab/concepts";
 import { embedderFromEnv, semanticSearch, type SemanticSearchResult } from "@/lib/idea-lab/embeddings";
 import { importSavedHistory, MAX_EXPORT_BYTES } from "@/lib/idea-lab/history-import";
@@ -168,6 +168,9 @@ export async function launchIdeaProjectAction(sessionId: string, repository: str
   const owner = await ownerId();
   const { store, service, logger } = getControlPlane();
   try {
+    // Said on the form, before the launch starts; a retry has none to check, and the project checks it again.
+    const target = parseRepository(String(repository ?? ""));
+    if (target) await service.requireRepository(owner, target);
     await startIdeaSessionLaunch(store, owner, sessionId, String(repository ?? ""));
   } catch (error) {
     return failure(error);
@@ -183,9 +186,12 @@ export async function launchIdeaProjectAction(sessionId: string, repository: str
   return { ok: true };
 }
 
+const IDEA_LAB_OFF = "The Idea Lab is not available here.";
+
 /** Go, Later or Rejected on an Idea Lab concept (the button's `status`), with the one-line `reason` it requires. */
 export async function decideConceptAction(conceptId: string, _previous: ActionState, form: FormData): Promise<ActionState> {
   await ownerId();
+  if (!ideaLabEnabled()) return { error: IDEA_LAB_OFF };
   try {
     // The decision, then the one preference it teaches (a short model call; its failure leaves the decision saved).
     const result = await recordDecision(getIdeaLabSynthesisStore(), await ideaLabPreferenceDeps(), conceptId, text(form, "status"), text(form, "reason"));
@@ -217,6 +223,7 @@ export async function launchConceptAction(conceptId: string): Promise<ActionStat
 /** The owner's edit of an Idea Lab preference on /idea-lab/settings: its `kind` and one-line `statement`. */
 export async function updatePreferenceAction(id: string, _previous: ActionState, form: FormData): Promise<ActionState> {
   await ownerId();
+  if (!ideaLabEnabled()) return { error: IDEA_LAB_OFF };
   try {
     const result = await editPreference(getIdeaLabSynthesisStore(), id, text(form, "kind"), text(form, "statement"));
     if (!result.ok) return { error: result.error, field: "statement" };
@@ -229,6 +236,7 @@ export async function updatePreferenceAction(id: string, _previous: ActionState,
 
 export async function deletePreferenceAction(id: string): Promise<ActionState> {
   await ownerId();
+  if (!ideaLabEnabled()) return { error: IDEA_LAB_OFF };
   try {
     if (!(await getIdeaLabSynthesisStore().deletePreference(id))) return { error: "This preference no longer exists." };
     refresh();
@@ -241,6 +249,7 @@ export async function deletePreferenceAction(id: string): Promise<ActionState> {
 /** The Analyst's theme list, one theme per line in `themes`. */
 export async function saveIdeaLabThemesAction(_previous: ActionState, form: FormData): Promise<ActionState> {
   await ownerId();
+  if (!ideaLabEnabled()) return { error: IDEA_LAB_OFF };
   try {
     const result = await saveThemeList(getIdeaLabThemeStore(), text(form, "themes"));
     if (!result.ok) return { error: result.error, field: "themes" };
@@ -272,6 +281,6 @@ export async function importIdeaLabHistoryAction(_previous: ActionState, form: F
 export async function semanticIdeaLabSearchAction(query: string): Promise<SemanticSearchResult> {
   await ownerId();
   if (!ideaLabLaunchEnabled()) return { error: "Semantic search is not available yet." };
-  const env = await aiEnvironment();
+  const env = await aiEnvironment(undefined);
   return semanticSearch(getIdeaLabStore(), getControlPlane().plan.active ? undefined : embedderFromEnv(env, undefined, recordServiceCall), String(query ?? ""));
 }

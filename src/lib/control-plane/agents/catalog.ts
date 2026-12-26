@@ -261,6 +261,8 @@ export interface AgentEnvironment {
   githubAccess?: "app" | "token";
   /** Where to install the GitHub App on a repository. */
   githubInstallUrl?: string;
+  /** No runner for the accounts' projects: a coding agent's other roles (QA, Code Review, Architect) need one. */
+  developerOnly?: boolean;
 }
 
 export interface AvailableAgent extends AgentDefinition {
@@ -286,6 +288,7 @@ export function describeAgents(environment: AgentEnvironment, project?: Pick<Pro
         : { ...definition, available: false, models, reason: environment.plan ? PLAN_CLAUDE_ONLY : missing };
     }
     if (definition.kind === "coding_agent") {
+      if (environment.developerOnly) definition = { ...definition, roles: definition.roles.filter((role) => role === "developer") };
       if (!environment.githubAccess) return { ...definition, available: false, models: [], reason: GITHUB_SETUP_HINT };
       if (project && !project.repository) return { ...definition, available: false, models: [], reason: "Connect the project to a GitHub repository" };
       return { ...definition, available: true, models: [] };
@@ -392,7 +395,7 @@ const CLAUDE_SONNET = "claude-sonnet-5-5";
 const SONNETS = [CLAUDE_SONNET, "claude-sonnet-5"];
 /** The everyday model of each provider: Sonnet for Claude, GPT-6 Sol for OpenAI. */
 const BALANCED = [...SONNETS, "gpt-6-sol"];
-const CLAUDE_HAIKU = "claude-haiku-5-5";
+export const CLAUDE_HAIKU = "claude-haiku-5-5";
 /** The lightest current model of each provider, then the everyday one where a deployment declares neither. */
 const LIGHT = [CLAUDE_HAIKU, "gpt-6-luna", "claude-haiku-4-5", ...BALANCED];
 /** The Developer's default model: its agentic loop spends far more tokens than any other seat. */

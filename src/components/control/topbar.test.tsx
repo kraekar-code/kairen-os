@@ -76,7 +76,7 @@ test("the app shell has no desktop header: the bell sits beside the logo and the
   assert.ok(sidebar.includes('<NotificationCenter {...notificationCenter} align="start" />'), "the bell, its panel opening rightwards");
   assert.ok(sidebar.indexOf("<AccountMenu placement=\"above\"") > sidebar.indexOf("<SidebarScrollArea>"), "the account menu below the navigation");
   assert.ok(!existsSync("src/components/control/header-search.tsx"), "searching goes through Veqi");
-  assert.match(shell, /<AccountMenu compact initial=\{initial\} email=\{user\.email\} signOutAction=\{signOutAction\} agency=\{agency\} \/>/, "the mobile header keeps its own account menu");
+  assert.match(shell, /<AccountMenu compact initial=\{initial\} email=\{user\.email\} signOutAction=\{signOutAction\} agency=\{agency\} macApp=\{!separate\} \/>/, "the mobile header keeps its own account menu");
 });
 
 test("the sidebar's account menu spans its width, shows the e-mail under the name and opens upwards; the bell's panel can open rightwards", () => {

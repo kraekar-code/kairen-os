@@ -23,7 +23,7 @@ export const maxDuration = 60;
 export async function POST(request: Request) {
   try {
     const identity = await requireAuthenticatedIdentity();
-    const config = readSpeechConfiguration(await aiEnvironment());
+    const config = readSpeechConfiguration(await aiEnvironment(identity.id));
     const service = createTranscriptionService(config, undefined, recordServiceCall);
     if (!service) {
       throw new SpeechError("No transcription provider is configured", { code: "not_configured" });

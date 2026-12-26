@@ -6,7 +6,7 @@ import { VeqiSettings } from "@/components/control/veqi-settings";
 import { VeqiModelEditor, type VeqiModelProvider } from "@/components/control/veqi-model-editor";
 import { VeqiVoiceEditor } from "@/components/control/veqi-voice-editor";
 import { isKnownProvider, providerKey, providerLabel, type AiProvider } from "@/lib/ai-providers";
-import { getControlPlane } from "@/lib/control-plane/runtime";
+import { aiEnvironment, getControlPlane } from "@/lib/control-plane/runtime";
 import { readLiveVoiceConfiguration } from "@/lib/speech/live-voice";
 import { kairenIdentity } from "@/veqi/kairen/connector";
 import { getVeqi } from "@/veqi/kairen/runtime";
@@ -24,15 +24,14 @@ export default async function VeqiPage() {
   const plane = getControlPlane();
   const [editor, profile, connections, memory] = await Promise.all([plane.service.teamEditor(user.id), veqi.accounts.profile(account.id), veqi.accounts.connections(account.id), veqi.memory.list(account.id)]);
 
-  const { connection } = plane;
-  const env = connection.env();
+  const env = await aiEnvironment(user.id);
   const keyless = (provider: AiProvider) => !providerKey(env, provider);
   const providers: VeqiModelProvider[] = plane.agents
-    .liveAgents()
+    .liveAgents(user.id)
     .filter((agent) => agent.kind === "language_model" && agent.roles.includes("assistant"))
     .map((agent) => ({ id: agent.id, label: agent.label, models: agent.models.map(({ id, label }) => ({ id, label })), ...(agent.available ? {} : { missing: isKnownProvider(agent.provider) ? `an ${providerLabel(agent.provider)} API key` : "a service and its models" }) }));
   // What answers today: the seat, or what stands in for it (AgentRuntime).
-  const answering = plane.agents.resolve({ team: editor.team, repository: undefined }, "assistant");
+  const answering = plane.agents.resolve({ ownerId: user.id, team: editor.team }, "assistant");
   const live = readLiveVoiceConfiguration(env);
 
   return (

@@ -14,6 +14,9 @@ import { OwnerActivity } from "@/components/control/owner-activity";
 import { AccountMenu } from "@/components/control/topbar";
 import { VeqiFocusLayer } from "@/components/control/veqi-focus-layer";
 import { IDEA_LAB_FLAG, ideaLabEnabled, isFeatureBeta } from "@/lib/feature-flags";
+import { separateAccounts } from "@/lib/accounts";
+import { uploadFolder } from "@/lib/attachments/folder";
+import { UPLOAD_FOLDER_META } from "@/lib/control-plane/domain/attachments";
 import { attachmentsEnabled } from "@/lib/attachments/blob";
 import { getAuthenticatedIdentity } from "@/lib/auth/server";
 import { OwnerThemeSync } from "@/lib/hooks/useTheme";
@@ -65,8 +68,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     push: { publicKey: loadPushPublicKey(), subscribeAction: subscribePushAction, hasSubscriptionAction: hasPushSubscriptionAction, unsubscribeAction: unsubscribePushAction },
   };
 
+  const separate = separateAccounts();
+  const folder = uploadFolder(user.id);
+
   return (
     <AssistantProvider>
+    {folder ? <meta name={UPLOAD_FOLDER_META} content={folder} /> : null}
     <TabCountsProvider>
     <OwnerThemeSync />
     <div className={APP_SHELL_CLASS}>
@@ -80,7 +87,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <SidebarNav features={features} projects={nav} counts={tabCounts} initiallyExpanded={expandedSlug ? [expandedSlug] : []} saveExpanded={saveSidebarExpandedAction} />
         </SidebarScrollArea>
         <div className="mt-3 border-t border-surface-border pt-3">
-          <AccountMenu placement="above" initial={initial} firstName={firstName} email={user.email} signOutAction={signOutAction} agency={agency} />
+          <AccountMenu placement="above" initial={initial} firstName={firstName} email={user.email} signOutAction={signOutAction} agency={agency} macApp={!separate} />
         </div>
       </aside>
 
@@ -95,7 +102,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           controls={
             <>
               <NotificationCenter {...notificationCenter} />
-              <AccountMenu compact initial={initial} email={user.email} signOutAction={signOutAction} agency={agency} />
+              <AccountMenu compact initial={initial} email={user.email} signOutAction={signOutAction} agency={agency} macApp={!separate} />
             </>
           }
         />

@@ -1,3 +1,4 @@
+import type { RepositoryAccess } from "../github/access";
 import { randomUUID } from "node:crypto";
 import { deleteAttachments as deleteAttachmentsFromBlob } from "@/lib/attachments/blob";
 import type { CouncilLogger } from "@/lib/council/logger";
@@ -43,6 +44,8 @@ export abstract class ServiceBase {
   protected readonly telegram?: { sender: TelegramNotificationSender; baseUrl?: string };
   protected readonly deleteAttachments: (urls: readonly string[]) => Promise<void>;
   protected readonly repositoryCreator?: RepositoryCreator;
+  /** Set when accounts are separate: which repositories each may work on. */
+  protected readonly repositoryAccess?: RepositoryAccess;
   protected readonly provisioning?: ProvisioningClients;
   /** The applications' customers routes (KAIREN_CUSTOMERS_TOKENS and each project's URL). */
   readonly customers: CustomersDesk;
@@ -69,6 +72,8 @@ export abstract class ServiceBase {
       telegram?: { sender: TelegramNotificationSender; baseUrl?: string };
       /** Creates a project's repository on GitHub; absent without GitHub access. */
       repositoryCreator?: RepositoryCreator;
+      /** Which repositories each account may work on, when accounts are separate (`github/access.ts`). */
+      repositoryAccess?: RepositoryAccess;
       /** Vercel and Neon, for provisioning a project's hosting; absent without KAIREN_VERCEL_TOKEN. */
       provisioning?: ProvisioningClients;
       /** The applications' customers tokens, from KAIREN_CUSTOMERS_TOKENS; `problem` when it is set but unusable. */
@@ -79,6 +84,7 @@ export abstract class ServiceBase {
     this.proactive = options.proactive;
     this.telegram = options.telegram;
     this.repositoryCreator = options.repositoryCreator;
+    this.repositoryAccess = options.repositoryAccess;
     this.provisioning = options.provisioning;
     this.now = () => (options.now ?? (() => new Date()))().toISOString();
     const newId = options.newId ?? randomUUID;

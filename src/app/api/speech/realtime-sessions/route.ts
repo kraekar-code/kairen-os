@@ -27,8 +27,8 @@ export const maxDuration = 20;
 
 export async function POST(request: Request) {
   try {
-    await requireAuthenticatedIdentity();
-    const config = readSpeechConfiguration(await aiEnvironment());
+    const identity = await requireAuthenticatedIdentity();
+    const config = readSpeechConfiguration(await aiEnvironment(identity.id));
     const service = createRealtimeSessionService(config);
     if (!service) {
       throw new SpeechError("Live transcription is not configured", { code: "not_configured" });

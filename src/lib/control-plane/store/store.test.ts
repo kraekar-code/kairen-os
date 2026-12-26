@@ -40,6 +40,26 @@ function contract(name: string, open: () => Promise<{ store: ControlStore; reope
     }
   });
 
+  test(`${name}: each account has its own AI connection and GitHub identity`, async () => {
+    const { store, reopen, close } = await open();
+    try {
+      const record = { mode: "api" as const, keys: { openai: { sealed: "v1.x", hint: "abcd", updatedAt: at(1) } }, updatedAt: at(1) };
+      await store.saveAccountAiConnection("owner-1", { ...record, updatedAt: at(0) });
+      await store.saveAccountAiConnection("owner-1", record);
+      const identity = { id: 7, login: "ada", connectedAt: at(1) };
+      await store.saveGitHubIdentity("owner-1", { ...identity, login: "former" });
+      await store.saveGitHubIdentity("owner-1", identity);
+      const read = (await reopen?.()) ?? store;
+      assert.deepEqual(await read.listAccountAiConnections(), [{ ownerId: "owner-1", record }]);
+      assert.deepEqual([await read.getAccountAiConnection("owner-1"), await read.getAccountAiConnection("owner-2"), await read.getAiConnection()], [record, undefined, undefined]);
+      assert.deepEqual([await read.getGitHubIdentity("owner-1"), await read.getGitHubIdentity("owner-2")], [identity, undefined]);
+      await read.deleteGitHubIdentity("owner-1");
+      assert.equal(await read.getGitHubIdentity("owner-1"), undefined);
+    } finally {
+      await close();
+    }
+  });
+
   test(`${name}: the AI connection is one record, and a scope has one open plan task, updated optimistically`, async () => {
     const { store, reopen, close } = await open();
     try {
@@ -1725,6 +1745,7 @@ test("the Postgres schema is idempotent and documented as plain SQL", async () =
     assert.deepEqual(
       tables.map((row) => row.table_name).filter((table) => !extensions.includes(`CREATE TABLE IF NOT EXISTS ${table} `)),
       [
+        "kairen_account_ai_connections",
         "kairen_activities",
         "kairen_agency_profiles",
         "kairen_agent_runs",
@@ -1743,6 +1764,7 @@ test("the Postgres schema is idempotent and documented as plain SQL", async () =
         "kairen_documentation_jobs",
         "kairen_explorations",
         "kairen_friction_reviews",
+        "kairen_github_identities",
         "kairen_idea_sessions",
         "kairen_ideas",
         "kairen_missions",

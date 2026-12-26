@@ -180,8 +180,22 @@ export interface DeferredAnswer {
   sources?: WebSource[];
 }
 
+/** The models an account can call, and what calls them. */
+export interface GatewayAccount {
+  registry: ModelRegistry;
+  adapters: ReadonlyMap<ProviderId, ModelAdapter>;
+}
+
+const NO_ACCOUNT: GatewayAccount = { registry: new ModelRegistry(), adapters: new Map() };
+
 export class ModelGateway {
   private readonly adapters = new Map<ProviderId, ModelAdapter>();
+  /**
+   * Set when each account has its own models and keys: those of the owner a
+   * call names (`trace.ownerId`). A call that names none, or one without a
+   * key, finds no model: it never falls back on another account's.
+   */
+  account?: (ownerId: string | undefined) => GatewayAccount | undefined;
   /**
    * Receives one record per attempt (see ModelCallRecord). A recorder that
    * fails never fails the call: the record is lost, the answer is not.
@@ -214,6 +228,15 @@ export class ModelGateway {
     return this.models;
   }
 
+  private accountFor(ownerId: string | undefined): GatewayAccount {
+    return this.account ? (this.account(ownerId) ?? NO_ACCOUNT) : { registry: this.models, adapters: this.adapters };
+  }
+
+  /** The models this owner's calls can use: every owner's are the same unless each account has its own. */
+  registryFor(ownerId: string | undefined): ModelRegistry {
+    return this.accountFor(ownerId).registry;
+  }
+
   /** Takes other models and API keys from the next call on; a call in progress ends with those it started with. */
   configure(registry: ModelRegistry, adapters: readonly ModelAdapter[]): void {
     this.models = registry;
@@ -224,9 +247,10 @@ export class ModelGateway {
   /** Streams one turn on the model `modelId` names: no retry, since text may already have been shown. */
   stream(modelId: string, gatewayRequest: GatewayStreamRequest): AsyncGenerator<StreamEvent> {
     const { trace, ...request } = gatewayRequest;
-    const configured = this.registry.get(modelId);
+    const account = this.accountFor(trace?.ownerId);
+    const configured = account.registry.get(modelId);
     if (!configured) throw new ModelCallError(`Model '${modelId}' is not configured`, { code: "model_not_configured" });
-    const adapter = this.adapters.get(configured.provider);
+    const adapter = account.adapters.get(configured.provider);
     if (!adapter?.stream) {
       throw new ModelCallError(`No streaming adapter configured for provider '${configured.provider}'`, {
         code: "model_not_configured",
@@ -317,13 +341,14 @@ export class ModelGateway {
   }
 
   async invoke<T>(modelId: string, request: GatewayRequest<T>): Promise<GatewayModelResponse<T>> {
-    const configured = this.registry.get(modelId);
+    const account = this.accountFor(request.trace?.ownerId);
+    const configured = account.registry.get(modelId);
     if (!configured) {
       throw new ModelCallError(`Model '${modelId}' is not configured`, { code: "model_not_configured" });
     }
     const deferred = await this.defer?.(configured, request as GatewayRequest<unknown>);
     if (deferred) return this.settleDeferred(configured, request, deferred);
-    const adapter = this.adapters.get(configured.provider);
+    const adapter = account.adapters.get(configured.provider);
     if (!adapter) {
       throw new ModelCallError(`No adapter configured for provider '${configured.provider}'`, {
         code: "model_not_configured",

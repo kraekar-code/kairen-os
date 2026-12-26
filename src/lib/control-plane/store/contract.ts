@@ -1,3 +1,4 @@
+import type { GitHubIdentity } from "../github/access";
 import type { SqlClient } from "@/lib/council/sql";
 import { CREATE_DESIGN_SYSTEM_TITLE } from "../design-system";
 import type { AgencyProfile } from "../domain/agency";
@@ -443,6 +444,15 @@ export interface ControlStore {
   /** How this deployment reaches its models (`ai-connection.ts`): one record; undefined until its first save. */
   getAiConnection(): Promise<AiConnectionRecord | undefined>;
   saveAiConnection(record: AiConnectionRecord): Promise<void>;
+  /** Each account's own, when accounts are separate (`ai-connections.ts`). */
+  listAccountAiConnections(): Promise<{ ownerId: string; record: AiConnectionRecord }[]>;
+  getAccountAiConnection(ownerId: string): Promise<AiConnectionRecord | undefined>;
+  saveAccountAiConnection(ownerId: string, record: AiConnectionRecord): Promise<void>;
+
+  /** Who the account's owner is on GitHub (`github/access.ts`). */
+  getGitHubIdentity(ownerId: string): Promise<GitHubIdentity | undefined>;
+  saveGitHubIdentity(ownerId: string, identity: GitHubIdentity): Promise<void>;
+  deleteGitHubIdentity(ownerId: string): Promise<void>;
 
   /** Stores the task unless its scope already has one; returns the scope's task and whether it is the new one. Atomic. */
   openPlanTask(task: PlanTask): Promise<{ task: PlanTask; created: boolean }>;
@@ -531,5 +541,7 @@ export interface Snapshot {
   modelCalls?: ModelCall[];
   branchEvents?: BranchEvent[];
   aiConnections?: AiConnectionRecord[];
+  accountAiConnections?: { ownerId: string; record: AiConnectionRecord }[];
+  githubIdentities?: { ownerId: string; identity: GitHubIdentity }[];
   planTasks?: PlanTask[];
 }

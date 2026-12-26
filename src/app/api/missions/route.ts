@@ -1,9 +1,9 @@
-import { head } from "@vercel/blob";
+import { deploymentEnvironment } from "@/lib/accounts";
 import { after } from "next/server";
-import { attachmentsEnabled } from "@/lib/attachments/blob";
+import { attachmentsEnabled, verifyUploads } from "@/lib/attachments/blob";
 import { AuthenticationRequiredError } from "@/lib/auth/access";
 import { requireAuthenticatedIdentity } from "@/lib/auth/server";
-import { AttachmentError, MISSION_ATTACHMENT_LIMITS, verifyAttachments } from "@/lib/control-plane/domain/attachments";
+import { AttachmentError, MISSION_ATTACHMENT_LIMITS } from "@/lib/control-plane/domain/attachments";
 import { createMissionResponse, missionsApiConfig, readMissionsResponse } from "@/lib/control-plane/missions-api";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { errorMessage } from "@/lib/error-message";
@@ -32,17 +32,17 @@ export const maxDuration = 300;
 
 export async function GET(request: Request) {
   const { service, logger } = getControlPlane();
-  return readMissionsResponse(service, missionsApiConfig(process.env), request.headers.get("authorization"), new URL(request.url), { logger, session: sessionOwner });
+  return readMissionsResponse(service, missionsApiConfig(deploymentEnvironment()), request.headers.get("authorization"), new URL(request.url), { logger, session: sessionOwner });
 }
 
 export async function POST(request: Request) {
   const { service, logger } = getControlPlane();
-  return createMissionResponse(service, missionsApiConfig(process.env), request.headers.get("authorization"), request, {
+  return createMissionResponse(service, missionsApiConfig(deploymentEnvironment()), request.headers.get("authorization"), request, {
     logger,
     session: sessionOwner,
-    verifyAttachments: async (references) => {
+    verifyAttachments: async (references, owner) => {
       if (!attachmentsEnabled()) throw new AttachmentError("Attachments need a Vercel Blob store (BLOB_READ_WRITE_TOKEN)");
-      return verifyAttachments(references, (url) => head(url), MISSION_ATTACHMENT_LIMITS);
+      return verifyUploads(owner, references, MISSION_ATTACHMENT_LIMITS);
     },
     advance: (projectId) =>
       after(async () => {

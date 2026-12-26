@@ -16,7 +16,7 @@ function repository(options: { secret?: boolean } = {}): FakeGitHub {
 }
 
 test("the workflow Kairen writes accepts its bot, reads the model line and both credential secrets", () => {
-  const workflow = claudeWorkflow(BOT);
+  const workflow = claudeWorkflow({ bot: BOT });
   assert.ok(workflow.startsWith(MANAGED_MARKER));
   assert.ok(acceptsBot(workflow, BOT));
   assert.ok(!acceptsBot(claudeWorkflow(), BOT));
@@ -33,7 +33,7 @@ test("a repository without the workflow gets it on its default branch", async ()
   const setup = await prepareClaudeCode(github, { bot: BOT });
   assert.equal(setup.status, "installed");
   assert.match(setup.message, /added \.github\/workflows\/claude\.yml on main/);
-  assert.equal((await github.getFile(CLAUDE_YML, "main"))?.content, claudeWorkflow(BOT));
+  assert.equal((await github.getFile(CLAUDE_YML, "main"))?.content, claudeWorkflow({ bot: BOT }));
   assert.deepEqual(github.fileCommits.map((commit) => commit.branch), ["main"]);
 
   // Once there, nothing more to do.
@@ -47,7 +47,7 @@ test("Kairen's own workflow is brought up to date; a repository's own is checked
   const updated = await prepareClaudeCode(outdated, { bot: BOT });
   assert.equal(updated.status, "installed");
   assert.match(updated.message, /updated/);
-  assert.equal((await outdated.getFile(CLAUDE_YML, "main"))?.content, claudeWorkflow(BOT));
+  assert.equal((await outdated.getFile(CLAUDE_YML, "main"))?.content, claudeWorkflow({ bot: BOT }));
 
   const own = repository();
   const theirs = "name: Claude\njobs:\n  claude:\n    steps:\n      - uses: anthropics/claude-code-action@v1\n        with:\n          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}\n";
@@ -70,7 +70,7 @@ test("a claude.yml that is something else stays; Kairen's workflow goes beside i
   const setup = await prepareClaudeCode(github, { bot: BOT });
   assert.equal(setup.status, "installed");
   assert.equal((await github.getFile(CLAUDE_YML, "main"))?.content, "name: Lint the Claude prompts\n");
-  assert.equal((await github.getFile(".github/workflows/kairen-claude-code.yml", "main"))?.content, claudeWorkflow(BOT));
+  assert.equal((await github.getFile(".github/workflows/kairen-claude-code.yml", "main"))?.content, claudeWorkflow({ bot: BOT }));
 });
 
 test("what only a person can fix is said at once: the Workflows permission, the credential", async () => {
@@ -105,7 +105,7 @@ test("a protected default branch gets the workflow through a pull request Kairen
   // It explains the mention without making one.
   assert.match(github.pulls.get(1)?.body ?? "", /^Kairen hands missions to Claude Code by mentioning @​claude on their issues/);
   assert.deepEqual(github.merges, [1]);
-  assert.equal((await github.getFile(CLAUDE_YML, "main"))?.content, claudeWorkflow(BOT));
+  assert.equal((await github.getFile(CLAUDE_YML, "main"))?.content, claudeWorkflow({ bot: BOT }));
 });
 
 test("the hand-over prepares the repository first, and stops with the reason when it cannot", async () => {
@@ -115,7 +115,7 @@ test("the hand-over prepares the repository first, and stops with the reason whe
   const project = await harness.createProject({}, simulationTeam({ developer: "claude-code" }));
 
   // Creating the project already installed the workflow and said what is missing.
-  assert.equal((await github.getFile(CLAUDE_YML, "main"))?.content, claudeWorkflow(BOT));
+  assert.equal((await github.getFile(CLAUDE_YML, "main"))?.content, claudeWorkflow({ bot: BOT }));
   const activity = await harness.store.listActivity([project.id]);
   assert.ok(activity.some((entry) => entry.tone === "warning" && /ANTHROPIC_API_KEY/.test(entry.message)));
 

@@ -37,7 +37,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const identity = await requireAuthenticatedIdentity();
-    const env = await aiEnvironment();
+    const env = await aiEnvironment(identity.id);
     const { apiKey } = readSpeechConfiguration(env);
     if (!apiKey) throw new SpeechError("No voice provider is configured", { code: "not_configured" });
 

@@ -15,7 +15,7 @@ export async function startExplorationAction(slug: string, _previous: ActionStat
   const owner = await ownerId();
   let number: number;
   try {
-    const attachments = await attachmentsFromForm(text(form, "attachments"), EXPLORATION_ATTACHMENT_LIMITS);
+    const attachments = await attachmentsFromForm(owner, text(form, "attachments"), EXPLORATION_ATTACHMENT_LIMITS);
     ({
       exploration: { number },
     } = await getControlPlane().service.startExploration(owner, slug, text(form, "question"), attachments));
@@ -74,7 +74,7 @@ export async function draftUnblockFollowUpAction(slug: string, number: number, m
 export async function askExplorationAction(slug: string, number: number, _previous: ActionState, form: FormData): Promise<ActionState> {
   const owner = await ownerId();
   try {
-    const attachments = await attachmentsFromForm(text(form, "attachments"), EXPLORATION_ATTACHMENT_LIMITS);
+    const attachments = await attachmentsFromForm(owner, text(form, "attachments"), EXPLORATION_ATTACHMENT_LIMITS);
     await getControlPlane().service.askExploration(owner, slug, number, text(form, "question"), attachments);
     answerLater(owner, slug, number);
     refresh();

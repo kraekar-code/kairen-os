@@ -127,6 +127,8 @@ export function developmentInstructions(mention: string, input: DevelopmentInput
         // create another. Kairen finds the pull request by the marker below, whatever its branch.
         `- Work on a new branch (the one your runner provides is fine) and open a pull request against \`${baseBranch}\`.`,
         "- Keep the change limited to this mission; add or update tests and run the project's checks.",
+        // A run can stop at its spending limit: only what is pushed is kept.
+        "- Commit and push each step once its checks pass, rather than everything at the end: the run can stop at its spending limit, and only what is pushed is kept.",
         `- In the pull request description, include ${input.issueNumber ? `\`Closes #${input.issueNumber}\` and ` : ""}the line \`${missionMarker(mission.id)}\`.`,
       ];
   if (input.designSystem) {
@@ -277,6 +279,15 @@ export function withModelLine(instructions: string, model: string | undefined): 
 }
 
 /**
+ * What the run may spend, on a line the workflow Kairen writes reads: the
+ * runner's own ceilings. A marathon has none, as on the runner. Only Claude
+ * Code's action takes one.
+ */
+export function withBudgetLine(instructions: string, input: Pick<DevelopmentInput, "spec" | "marathon" | "feedback">): string {
+  return input.marathon ? instructions : `${instructions}\n\nKairen-Budget: ${runnerMaxBudget(input.spec.size, input.feedback.length > 0)}`;
+}
+
+/**
  * A hand-over by mention: its opening mention calls the agent, and any other
  * in the text (a spec quoting "@codex") would call another agent the
  * repository has on top of it.
@@ -391,11 +402,12 @@ async function handToRunner(runner: Runner, label: string, github: GitHubPort, c
 export function createGitHubCodingAgent(
   mention: "@claude" | "@codex",
   label: string,
-  options: { prepare?: (github: GitHubPort) => Promise<DeveloperSetup>; runner?: Runner } = {},
+  options: { prepare?: (github: GitHubPort) => Promise<DeveloperSetup>; setup?: AgentProvider["setup"]; runner?: Runner } = {},
 ): AgentProvider {
   const runner = options.runner;
   const prepare = runner ? () => runnerReadiness(runner) : options.prepare;
   const recent: RecentDispatches = new Map();
+  const limited = mention === "@claude" ? withBudgetLine : (text: string) => text;
   return {
     ...(runner?.limits?.maxRuns
       ? {
@@ -409,6 +421,7 @@ export function createGitHubCodingAgent(
           },
         }
       : {}),
+    ...(options.setup && !runner ? { setup: options.setup } : {}),
     ...(prepare
       ? {
           async prepare(context) {
@@ -419,7 +432,7 @@ export function createGitHubCodingAgent(
       : {}),
     async develop(context, input) {
       const github = context.github;
-      const instructions = (text: string) => mentioning(mention, withModelLine(withHandOverNote(text, input.handOver), context.model));
+      const instructions = (text: string) => mentioning(mention, withModelLine(limited(withHandOverNote(text, input.handOver), input), context.model));
       if (!github) throw new AgentUnavailableError(`${label} works through GitHub, and this project's repository is not reachable`);
       const setup = prepare ? await prepare(github) : undefined;
       if (setup?.status === "blocked") throw new AgentUnavailableError(setup.message);

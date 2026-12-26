@@ -79,6 +79,14 @@ export async function testGitHubAction(...args: Parameters<typeof commands.testG
   return track("testGitHubAction", { projectSlug: args[0] }, () => commands.testGitHubAction(...args));
 }
 
+export async function installDeveloperAction(...args: Parameters<typeof commands.installDeveloperAction>): Promise<ActionState> {
+  return track("installDeveloperAction", { projectSlug: args[0] }, () => commands.installDeveloperAction(...args));
+}
+
+export async function checkDeveloperAction(...args: Parameters<typeof commands.checkDeveloperAction>): Promise<ActionState> {
+  return track("checkDeveloperAction", { projectSlug: args[0] }, () => commands.checkDeveloperAction(...args));
+}
+
 export async function provisionProjectAction(...args: Parameters<typeof commands.provisionProjectAction>): Promise<ActionState> {
   return track("provisionProjectAction", { projectSlug: args[0] }, () => commands.provisionProjectAction(...args));
 }
@@ -505,6 +513,10 @@ export async function saveCompatibleAction(...args: Parameters<typeof commands.s
 
 export async function removeCompatibleAction(...args: Parameters<typeof commands.removeCompatibleAction>): Promise<ActionState> {
   return track("removeCompatibleAction", {}, () => commands.removeCompatibleAction(...args));
+}
+
+export async function disconnectGitHubAction(...args: Parameters<typeof commands.disconnectGitHubAction>): Promise<ActionState> {
+  return track("disconnectGitHubAction", {}, () => commands.disconnectGitHubAction(...args));
 }
 
 export async function removeAiKeyAction(...args: Parameters<typeof commands.removeAiKeyAction>): Promise<ActionState> {

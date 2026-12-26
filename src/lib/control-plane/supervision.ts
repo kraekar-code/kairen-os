@@ -84,6 +84,9 @@ export function superviseHandOver(observation: DevelopmentObservation, context: 
         const ended = observation.run?.updatedAt ? now.getTime() - Date.parse(observation.run.updatedAt) : Number.POSITIVE_INFINITY;
         return ended < INFRASTRUCTURE_RETRY_DELAY_MS ? { kind: "wait" } : { kind: "hand_over_again", reason, infrastructure: true };
       }
+      // In the project's own repository a run stopped midway (its spending limit, an outage) leaves what it pushed:
+      // validation says what is missing, rather than paying for the same work from the start.
+      if (workBranch && !observation.runner && attempt < AUTOMATIC_HAND_OVERS) return { kind: "open_pull_request", branch: workBranch, reason: `${who}'s run stopped before the end, with work pushed on ${workBranch}` };
       return again(observation.run ? `${who}'s run ${observation.run.conclusion === "cancelled" ? "was cancelled" : "failed"}` : `${who} reported an error`);
     case "not_started":
       // The workflow ran and skipped the job: its configuration refuses Kairen's mention, a new one would be skipped too.

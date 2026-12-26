@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { ideaLabEnabled } from "@/lib/feature-flags";
 import { getIdeaLabStore } from "@/lib/idea-lab/runtime";
@@ -14,5 +15,5 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   if (!ideaLabEnabled()) return Response.json({ error: "Not found" }, { status: 404 });
-  return handleTelegramWebhook(request, { env: process.env, store: getIdeaLabStore, logger: getControlPlane().logger });
+  return handleTelegramWebhook(request, { env: deploymentEnvironment(), store: getIdeaLabStore, logger: getControlPlane().logger });
 }

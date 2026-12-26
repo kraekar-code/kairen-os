@@ -30,14 +30,16 @@ function projectInput(form: FormData): ProjectInput {
 
 export async function createProjectAction(_previous: ActionState, form: FormData): Promise<ActionState> {
   const owner = await ownerId();
-  let slug: string;
+  let next: string;
   try {
-    const project = await getControlPlane().service.createProject(owner, projectInput(form));
-    slug = project.slug;
+    const { service } = getControlPlane();
+    const project = await service.createProject(owner, projectInput(form));
+    // The Developer works in the repository itself: what its owner must add there comes first.
+    next = `/projects/${project.slug}${service.hasDeveloperSetup(project) ? "/setup" : ""}`;
   } catch (error) {
     return failure(error);
   }
-  redirect(`/projects/${slug}`);
+  redirect(next);
 }
 
 export async function updateProjectAction(slug: string, _previous: ActionState, form: FormData): Promise<ActionState> {
@@ -94,7 +96,7 @@ async function updateProjectImage(slug: string, kind: ProjectImageKind, form: Fo
     const revision = parseProjectRevision(form.get("revision"));
     let url: string | undefined;
     if (!remove) {
-      const [image] = await attachmentsFromForm(text(form, "image"), PROJECT_IMAGE_LIMITS);
+      const [image] = await attachmentsFromForm(owner, text(form, "image"), PROJECT_IMAGE_LIMITS);
       if (!image) return { error: `Choose an image for the ${label.toLowerCase()} first`, field: kind };
       url = image.url;
     }
@@ -230,6 +232,30 @@ export async function deleteProjectAction(slug: string, confirmName: string): Pr
     return failure(error);
   }
   redirect("/projects");
+}
+
+/** Kairen's own part of the Developer's setup on the repository: the workflow. */
+export async function installDeveloperAction(slug: string): Promise<ActionState> {
+  const owner = await ownerId();
+  try {
+    const result = await getControlPlane().service.installDeveloper(owner, slug);
+    refresh();
+    return result.ok ? { ok: true, message: result.message } : { error: result.message };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Tries the whole setup with one short run in the repository, paid by its owner's key. */
+export async function checkDeveloperAction(slug: string): Promise<ActionState> {
+  const owner = await ownerId();
+  try {
+    const result = await getControlPlane().service.checkDeveloper(owner, slug);
+    refresh();
+    return result.ok ? { ok: true, message: result.message } : { error: result.message };
+  } catch (error) {
+    return failure(error);
+  }
 }
 
 export async function testGitHubAction(slug: string): Promise<ActionState> {

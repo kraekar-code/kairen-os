@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import { after } from "next/server";
 import { ChannelConversationService } from "@/lib/control-plane/channels/conversation-service";
 import { twilioConfig, TwilioWhatsAppProvider } from "@/lib/control-plane/channels/twilio";
@@ -22,7 +23,7 @@ export const maxDuration = 300;
 
 export async function POST(request: Request) {
   if (!veqiMultiChannelEnabled()) return Response.json({ error: "Not found" }, { status: 404 });
-  const config = twilioConfig(process.env);
+  const config = twilioConfig(deploymentEnvironment());
   const { service, store, logger } = getControlPlane();
   return handleChannelWebhook(request, {
     enabled: true,
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     store,
     conversations: () => new ChannelConversationService({ service, chat: kairenChat() }),
     defer: (task) => after(task),
-    transcriber: transcriptionServiceFromEnv(await aiEnvironment(), undefined, recordServiceCall),
+    transcriber: transcriptionServiceFromEnv(await aiEnvironment(undefined), undefined, recordServiceCall),
     logger,
   });
 }

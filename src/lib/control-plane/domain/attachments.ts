@@ -176,8 +176,11 @@ export function sanitizeAttachmentName(name: string): string {
   return cleaned.slice(0, 120) || "attachment";
 }
 
-/** The pathname the browser uploads to; the store appends a random suffix. */
-export function attachmentPathname(filename: string): string {
+/** The `<meta>` that tells the browser which folder the account uploads to; absent with shared accounts. */
+export const UPLOAD_FOLDER_META = "kairen-upload-folder";
+
+/** The pathname the browser uploads to, in the account's `folder` when it has its own; the store appends a random suffix. */
+export function attachmentPathname(filename: string, folder?: string): string {
   const basename = filename.split(/[\\/]/).pop() ?? "";
   const dot = basename.lastIndexOf(".");
   const extension = dot > 0 ? basename.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "") : "";
@@ -188,12 +191,17 @@ export function attachmentPathname(filename: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 60)
     .toLowerCase();
-  return `${ATTACHMENT_PREFIX}${base || "file"}${extension ? `.${extension}` : ""}`;
+  return `${attachmentFolder(folder)}${base || "file"}${extension ? `.${extension}` : ""}`;
 }
 
-/** The upload route only signs tokens for flat names under the attachment prefix. */
-export function isAttachmentPathname(pathname: string): boolean {
-  return pathname.startsWith(ATTACHMENT_PREFIX) && /^[\w.-]+$/.test(pathname.slice(ATTACHMENT_PREFIX.length)) && !pathname.includes("..");
+function attachmentFolder(folder: string | undefined): string {
+  return folder ? `${ATTACHMENT_PREFIX}${folder}/` : ATTACHMENT_PREFIX;
+}
+
+/** The upload route only signs tokens for flat names under the attachment prefix, or in the account's own `folder` there. */
+export function isAttachmentPathname(pathname: string, folder?: string): boolean {
+  const prefix = attachmentFolder(folder);
+  return pathname.startsWith(prefix) && /^[\w.-]+$/.test(pathname.slice(prefix.length)) && !pathname.includes("..");
 }
 
 /** A URL of a public Vercel Blob store — never an arbitrary host smuggled through the form. */
@@ -238,12 +246,14 @@ function refusedTypeWords(limits: AttachmentLimits): string {
 /**
  * Checks every reference against the store: the blob must exist, sit under
  * the attachment prefix, and have an allowed type and size. The store's
- * metadata wins over anything the browser claimed.
+ * metadata wins over anything the browser claimed. With `folder`, it must be
+ * in that folder: the account's own.
  */
 export async function verifyAttachments(
   references: readonly AttachmentReference[],
   head: (url: string) => Promise<StoredBlob>,
   limits: AttachmentLimits = MISSION_ATTACHMENT_LIMITS,
+  folder?: string,
 ): Promise<MissionAttachment[]> {
   if (references.length > limits.maxFiles) throw new AttachmentError(`Attach at most ${limits.maxFiles} files`);
   return Promise.all(
@@ -255,7 +265,7 @@ export async function verifyAttachments(
         throw new AttachmentError(`“${reference.name}” is no longer available; attach it again`);
       }
       const contentType = blob.contentType.split(";")[0].trim().toLowerCase();
-      if (!isAttachmentPathname(blob.pathname)) throw new AttachmentError(`“${reference.name}” is not a mission attachment`);
+      if (!isAttachmentPathname(blob.pathname, folder)) throw new AttachmentError(`“${reference.name}” is not a mission attachment`);
       if (!limits.contentTypes.includes(contentType)) throw new AttachmentError(`“${reference.name}” is not ${refusedTypeWords(limits)}`);
       if (blob.size > limits.maxBytes) throw new AttachmentError(`“${reference.name}” is larger than ${formatBytes(limits.maxBytes)}`);
       return { url: blob.url, name: reference.name, contentType, size: blob.size };

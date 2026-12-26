@@ -47,7 +47,7 @@ test("a project created on an empty repository gets its first commit before the 
     "the README first, then the workflow on the branch it created",
   );
   assert.match((await github.getFile(INITIAL_README_PATH, "main"))?.content ?? "", /^# Snapnotes\n/);
-  assert.equal((await github.getFile(".github/workflows/claude.yml", "main"))?.content, claudeWorkflow(BOT));
+  assert.equal((await github.getFile(".github/workflows/claude.yml", "main"))?.content, claudeWorkflow({ bot: BOT }));
   const activity = await harness.store.listActivity([project.id]);
   assert.ok(activity.some((entry) => entry.message === "The repository was empty: Kairen made its first commit (README.md) on main" && entry.tone === "info"));
   assert.ok(!activity.some((entry) => entry.tone === "warning"), "nothing is left for the owner to fix");

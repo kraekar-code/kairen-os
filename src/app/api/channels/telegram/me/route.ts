@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import { telegramBots } from "@/lib/control-plane/channels/telegram";
 import { handleTelegramMe } from "@/lib/control-plane/channels/telegram-webhook";
 import { getControlPlane } from "@/lib/control-plane/runtime";
@@ -13,5 +14,5 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const { store } = getControlPlane();
-  return handleTelegramMe(request, { bots: telegramBots(process.env), store });
+  return handleTelegramMe(request, { bots: telegramBots(deploymentEnvironment()), store });
 }

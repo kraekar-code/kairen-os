@@ -1,18 +1,19 @@
 import type { AgencySeat } from "./settings-agency";
 import { DismissibleDetails, MenuLink } from "./outside-dismiss";
 import { SettingsLauncher } from "./settings-panel";
+import { BetaBadge } from "./ui";
 
 /**
  * The account menu: the initial on an accent background, opening a menu with
  * the e-mail, the "Settings" entry (the Settings overlay), the "Agency" link
- * (the /agency page, Mission #303), the "Mac app" link (/mac-app)
+ * (the /agency page, Mission #303), the "Mac app" link (/mac-app, unless `macApp` is false)
  * and a "Sign out" form. Shared by the foot of the desktop
  * sidebar (`placement="above"`: the trigger spans the sidebar, shows the
  * e-mail under the first name, and the menu opens upwards) and the mobile
  * header; `compact` drops the first name and the chevron, and keeps the
  * trigger at least 44 px high on coarse pointers.
  */
-export function AccountMenu({ initial, firstName, email, signOutAction, compact = false, agency, placement = "below" }: { initial: string; firstName?: string; email: string; signOutAction: () => Promise<void>; compact?: boolean; agency?: readonly AgencySeat[]; placement?: "below" | "above" }) {
+export function AccountMenu({ initial, firstName, email, signOutAction, compact = false, agency, macApp = true, placement = "below" }: { initial: string; firstName?: string; email: string; signOutAction: () => Promise<void>; compact?: boolean; agency?: readonly AgencySeat[]; macApp?: boolean; placement?: "below" | "above" }) {
   const above = placement === "above";
   return (
     <DismissibleDetails className={above ? "group relative w-full" : "group relative"}>
@@ -45,9 +46,11 @@ export function AccountMenu({ initial, firstName, email, signOutAction, compact 
         <MenuLink href="/agency" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
           Agency
         </MenuLink>
-        <MenuLink href="/mac-app" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
-          Mac app
-        </MenuLink>
+        {macApp ? (
+          <MenuLink href="/mac-app" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
+            Mac app<BetaBadge show className="ml-2" />
+          </MenuLink>
+        ) : null}
         <form action={signOutAction}>
           <button type="submit" className="w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt">
             Sign out

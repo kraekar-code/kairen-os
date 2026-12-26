@@ -1,3 +1,5 @@
+import { deploymentEnvironment } from "@/lib/accounts";
+import { canViewSpend } from "@/lib/spend/sources";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChangeBadge, CostTrend, formatSpent, ModelUsage, PeriodSwitch, UsageTable } from "@/components/control/control-center";
@@ -62,9 +64,11 @@ export default async function CostsPage({ searchParams }: PageProps<"/costs">) {
         title="Costs"
         description="Tokens and estimated cost of every model call Kairen's agents made, and the developer runs they reported from GitHub."
         actions={
-          <Link href="/costs/spend" className="text-xs font-medium text-accent-strong hover:underline">
-            Every AI bill, all applications →
-          </Link>
+          canViewSpend(user.email, deploymentEnvironment()) ? (
+            <Link href="/costs/spend" className="text-xs font-medium text-accent-strong hover:underline">
+              Every AI bill, all applications →
+            </Link>
+          ) : undefined
         }
       />
 

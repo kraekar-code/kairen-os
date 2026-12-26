@@ -1,9 +1,11 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import { put } from "@vercel/blob";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { directUploadResponse, isDirectUpload } from "@/lib/attachments/direct-upload";
 import { AuthenticationRequiredError } from "@/lib/auth/access";
 import { requireAuthenticatedIdentity } from "@/lib/auth/server";
 import { attachmentsEnabled } from "@/lib/attachments/blob";
+import { uploadFolder } from "@/lib/attachments/folder";
 import { uploadAuth } from "@/lib/attachments/upload-auth";
 import { isAttachmentPathname, MAX_ATTACHMENT_BYTES, UPLOAD_CONTENT_TYPES } from "@/lib/control-plane/domain/attachments";
 
@@ -19,11 +21,12 @@ import { isAttachmentPathname, MAX_ATTACHMENT_BYTES, UPLOAD_CONTENT_TYPES } from
 
 export async function POST(request: Request) {
   if (!attachmentsEnabled()) return Response.json({ error: "Attachments are not configured" }, { status: 503 });
-  const auth = uploadAuth(request.headers.get("authorization"), process.env);
+  const auth = uploadAuth(request.headers.get("authorization"), deploymentEnvironment());
   if (auth === "denied") return Response.json({ error: "Invalid API token" }, { status: 401 });
+  let folder: string | undefined;
   if (auth === "session") {
     try {
-      await requireAuthenticatedIdentity();
+      folder = uploadFolder((await requireAuthenticatedIdentity()).id);
     } catch (error) {
       if (error instanceof AuthenticationRequiredError) return Response.json({ error: "Sign in to attach files" }, { status: 401 });
       throw error;
@@ -31,7 +34,7 @@ export async function POST(request: Request) {
   }
 
   if (isDirectUpload(request)) {
-    return directUploadResponse(request, (pathname, bytes, contentType) => put(pathname, Buffer.from(bytes), { access: "public", addRandomSuffix: true, contentType }));
+    return directUploadResponse(request, (pathname, bytes, contentType) => put(pathname, Buffer.from(bytes), { access: "public", addRandomSuffix: true, contentType }), folder);
   }
 
   let body: HandleUploadBody;
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
       body,
       request,
       onBeforeGenerateToken: async (pathname) => {
-        if (!isAttachmentPathname(pathname)) throw new Error("Invalid attachment name");
+        if (!isAttachmentPathname(pathname, folder)) throw new Error("Invalid attachment name");
         return {
           // A mission's and a Veqi Focus conversation's types; each re-checks its own when it keeps a file.
           allowedContentTypes: [...UPLOAD_CONTENT_TYPES],

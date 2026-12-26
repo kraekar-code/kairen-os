@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -62,18 +63,18 @@ function BudgetLine({ app }: { app: AppSpend }) {
  */
 export default async function SpendPage() {
   const user = await currentUser();
-  if (!canViewSpend(user.email, process.env)) notFound();
+  if (!canViewSpend(user.email, deploymentEnvironment())) notFound();
   const now = new Date();
   const since = spendWindowStart(now);
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
   const { store } = getControlPlane();
   const [sources, journal, dashboard] = await Promise.all([
-    readSources(spendSourcesFromEnv(process.env), await aiEnvironment(), since, now),
+    readSources(spendSourcesFromEnv(deploymentEnvironment()), await aiEnvironment(user.id), since, now),
     store.listModelCalls({ since: monthStart }),
     loadDashboard(user.id),
   ]);
   const developerRuns = dashboard.projects.flatMap(({ missions }) => missions.flatMap((mission) => (mission.developerUsage?.reports ?? []).map((run) => ({ at: run.at, billing: run.billing, costUsd: run.costUsd }))));
-  const report = spendReport({ now, sources, budgets: appBudgetsFromEnv(process.env), journal, developerRuns });
+  const report = spendReport({ now, sources, budgets: appBudgetsFromEnv(deploymentEnvironment()), journal, developerRuns });
   const connected = report.accounts.filter((account) => account.status === "ok");
   const missing = report.accounts.filter((account) => account.status !== "ok");
   const monthLabel = new Date(report.monthStart).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });

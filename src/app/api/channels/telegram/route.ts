@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import { after } from "next/server";
 import { ChannelConversationService } from "@/lib/control-plane/channels/conversation-service";
 import { telegramBots } from "@/lib/control-plane/channels/telegram";
@@ -25,7 +26,7 @@ export const maxDuration = 300;
 export async function POST(request: Request) {
   const { service, store, logger } = getControlPlane();
   return handleTelegramWebhook(request, {
-    bots: telegramBots(process.env),
+    bots: telegramBots(deploymentEnvironment()),
     store,
     conversations: () => new ChannelConversationService({ service, chat: kairenChat() }),
     picker: () => new TelegramConversationPicker({ service, chat: kairenChat(), store }),

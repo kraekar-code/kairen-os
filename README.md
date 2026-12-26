@@ -113,7 +113,7 @@ Something stuck? See [Troubleshooting](docs/troubleshooting.md).
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) · [AI connection](docs/ai-connection.md) · [Troubleshooting](docs/troubleshooting.md)
+- [Getting started](docs/getting-started.md) · [AI connection](docs/ai-connection.md) · [Hosting for others](docs/hosting-for-others.md) · [Troubleshooting](docs/troubleshooting.md)
 - [Configuration](docs/control-center/configuration.md): every setting, the GitHub App, the runner and its security model, [beta features](docs/control-center/configuration.md#beta-features)
 - [Architecture](docs/control-center/architecture.md): domain model, agents, mission state machine
 - [Veqi](docs/veqi/architecture.md), [voice dictation](docs/voice-dictation.md), [customers](docs/control-center/customers.md), [authentication](docs/authentication.md), [models](docs/model-configuration.md)

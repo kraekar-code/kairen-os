@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import { missionsApiConfig } from "@/lib/control-plane/missions-api";
 import { createProjectResponse, readProjectsResponse } from "@/lib/control-plane/projects-api";
 import { getControlPlane } from "@/lib/control-plane/runtime";
@@ -14,10 +15,10 @@ export const maxDuration = 60;
 
 export async function GET(request: Request) {
   const { service, logger } = getControlPlane();
-  return readProjectsResponse(service, missionsApiConfig(process.env), request.headers.get("authorization"), { logger });
+  return readProjectsResponse(service, missionsApiConfig(deploymentEnvironment()), request.headers.get("authorization"), { logger });
 }
 
 export async function POST(request: Request) {
   const { service, logger } = getControlPlane();
-  return createProjectResponse(service, missionsApiConfig(process.env), request.headers.get("authorization"), request, { logger });
+  return createProjectResponse(service, missionsApiConfig(deploymentEnvironment()), request.headers.get("authorization"), request, { logger });
 }

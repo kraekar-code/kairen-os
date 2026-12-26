@@ -28,11 +28,15 @@ export interface AiConnectionStore {
 
 export class AiConnectionError extends Error {}
 
+export const NO_PLAN_FOR_ACCOUNTS = "The missions run on your own API key here: Anthropic does not allow an application to run its users' requests on a Claude plan";
+
 export class AiConnection {
   private record: AiConnectionRecord | undefined;
   private opened: Partial<Record<AiProvider, string>> = {};
   private effective: NodeJS.ProcessEnv;
   private readAt = Number.NEGATIVE_INFINITY;
+  /** How many changes this instance saved. */
+  saves = 0;
   private reading: Promise<void> | undefined;
   private readonly listeners: Array<() => void> = [];
 
@@ -40,11 +44,14 @@ export class AiConnection {
     private readonly store: AiConnectionStore,
     private readonly base: NodeJS.ProcessEnv,
     private readonly clock: () => Date = () => new Date(),
+    /** The account it belongs to, when each has its own (accounts.ts). Its keys open for this account only. */
+    readonly ownerId?: string,
   ) {
     this.effective = base;
   }
 
   get mode(): AiMode {
+    if (this.ownerId) return "api";
     return this.record?.mode ?? "api";
   }
 
@@ -98,17 +105,22 @@ export class AiConnection {
     if (!force && this.clock().getTime() - this.readAt < FRESH_MS) return;
     this.reading ??= this.store
       .getAiConnection()
-      .then((record) => {
-        this.readAt = this.clock().getTime();
-        if (record?.updatedAt !== this.record?.updatedAt) this.apply(record);
-      })
+      .then((record) => this.load(record))
       .finally(() => {
         this.reading = undefined;
       });
     await this.reading;
   }
 
+  /** Takes the record read from the store, unless a change was saved since `saves` was noted, before that read. */
+  load(record: AiConnectionRecord | undefined, saves = this.saves): void {
+    if (saves !== this.saves) return;
+    this.readAt = this.clock().getTime();
+    if (record?.updatedAt !== this.record?.updatedAt) this.apply(record);
+  }
+
   async setMode(mode: AiMode): Promise<void> {
+    if (this.ownerId && mode !== "api") throw new AiConnectionError(NO_PLAN_FOR_ACCOUNTS);
     await this.save((record) => ({ ...record, mode }));
   }
 
@@ -118,6 +130,8 @@ export class AiConnection {
   }
 
   async setCompatible({ url, models, apiKey }: CompatibleEndpoint): Promise<void> {
+    // Kairen's server calls that address: only the person who runs the server may choose it.
+    if (this.ownerId) throw new AiConnectionError("Another service cannot be added here: use an Anthropic or an OpenAI key");
     const key = apiKey ? this.seal("compatible", apiKey) : undefined;
     await this.save((record) => ({ ...record, compatible: { url, models, ...(key ? { key } : {}) } }));
   }
@@ -139,6 +153,7 @@ export class AiConnection {
     const at = new Date(Math.max(this.clock().getTime(), Date.parse(this.record?.updatedAt ?? "") + 1 || 0)).toISOString();
     const next = { ...change(this.record ?? { mode: "api", keys: {}, updatedAt: at }), updatedAt: at };
     await this.store.saveAiConnection(next);
+    this.saves += 1;
     this.apply(next);
     this.readAt = this.clock().getTime();
   }
@@ -147,7 +162,12 @@ export class AiConnection {
     const key = this.sealingKey();
     if (!key) throw new AiConnectionError("Kairen cannot keep a key without AUTH_SECRET: set it, or set the key as an environment variable");
     const plain = value.trim();
-    return { sealed: sealSecret(plain, key, provider), hint: plain.slice(-4), updatedAt: this.clock().toISOString() };
+    return { sealed: sealSecret(plain, key, this.context(provider)), hint: plain.slice(-4), updatedAt: this.clock().toISOString() };
+  }
+
+  /** What a sealed key is bound to: one copied to another account's record does not open there. */
+  private context(provider: AiProvider): string {
+    return this.ownerId ? `${this.ownerId}:${provider}` : provider;
   }
 
   private sealingKey(): Buffer | undefined {
@@ -164,14 +184,14 @@ export class AiConnection {
       const stored = provider === "compatible" ? record?.compatible?.key : record?.keys[provider];
       if (!stored || !key) continue;
       try {
-        this.opened[provider] = openSecret(stored.sealed, key, provider);
+        this.opened[provider] = openSecret(stored.sealed, key, this.context(provider));
       } catch {
         // Sealed under another AUTH_SECRET: `source` says so, and the key is entered again.
         continue;
       }
       if (isKnownProvider(provider) && !providerKey(env, provider)) env[keyVariable(provider)] = this.opened[provider];
     }
-    if (record?.compatible && !readEnvValue(env, COMPATIBLE_URL_VARIABLE)) {
+    if (!this.ownerId && record?.compatible && !readEnvValue(env, COMPATIBLE_URL_VARIABLE)) {
       env[COMPATIBLE_URL_VARIABLE] = record.compatible.url;
       env[COMPATIBLE_MODELS_VARIABLE] = record.compatible.models.join(",");
       env[keyVariable("compatible")] = this.opened.compatible;

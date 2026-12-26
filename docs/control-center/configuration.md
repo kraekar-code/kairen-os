@@ -49,6 +49,9 @@ nothing real is built — useful to learn the product, not to ship.
 
 ## Language-model agents (Product Owner, Design, QA, Review, Release notes)
 
+To host Kairen for people who each bring their own keys, see
+[Hosting for others](../hosting-for-others.md).
+
 Enter the keys in **Settings, AI connection**, or set them here. A variable
 always wins over a key entered on the screen, and both serve the same features:
 
@@ -602,6 +605,21 @@ hand-over to Claude Code, it looks at the default branch's workflows.
   no sign of the agent much later. Kairen checks the secret, it does not
   create it.
 
+**The guided setup** (`/projects/<slug>/setup`, opened by a new project and
+linked from the project's settings, without a runner only) shows the four
+things a repository needs, read from GitHub at each visit:
+
+1. the workflow, which Kairen writes;
+2. Anthropic's own GitHub App, [Claude](https://github.com/apps/claude),
+   installed on the repository: the action pushes and opens the pull
+   request with it. Kairen cannot see whether it is there;
+3. the credential secret;
+4. a check: Kairen starts the workflow's second job (`workflow_dispatch`),
+   which looks for the secret, asks Anthropic whether it accepts the key,
+   then runs Claude Code on Haiku for one short answer. It needs the
+   app's **Actions: Read and write** permission. A failed check says which
+   step to go back to. A repository's own workflow is not checked.
+
 When the setup cannot be done (no Workflows permission, an unmerged setup
 pull request, a missing secret), the Developer's run fails with the reason
 and the mission asks you to retry once it is fixed. The rest of this
@@ -615,6 +633,13 @@ and passes it to `--model` (below). Without that line — no model chosen in
 Kairen, or a workflow that does not read it — the workflow's own default
 applies. The action has no effort setting, so the Developer has none in
 Kairen either.
+
+A `Kairen-Budget: 10` line comes with it: the most the run may spend, in
+dollars, passed to `--max-budget-usd` (the runner's amounts, by the
+mission's size; a marathon has none). A run stopped there keeps what it
+pushed: Kairen opens the pull request from its branch when there is none
+(on a second stop, it asks you), and validation says what is missing. When the run ends, Kairen's workflow
+also posts what it cost on the thread ([Token usage and cost](#token-usage-and-cost)).
 
 Kairen finds the pull request by, in order: the `Kairen-Mission: <id>` line
 it asks for, the mission branch, `Closes #<issue>`, or a
@@ -855,7 +880,8 @@ Developer seat.
   model. Not counted: runs from before this line existed, runs stopped
   before Claude Code answered (its step's time limit, a crash: it leaves no
   result), and, in mention mode (`KAIREN_RUNNER_REPOSITORY=off`), runs of a
-  project's own workflow unless it posts the same line.
+  project's own workflow unless it posts the same line, as the one Kairen
+  writes does.
 
 **Prices.** The Claude models Kairen offers are priced at Anthropic's list
 prices per million tokens (Opus 5.5 $4 / $20, Sonnet 5 $2 / $10, Haiku 4.5

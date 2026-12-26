@@ -1,6 +1,5 @@
-import { head } from "@vercel/blob";
-import { attachmentsEnabled } from "@/lib/attachments/blob";
-import { FOCUS_ATTACHMENT_LIMITS, verifyAttachments } from "@/lib/control-plane/domain/attachments";
+import { attachmentsEnabled, verifyUploads } from "@/lib/attachments/blob";
+import { FOCUS_ATTACHMENT_LIMITS } from "@/lib/control-plane/domain/attachments";
 import { focusAttachResponse, focusConversationResponse, focusDeleteResponse, focusUpdateResponse } from "@/lib/control-plane/veqi-focus-api";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { kairenFocus } from "@/veqi/kairen/runtime";
@@ -33,7 +32,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/veqi
   if (user instanceof Response) return user;
   if (!attachmentsEnabled()) return Response.json({ error: "Attachments are not configured" }, { status: 503 });
   return focusAttachResponse(
-    { focus: kairenFocus(user), service: getControlPlane().service, verify: (references) => verifyAttachments(references, (url) => head(url), FOCUS_ATTACHMENT_LIMITS) },
+    { focus: kairenFocus(user), service: getControlPlane().service, verify: (references) => verifyUploads(user.id, references, FOCUS_ATTACHMENT_LIMITS) },
     user.id,
     decodeURIComponent((await params).id),
     request,

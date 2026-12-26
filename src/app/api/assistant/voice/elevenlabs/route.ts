@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   try {
     const identity = await requireAuthenticatedIdentity();
     const { accounts, accountId, profile } = await veqiAccountProfile(identity);
-    const config = readElevenLabsConfiguration(await aiEnvironment());
+    const config = readElevenLabsConfiguration(await aiEnvironment(identity.id));
     const voiceId = profile.voice?.elevenLabsVoiceId ?? DEFAULT_ELEVENLABS_VOICE_ID;
     const pinned = readElevenLabsAgentId();
     const create = async () => {

@@ -308,12 +308,12 @@ export class FakeGitHub implements GitHubPort {
     return this.comments.filter((comment) => comment.number === number && (!since || comment.updatedAt >= since)).map(({ number: _number, ...comment }) => comment);
   }
 
-  async listWorkflowRuns(since: string, limit = 30, workflow?: string, until?: string): Promise<GitHubWorkflowRun[]> {
+  async listWorkflowRuns(since: string, limit = 30, workflow?: string, until?: string, event?: string): Promise<GitHubWorkflowRun[]> {
     if (this.actionsForbidden) throw new GitHubError("GitHub GET /actions/runs failed: 403 Resource not accessible by integration", 403);
     // A run added without its workflow's path passes the filter: tests that do not care leave it out.
     const ofWorkflow = (run: GitHubWorkflowRun) => !workflow || !run.path || run.path.split("/").at(-1) === workflow;
     const created = (run: GitHubWorkflowRun) => run.createdAt >= since && (!until || run.createdAt <= until);
-    return this.workflowRuns.filter((run) => created(run) && ofWorkflow(run)).slice(0, limit).map((run) => ({ ...run }));
+    return this.workflowRuns.filter((run) => created(run) && ofWorkflow(run) && (!event || run.event === event)).slice(0, limit).map((run) => ({ ...run }));
   }
 
   async getWorkflowRun(id: number): Promise<GitHubWorkflowRun> {

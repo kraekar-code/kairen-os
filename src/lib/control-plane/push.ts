@@ -28,6 +28,16 @@ export interface PushSender {
   send(target: PushTarget, payload: PushPayload): Promise<void>;
 }
 
+/** The push services of Chrome and Edge, Firefox, Windows and Safari. */
+const PUSH_HOSTS = /^(?:fcm\.googleapis\.com|.+\.push\.services\.mozilla\.com|.+\.notify\.windows\.com|.+\.push\.apple\.com)$/;
+
+/** Whether an endpoint is a browser's push service, and not an address someone wants Kairen's server to call. */
+export function isPushServiceUrl(endpoint: string): boolean {
+  if (!URL.canParse(endpoint)) return false;
+  const { protocol, hostname, port, username, password } = new URL(endpoint);
+  return protocol === "https:" && !port && !username && !password && PUSH_HOSTS.test(hostname);
+}
+
 /** A push service answering that the subscription is gone (404 Not Found, 410 Gone). */
 export function isSubscriptionGone(error: unknown): boolean {
   const status = (error as { statusCode?: unknown } | null)?.statusCode;

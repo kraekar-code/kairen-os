@@ -23,6 +23,7 @@ function mediaType(request: Request): string {
 export async function directUploadResponse(
   request: Request,
   put: (pathname: string, body: ArrayBuffer, contentType: string) => Promise<{ url: string }>,
+  folder?: string,
 ): Promise<Response> {
   const contentType = mediaType(request);
   if (!DIRECT_UPLOAD_CONTENT_TYPES.includes(contentType)) return Response.json({ error: "Send a PNG, JPEG or WebP image" }, { status: 415 });
@@ -36,6 +37,6 @@ export async function directUploadResponse(
   const requested = new URL(request.url).searchParams.get("name")?.trim();
   let name = sanitizeAttachmentName(requested || `screenshot.${extension}`);
   if (!name.toLowerCase().endsWith(`.${extension}`)) name = `${name}.${extension}`;
-  const blob = await put(attachmentPathname(name), body, contentType);
+  const blob = await put(attachmentPathname(name, folder), body, contentType);
   return Response.json({ url: blob.url, name, contentType, size: body.byteLength }, { status: 201 });
 }

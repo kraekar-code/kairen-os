@@ -5,8 +5,10 @@ import { attachmentsEnabled, deleteAttachments, publishMockup } from "@/lib/atta
 import { ConsoleCouncilLogger, type CouncilLogger } from "@/lib/council/logger";
 import { createNeonSqlClient } from "@/lib/council/neon-sql";
 import { readDeclaredModels } from "@/lib/council/provider-config";
-import { createModelGatewayFromEnv, modelAdaptersFromEnv, type ModelGateway } from "@/lib/council/providers";
-import { AiConnection } from "./ai-connection";
+import { createModelGatewayFromEnv, type GatewayAccount, modelAdaptersFromEnv, type ModelGateway, ModelRegistry } from "@/lib/council/providers";
+import { deploymentEnvironment, separateAccounts } from "@/lib/accounts";
+import type { AiConnection } from "./ai-connection";
+import { AiConnections } from "./ai-connections";
 import { PlanDesk } from "./plan-tasks";
 import type { AgentEnvironment } from "./agents/catalog";
 import { createBudgetGuard, modelBudgetsFromEnv } from "./model-budget";
@@ -19,8 +21,11 @@ import { AgentRuntime } from "./agents/runtime";
 import { createRulesProvider, createSimulationProvider } from "./agents/simulation";
 import type { RepositoryRef } from "./domain/types";
 import { FEATURE_FLAGS_FILE } from "./feature-flag-check";
-import { prepareClaudeCode } from "./github/developer-setup";
+import { prepareClaudeCode, type DeveloperSetupOptions } from "./github/developer-setup";
+import { inspectClaudeCode, startSetupCheck } from "./github/setup-check";
 import { GitHubAppCredentials, StaticTokenCredentials, type GitHubCredentials } from "./github/credentials";
+import { RepositoryAccess } from "./github/access";
+import { githubConnectConfig, type GitHubConnectConfig } from "./github/connect";
 import { RestGitHubClient } from "./github/rest-client";
 import { createRepositoryCreator } from "./github/repository-creation";
 import { provisioningClientsFromEnv } from "./provisioning";
@@ -53,7 +58,9 @@ export interface ControlPlane {
   storeKind: ControlStoreKind;
   agents: AgentRuntime;
   gateway: ModelGateway;
-  /** Who pays for the missions, and the API keys (Settings, AI connection). */
+  /** Who pays for the missions, and the API keys (Settings, AI connection), of each account. */
+  connections: AiConnections;
+  /** The deployment's connection: everyone's, unless accounts are separate (accounts.ts). */
   connection: AiConnection;
   /** The missions' model calls on the owner's Claude plan. */
   plan: PlanDesk;
@@ -62,6 +69,9 @@ export interface ControlPlane {
   /** What each extension of this build started, by its id (`ServerExtension.start`). */
   extensions: ReadonlyMap<string, unknown>;
   logger: CouncilLogger;
+  /** With separate accounts: which repositories each may work on, and how a person connects their GitHub account. */
+  githubAccess?: RepositoryAccess;
+  githubConnect?: GitHubConnectConfig;
 }
 
 export function controlDatabaseUrl(env: NodeJS.ProcessEnv): string | undefined {
@@ -94,7 +104,7 @@ export function githubTokenFromEnv(env: NodeJS.ProcessEnv): string | undefined {
  * nothing (every project then works in simulation). A half-configured app is
  * an error in the log, never a silent fallback to someone's personal token.
  */
-export function githubCredentialsFromEnv(env: NodeJS.ProcessEnv, options: { fetchImpl?: typeof fetch; logger?: CouncilLogger } = {}): GitHubCredentials | undefined {
+export function githubCredentialsFromEnv(env: NodeJS.ProcessEnv, options: { fetchImpl?: typeof fetch; logger?: CouncilLogger; perRepository?: boolean } = {}): GitHubCredentials | undefined {
   const appId = env.KAIREN_GITHUB_APP_ID?.trim();
   const privateKey = env.KAIREN_GITHUB_APP_PRIVATE_KEY?.trim();
   if (appId || privateKey) {
@@ -103,7 +113,7 @@ export function githubCredentialsFromEnv(env: NodeJS.ProcessEnv, options: { fetc
       return undefined;
     }
     try {
-      return new GitHubAppCredentials({ appId, privateKey, slug: env.KAIREN_GITHUB_APP_SLUG, fetchImpl: options.fetchImpl });
+      return new GitHubAppCredentials({ appId, privateKey, slug: env.KAIREN_GITHUB_APP_SLUG, fetchImpl: options.fetchImpl, perRepository: options.perRepository });
     } catch (error) {
       options.logger?.log("error", "control.github_app_config", { message: errorMessage(error) });
       return undefined;
@@ -268,15 +278,15 @@ export function answerRunnerFromEnv(env: NodeJS.ProcessEnv, runner: Runner, logg
  * before anything else is: every pass reads its project first, so that a mode
  * or a key changed on another instance is known before a model is called.
  */
-function withFreshConnection(store: ControlStore, connection: AiConnection): ControlStore {
-  const direct = new Set<string | symbol>(["extensionStorage", "getAiConnection", "saveAiConnection", "ensureSchema"]);
+function withFreshConnection(store: ControlStore, connections: AiConnections): ControlStore {
+  const direct = new Set<string | symbol>(["extensionStorage", "getAiConnection", "saveAiConnection", "listAccountAiConnections", "getAccountAiConnection", "saveAccountAiConnection", "ensureSchema"]);
   return new Proxy(store, {
     get(target, name) {
       const value = Reflect.get(target, name, target) as unknown;
       if (typeof value !== "function") return value;
       if (direct.has(name)) return value.bind(target);
       return async (...args: unknown[]) => {
-        await connection.refresh();
+        await connections.refresh();
         return (value as (...args: unknown[]) => unknown).apply(target, args);
       };
     },
@@ -321,27 +331,33 @@ export function featureFlagEnabled(name: string, file = path.join(/*turbopackIgn
 }
 
 export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: ControlStore; fetchImpl?: typeof fetch; logger?: CouncilLogger } = {}): ControlPlane {
-  const env = options.env ?? process.env;
+  const separate = separateAccounts(options.env ?? process.env);
+  const env = deploymentEnvironment(options.env ?? process.env);
   const logger = options.logger ?? new ConsoleCouncilLogger();
   const storeKind = options.store ? "memory" : resolveControlStoreKind(env);
   for (const { old, current } of oldNamesInUse(env)) logger.log("warn", "control.renamed_variable", { message: `${old} is now ${current}: rename it. The old name still works` });
   for (const note of readDeclaredModels(env).notes) logger.log("warn", "control.models_config", { message: note });
   const baseStore = options.store ?? createStore(storeKind, env);
-  const connection = new AiConnection(baseStore, env);
-  const store = withFreshConnection(baseStore, connection);
+  const connections = new AiConnections(baseStore, env, separate);
+  const connection = connections.shared;
+  const store = withFreshConnection(baseStore, connections);
 
   const gateway = createModelGatewayFromEnv({ env, fetchImpl: options.fetchImpl, registry: agentModelRegistry(env) });
   // Every model call, one record per attempt: what it was for, how it was made, what it cost.
   const callPrices = pricesFromEnv(env);
   gateway.recordCall = (record) => store.appendModelCall(modelCallFromRecord(record, callPrices, crypto.randomUUID(), new Date().toISOString()));
   // Monthly ceilings on that cost, when the deployment sets any (model-budget.ts).
-  gateway.beforeCall = createBudgetGuard({
+  // With separate accounts each person pays their own provider: one's spending must not stop the others.
+  if (!separate) gateway.beforeCall = createBudgetGuard({
     budgets: modelBudgetsFromEnv(env, logger),
     spend: (since, projectId) => store.modelSpendSince(since, projectId),
     projectSlug: async (projectId) => (await store.getProject(projectId))?.slug,
     logger,
   });
-  const credentials = githubCredentialsFromEnv(env, { fetchImpl: options.fetchImpl, logger });
+  const credentials = githubCredentialsFromEnv(env, { fetchImpl: options.fetchImpl, logger, perRepository: separate });
+  const githubAccess = separate ? new RepositoryAccess({ store, credentials, fetchImpl: options.fetchImpl }) : undefined;
+  const githubConnect = separate ? githubConnectConfig(env) : undefined;
+  if (separate && !githubConnect) logger.log("error", "control.github_connect_config", { message: "KAIREN_ACCOUNTS=separate needs KAIREN_GITHUB_APP_CLIENT_ID, KAIREN_GITHUB_APP_CLIENT_SECRET and AUTH_SECRET: without them nobody can connect a repository" });
   const languageModels = createLanguageModelProvider(gateway, { explorerWebSearches: explorerWebSearchesFromEnv(env, logger) });
   const delay = Number.parseInt(env.KAIREN_SIMULATION_DELAY_MS ?? "", 10);
   const githubFor = (repository: RepositoryRef) => (credentials ? new RestGitHubClient(repository, credentials, options.fetchImpl) : undefined);
@@ -359,11 +375,23 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
   const plan = new PlanDesk({ store, mode: () => connection.mode, runner: answerRunner, now: () => new Date(), newId: () => crypto.randomUUID(), logger });
   gateway.defer = async (configured, request) => {
     // Who pays is read before every call: a new instance starts without knowing it.
-    await connection.refresh();
+    await connections.refresh();
     return plan.defer(configured, request);
   };
 
-  const agentEnvironment: AgentEnvironment = { models: modelOptions(gateway.registry), githubAccess: credentials?.kind, githubInstallUrl: credentials?.installUrl };
+  const github = { githubAccess: credentials?.kind, githubInstallUrl: credentials?.installUrl, ...(separate ? { developerOnly: true } : {}) };
+  const agentEnvironment: AgentEnvironment = { models: modelOptions(gateway.registry), ...github };
+  // Each account's own models and keys, once accounts are separate: one without a key has none.
+  const accounts = new Map<string, GatewayAccount & { environment: AgentEnvironment }>();
+  const withoutKey: AgentEnvironment = { models: [], ...github };
+  if (separate) gateway.account = (ownerId) => (ownerId ? accounts.get(ownerId) : undefined);
+  connections.onChange((ownerId) => {
+    if (!ownerId) return;
+    const current = connections.of(ownerId).env();
+    const adapters = new Map(modelAdaptersFromEnv(current, options.fetchImpl).map((adapter) => [adapter.provider, adapter]));
+    const registry = new ModelRegistry(agentModelRegistry(current).list().filter((model) => adapters.has(model.provider)));
+    accounts.set(ownerId, { registry, adapters, environment: { models: modelOptions(registry), ...github } });
+  });
   // A key or the mode changed in Settings, here or on another instance: the next calls take it.
   connection.onChange(() => {
     const current = connection.env();
@@ -376,16 +404,21 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
     agentEnvironment.liveModels = all.filter((model) => adapters.some((adapter) => adapter.provider === model.provider));
   });
 
+  // Without a runner, every repository Kairen hands Claude Code a mission on gets its workflow, accepting Kairen's bot.
+  const developerOptions = async (): Promise<DeveloperSetupOptions> => {
+    const bot = credentials?.kind === "app" ? await credentials.appSlug?.() : undefined;
+    return { bot, botUnknown: credentials?.kind === "app" && !bot, apiKeyOnly: separate };
+  };
   const agents = new AgentRuntime(
     {
       anthropic: languageModels,
       openai: languageModels,
       compatible: languageModels,
       claude_code: createGitHubCodingAgent("@claude", "Claude Code", {
-        // Without a runner, every repository Kairen hands Claude Code a mission on gets its workflow, accepting Kairen's bot.
-        prepare: async (github) => {
-          const bot = credentials?.kind === "app" ? await credentials.appSlug?.() : undefined;
-          return prepareClaudeCode(github, { bot, botUnknown: credentials?.kind === "app" && !bot });
+        prepare: async (github) => prepareClaudeCode(github, await developerOptions()),
+        setup: {
+          inspect: async (github) => inspectClaudeCode(github, await developerOptions()),
+          check: async (github) => startSetupCheck(github, await developerOptions()),
         },
         runner: runnerPort,
       }),
@@ -394,13 +427,20 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
       simulation: createSimulationProvider({ delayMs: Number.isFinite(delay) && delay >= 0 ? delay : 1200 }),
     },
     agentEnvironment,
+    separate ? (ownerId) => (ownerId ? accounts.get(ownerId)?.environment : undefined) ?? withoutKey : undefined,
   );
   const orchestrator = new Orchestrator({
     store,
     agents,
     logger,
-    github: (project) => (project.repository ? githubFor(project.repository) : undefined),
-    githubFor,
+    github: (project) => {
+      if (!project.repository) return undefined;
+      if (!githubAccess) return githubFor(project.repository);
+      const own = githubAccess.credentialsFor(project.ownerId);
+      return own && new RestGitHubClient(project.repository, own, options.fetchImpl);
+    },
+    // By repository alone, whoever asks: for the runner's, which separate accounts do not have.
+    ...(separate ? {} : { githubFor }),
     // Missions carry the exploration's mockups through the same Blob store as the images, when one is connected.
     ...(attachmentsEnabled(env) ? { publishMockup, discardAttachments: deleteAttachments } : {}),
     analysisRunner,
@@ -417,23 +457,25 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
     push: pushSender && vapid ? { sender: pushSender, publicKey: vapid.publicKey } : undefined,
     proactive: proactiveFromEnv(env, options.fetchImpl, logger),
     telegram: telegramNotificationsFromEnv(env, options.fetchImpl, logger),
-    ...(credentials ? { repositoryCreator: createRepositoryCreator(credentials, options.fetchImpl) } : {}),
+    ...(githubAccess ? { repositoryAccess: githubAccess } : credentials ? { repositoryCreator: createRepositoryCreator(credentials, options.fetchImpl) } : {}),
     provisioning: provisioningClientsFromEnv(env, options.fetchImpl),
     customers,
   });
   const host = { store, orchestrator, service, env, fetchImpl: options.fetchImpl, logger, now: () => new Date().toISOString(), newId: () => crypto.randomUUID() };
-  const extensions = new Map(SERVER_EXTENSIONS.map((extension) => [extension.id, extension.start(host)]));
+  // An extension joins a product of the host's: not the clients'.
+  const extensions = new Map((separate ? [] : SERVER_EXTENSIONS).map((extension) => [extension.id, extension.start(host)]));
 
   if (storeKind === "file" && (env.VERCEL || env.VERCEL_ENV)) {
     logger.log("warn", "control.ephemeral_store", { message: "The file store does not survive Vercel invocations; configure a Postgres database URL" });
   }
   logger.log("info", "control.runtime_created", {
     store: storeKind,
+    accounts: separate ? "separate" : "shared",
     models: agentEnvironment.models.length,
     github: credentials?.kind ?? "none",
     runner: runner ? `${runner.repository.owner}/${runner.repository.name} ${runner.workflow} on ${runner.ref}` : "none",
   });
-  return { store, storeKind, agents, gateway, connection, plan, orchestrator, service, extensions, logger };
+  return { store, storeKind, agents, gateway, connections, connection, plan, orchestrator, service, extensions, logger, ...(githubAccess ? { githubAccess } : {}), ...(githubConnect ? { githubConnect } : {}) };
 }
 
 const KEY = "__kairenControlPlane";
@@ -444,9 +486,9 @@ export function getControlPlane(): ControlPlane {
   return holder[KEY];
 }
 
-/** The environment with the API keys entered in Kairen, for what calls a provider itself (Veqi's voice, dictation). */
-export async function aiEnvironment(): Promise<NodeJS.ProcessEnv> {
-  const { connection } = getControlPlane();
-  await connection.refresh();
-  return connection.env();
+/** The environment with the API keys this account's calls use, for what calls a provider itself (Veqi's voice, dictation). Undefined: for nobody in particular, which has no key once accounts are separate. */
+export async function aiEnvironment(ownerId: string | undefined): Promise<NodeJS.ProcessEnv> {
+  const { connections } = getControlPlane();
+  await connections.refresh();
+  return connections.of(ownerId).env();
 }

@@ -54,9 +54,10 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
         />
         <div id="github">
           <GitHubConnectionCard
-            description={github.connected ? `Kairen works on ${project.repository!.owner}/${project.repository!.name} with the deployment's GitHub token.` : github.reason}
+            description={github.connected ? `Kairen works on ${project.repository!.owner}/${project.repository!.name}.` : github.reason}
             hasRepository={Boolean(project.repository)}
             connected={github.connected}
+            {...(getControlPlane().service.hasDeveloperSetup(project) ? { setupHref: `/projects/${project.slug}/setup` } : {})}
             testAction={testGitHubAction.bind(null, project.slug)}
             syncAction={syncProjectAction.bind(null, project.slug)}
           />

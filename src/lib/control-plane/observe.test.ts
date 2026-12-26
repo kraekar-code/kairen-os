@@ -446,3 +446,18 @@ test("activity and runs are sorted into the timeline step they belong to", () =>
   assert.deepEqual(details.pull_request.activity.map((a) => a.id), ["pr"]);
   assert.deepEqual(details.qa.activity.map((a) => a.id), ["qa"]);
 });
+
+test("a run that failed without a word points to the repository's setup; a cancelled one does not", async () => {
+  const github = new FakeGitHub();
+  const { mission, now } = await handedOver(github, 10);
+  const run = github.addWorkflowRun({ createdAt: at(1), name: "Claude Code", event: "issue_comment", status: "completed", conclusion: "failure" });
+  const look = async () => (await observeDevelopment(github, mission, { agentLabel: "Claude Code", now }))!;
+  assert.match((await look()).headline, /Claude GitHub App is installed/);
+  run.conclusion = "cancelled";
+  assert.doesNotMatch((await look()).headline, /Claude GitHub App/);
+});
+
+test("a finished run is placed on the job that worked, not on the setup check it skipped", () => {
+  const job = (name: string, conclusion: string) => ({ id: 1, name, status: "completed", conclusion, url: "u", steps: [] }) as unknown as GitHubWorkflowJob;
+  assert.equal(runPosition([job("Claude Code", "success"), job("Check the setup", "skipped")])?.job.name, "Claude Code");
+});

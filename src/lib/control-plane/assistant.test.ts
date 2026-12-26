@@ -114,7 +114,7 @@ async function setup(turns: Turn[], options: { seat?: string | null } = {}) {
 const ALLOWED_EMAILS = { KAIREN_ALLOWED_EMAILS: "owner@example.com,other@example.com" } as unknown as NodeJS.ProcessEnv;
 
 /** Veqi answering in Kairen's chat as the owner, on the harness's control plane and the scripted model. */
-function veqiChat(options: { service: Harness["service"]; store: Harness["store"]; agents: Pick<AgentRuntime, "resolve">; gateway: Pick<ModelGateway, "registry" | "stream">; later?: LaterTask }, user: KairenUser = { id: OWNER, email: "owner@example.com" }): VeqiAssistant {
+function veqiChat(options: { service: Harness["service"]; store: Harness["store"]; agents: Pick<AgentRuntime, "resolve">; gateway: Pick<ModelGateway, "registry" | "registryFor" | "stream">; later?: LaterTask }, user: KairenUser = { id: OWNER, email: "owner@example.com" }): VeqiAssistant {
   const control = { store: options.store, service: options.service, agents: options.agents, gateway: options.gateway, logger: { log: () => undefined } } as unknown as ControlPlane;
   const veqi = createVeqiRuntime({ control, env: ALLOWED_EMAILS, store: new MemoryVeqiStore(), ...(options.later ? { later: options.later } : {}) });
   return new VeqiAssistant({ veqi, user });
@@ -938,7 +938,7 @@ test("a stream that fails stores a failed run with the usage so far and yields a
     service: harness.service,
     store: harness.store,
     agents: harness.agents,
-    gateway: { registry: gateway.registry, stream: () => (async function* (): AsyncGenerator<StreamEvent> { throw new Error("provider down"); })() },
+    gateway: { registry: gateway.registry, registryFor: () => gateway.registry, stream: () => (async function* (): AsyncGenerator<StreamEvent> { throw new Error("provider down"); })() },
   });
   const events = await ask(failing, project);
   assert.equal(events.at(-1)?.type, "failure");

@@ -40,7 +40,8 @@ export async function setAiModeAction(_previous: ActionState, form: FormData): P
   const owner = await ownerId();
   const mode = text(form, "mode");
   if (mode !== "api" && mode !== "plan") return { error: "Choose an API key or your Claude plan" };
-  const { connection, plan, service } = getControlPlane();
+  const { connections, plan, service } = getControlPlane();
+  const connection = connections.of(owner);
   try {
     if (mode === "plan") {
       const readiness = await plan.readiness();
@@ -59,7 +60,8 @@ export async function setAiModeAction(_previous: ActionState, form: FormData): P
 export async function saveAiKeyAction(provider: KnownProvider, _previous: ActionState, form: FormData): Promise<ActionState> {
   const owner = await ownerId();
   if (!isKnownProvider(provider)) return { error: "Unknown provider" };
-  const { connection, service } = getControlPlane();
+  const { connections, service } = getControlPlane();
+  const connection = connections.of(owner);
   const key = String(form.get("key") ?? "");
   try {
     if (!connection.canStore) return { error: "Kairen cannot keep a key without AUTH_SECRET" };
@@ -75,10 +77,10 @@ export async function saveAiKeyAction(provider: KnownProvider, _previous: Action
 }
 
 export async function removeAiKeyAction(provider: KnownProvider): Promise<ActionState> {
-  await ownerId();
+  const owner = await ownerId();
   if (!isKnownProvider(provider)) return { error: "Unknown provider" };
   try {
-    await getControlPlane().connection.removeKey(provider);
+    await getControlPlane().connections.of(owner).removeKey(provider);
   } catch (error) {
     return failure(error);
   }
@@ -93,7 +95,10 @@ export async function removeAiKeyAction(provider: KnownProvider): Promise<Action
  */
 export async function saveCompatibleAction(_previous: ActionState, form: FormData): Promise<ActionState> {
   const owner = await ownerId();
-  const { connection, service } = getControlPlane();
+  const { connections, service } = getControlPlane();
+  const connection = connections.of(owner);
+  // Kairen's server calls that address: nobody but the person who runs the server may name it.
+  if (connections.separate) return { error: "Another service cannot be added on this installation" };
   const address = parseCompatibleUrl(text(form, "url"));
   if ("problem" in address) return { error: address.problem };
   const { url } = address;
@@ -120,14 +125,27 @@ export async function saveCompatibleAction(_previous: ActionState, form: FormDat
 }
 
 export async function removeCompatibleAction(): Promise<ActionState> {
-  await ownerId();
+  const owner = await ownerId();
   try {
-    await getControlPlane().connection.removeCompatible();
+    await getControlPlane().connections.of(owner).removeCompatible();
   } catch (error) {
     return failure(error);
   }
   refresh();
   return { ok: true, message: "Service removed" };
+}
+
+/** Forgets who the account's owner is on GitHub: Kairen then opens none of their repositories. */
+export async function disconnectGitHubAction(): Promise<ActionState> {
+  const owner = await ownerId();
+  const { store } = getControlPlane();
+  try {
+    await store.deleteGitHubIdentity(owner);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: "GitHub disconnected" };
 }
 
 /** The agency's name and the defaults its projects inherit. */

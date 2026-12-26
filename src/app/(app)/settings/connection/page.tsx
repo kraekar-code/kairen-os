@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { removeAiKeyAction, removeCompatibleAction, saveAiKeyAction, saveCompatibleAction, setAiModeAction } from "@/app/(app)/actions";
+import { disconnectGitHubAction, removeAiKeyAction, removeCompatibleAction, saveAiKeyAction, saveCompatibleAction, setAiModeAction } from "@/app/(app)/actions";
 import { AiKeyRow, AiModeForm, CompatibleService, PlanSteps, type AiKeyView } from "@/components/control/ai-connection";
+import { GitHubAccount } from "@/components/control/github-account";
 import { ButtonLink, Card, CardHeader, PageHeader, WorkingDot } from "@/components/control/ui";
 import { keyVariable, providerLabel, type KnownProvider } from "@/lib/ai-providers";
+import { GITHUB_CONNECT_NOTICES, githubConnectNotice } from "@/lib/control-plane/github/connect";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { currentUser } from "../../data";
 
@@ -40,11 +42,14 @@ async function PlanReadiness() {
   );
 }
 
-/** Settings, AI connection: who pays for the missions, and Veqi's keys. */
-export default async function AiConnectionPage() {
-  await currentUser();
-  const { connection } = getControlPlane();
-  await connection.refresh(true);
+/** Settings, AI connection: who pays for the missions, and Veqi's keys. With separate accounts, the person's own, and their GitHub account. */
+export default async function AiConnectionPage({ searchParams }: { searchParams: Promise<{ github?: string | string[] }> }) {
+  const user = await currentUser();
+  const { connections, store, githubAccess, githubConnect } = getControlPlane();
+  const { separate } = connections;
+  await connections.refresh(true);
+  const connection = connections.of(user.id);
+  const [github, notice] = await Promise.all([githubAccess ? store.getGitHubIdentity(user.id) : undefined, searchParams.then((params) => githubConnectNotice(params.github))]);
   const { mode, canStore } = connection;
 
   const row = (provider: KnownProvider, use: string) => {
@@ -65,23 +70,29 @@ export default async function AiConnectionPage() {
     </Suspense>
   );
 
+  const keys = (
+    <div className="divide-y divide-surface-border">
+      {row("anthropic", "Claude models, for the missions and for Veqi. One provider is enough.")}
+      {row("openai", "OpenAI models, for the missions and for Veqi. Also Veqi's voice and dictation.")}
+    </div>
+  );
+
   return (
     <div className="space-y-5 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <PageHeader eyebrow="Settings" title="AI connection" description="How Kairen reaches its models. It applies to everyone who signs in to this deployment." />
+      {separate ? (
+        <PageHeader eyebrow="Settings" title="Connections" description="Your GitHub account and your own AI keys. They serve your projects only." />
+      ) : (
+        <PageHeader eyebrow="Settings" title="AI connection" description="How Kairen reaches its models. It applies to everyone who signs in to this deployment." />
+      )}
+      {githubAccess ? (
+        <Card labelledBy="github-connection">
+          <CardHeader id="github-connection" title="GitHub" description="Kairen only opens the repositories you can write to yourself" />
+          <GitHubAccount login={github?.login} configured={Boolean(githubConnect)} disconnect={disconnectGitHubAction} {...(notice ? { notice: { text: GITHUB_CONNECT_NOTICES[notice], ok: notice === "connected" } } : {})} />
+        </Card>
+      ) : null}
       <Card labelledBy="missions-connection">
-        <CardHeader id="missions-connection" title="Missions" description={mode === "plan" ? "They run on your Claude plan" : "They run on API keys"} />
-        <AiModeForm
-          key={mode}
-          action={setAiModeAction}
-          mode={mode}
-          keys={
-            <div className="divide-y divide-surface-border">
-              {row("anthropic", "Claude models, for the missions and for Veqi. One provider is enough.")}
-              {row("openai", "OpenAI models, for the missions and for Veqi. Also Veqi's voice and dictation.")}
-            </div>
-          }
-          plan={<PlanSteps readiness={readiness} />}
-        />
+        <CardHeader id="missions-connection" title="Missions" description={separate ? "They run on your own API key, billed to you by the provider" : mode === "plan" ? "They run on your Claude plan" : "They run on API keys"} />
+        {separate ? <div className="border-t border-surface-border">{keys}</div> : <AiModeForm key={mode} action={setAiModeAction} mode={mode} keys={keys} plan={<PlanSteps readiness={readiness} />} />}
       </Card>
       <Card labelledBy="veqi-connection">
         <CardHeader
@@ -107,6 +118,7 @@ export default async function AiConnectionPage() {
           {row("elevenlabs", "Optional: an ElevenLabs voice for Veqi.")}
         </div>
       </Card>
+      {separate ? null : (
       <Card labelledBy="compatible-connection">
         <CardHeader
           id="compatible-connection"
@@ -116,6 +128,7 @@ export default async function AiConnectionPage() {
         <CompatibleService key={`${compatible.source}-${compatible.url ?? ""}-${compatible.models.join()}-${compatible.hint ?? ""}`} view={compatible} canStore={canStore} save={saveCompatibleAction} remove={removeCompatibleAction} />
         <p className="border-t border-surface-border px-5 py-3 text-xs text-muted-foreground">Voice, dictation and the Developer do not use it: they need OpenAI, ElevenLabs or Claude Code. Web search is not available on its models.</p>
       </Card>
+      )}
     </div>
   );
 }

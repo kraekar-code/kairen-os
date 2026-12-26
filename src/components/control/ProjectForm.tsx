@@ -1,10 +1,10 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
+import { uploadAttachment } from "@/lib/attachments/upload";
 import { startTransition, useState, type ReactNode } from "react";
 import type { ActionState } from "@/app/(app)/actions";
 import { VoiceTextarea } from "@/components/speech/VoiceTextarea";
-import { attachmentPathname, attachmentProblem, formatBytes, PROJECT_IMAGE_LIMITS } from "@/lib/control-plane/domain/attachments";
+import { attachmentProblem, formatBytes, PROJECT_IMAGE_LIMITS } from "@/lib/control-plane/domain/attachments";
 import { repairsBaseAutomatically, REVERT_DELAY_MINUTES_DEFAULT } from "@/lib/control-plane/autopilot";
 import { BUSINESS_CONTEXT_FIELD_MAX_CHARS, DEFAULT_DESIGN_SYSTEM_PATH, PROJECT_IMAGE_FIELD, PROVISIONING_STEPS, type Project, type ProjectImageKind, type ProvisioningStep, type ProvisioningStepStatus } from "@/lib/control-plane/domain/types";
 import type { ProvisioningStatusView } from "@/lib/control-plane/service";
@@ -240,9 +240,7 @@ function ProjectImageField({
       return;
     }
     setDraft({ name: file.name, progress: 0 });
-    upload(attachmentPathname(file.name), file, {
-      access: "public",
-      handleUploadUrl: "/api/attachments",
+    uploadAttachment(file, {
       contentType: file.type,
       onUploadProgress: ({ percentage }) => setDraft((latest) => (latest?.name === file.name ? { ...latest, progress: percentage } : latest)),
     }).then(

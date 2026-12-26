@@ -1,7 +1,8 @@
 import { del, head, put } from "@vercel/blob";
-import { attachmentPathname, MISSION_ATTACHMENT_LIMITS, parseAttachmentReferences, verifyAttachments, type AttachmentLimits } from "@/lib/control-plane/domain/attachments";
+import { attachmentPathname, MISSION_ATTACHMENT_LIMITS, parseAttachmentReferences, verifyAttachments, type AttachmentLimits, type AttachmentReference } from "@/lib/control-plane/domain/attachments";
 import { MOCKUP_CONTENT_TYPE, mockupFileName } from "@/lib/control-plane/domain/mockups";
 import type { ExplorationMockup, MissionAttachment } from "@/lib/control-plane/domain/types";
+import { uploadFolder } from "./folder";
 
 /**
  * Vercel Blob wiring for mission attachments (server only). Attachments are
@@ -13,12 +14,17 @@ export function attachmentsEnabled(env: NodeJS.ProcessEnv = process.env): boolea
   return Boolean(env.BLOB_READ_WRITE_TOKEN?.trim());
 }
 
+/** Checks files this account uploaded against the store. */
+export function verifyUploads(ownerId: string, references: readonly AttachmentReference[], limits: AttachmentLimits): Promise<MissionAttachment[]> {
+  return verifyAttachments(references, (url) => head(url), limits, uploadFolder(ownerId));
+}
+
 /** Reads the composer's hidden field and checks every file against the store. */
-export async function attachmentsFromForm(raw: string, limits: AttachmentLimits = MISSION_ATTACHMENT_LIMITS): Promise<MissionAttachment[]> {
+export async function attachmentsFromForm(ownerId: string, raw: string, limits: AttachmentLimits = MISSION_ATTACHMENT_LIMITS): Promise<MissionAttachment[]> {
   const references = parseAttachmentReferences(raw, limits);
   if (references.length === 0) return [];
   if (!attachmentsEnabled()) throw new Error("Attachments need a Vercel Blob store (BLOB_READ_WRITE_TOKEN)");
-  return verifyAttachments(references, (url) => head(url), limits);
+  return verifyUploads(ownerId, references, limits);
 }
 
 /**

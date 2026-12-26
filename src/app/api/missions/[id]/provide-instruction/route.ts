@@ -1,9 +1,9 @@
-import { head } from "@vercel/blob";
+import { deploymentEnvironment } from "@/lib/accounts";
 import { after } from "next/server";
 import { AuthenticationRequiredError } from "@/lib/auth/access";
 import { requireAuthenticatedIdentity } from "@/lib/auth/server";
-import { attachmentsEnabled } from "@/lib/attachments/blob";
-import { AttachmentError, verifyAttachments } from "@/lib/control-plane/domain/attachments";
+import { attachmentsEnabled, verifyUploads } from "@/lib/attachments/blob";
+import { AttachmentError } from "@/lib/control-plane/domain/attachments";
 import { INSTRUCTION_ATTACHMENT_LIMITS } from "@/lib/control-plane/domain/instruction-thread";
 import { missionsApiConfig } from "@/lib/control-plane/missions-api";
 import { instructionOwner, provideInstructionResponse } from "@/lib/control-plane/provide-instruction-api";
@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export async function POST(request: Request, ctx: RouteContext<"/api/missions/[id]/provide-instruction">) {
-  const who = await instructionOwner(request.headers.get("authorization"), missionsApiConfig(process.env), async () => {
+  const who = await instructionOwner(request.headers.get("authorization"), missionsApiConfig(deploymentEnvironment()), async () => {
     try {
       return (await requireAuthenticatedIdentity()).id;
     } catch (error) {
@@ -36,7 +36,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/missions/[i
   const { service, logger } = getControlPlane();
   const { response, projectId } = await provideInstructionResponse(service, owner, id, request, async (references) => {
     if (!attachmentsEnabled()) throw new AttachmentError("Attachments need a Vercel Blob store (BLOB_READ_WRITE_TOKEN)");
-    return verifyAttachments(references, (url) => head(url), INSTRUCTION_ATTACHMENT_LIMITS);
+    return verifyUploads(owner, references, INSTRUCTION_ATTACHMENT_LIMITS);
   });
   if (projectId) {
     after(async () => {

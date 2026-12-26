@@ -32,10 +32,10 @@ test("a service entered in Kairen gives its models to every language seat, its k
   await connection.setCompatible({ url: "https://openrouter.ai/api/v1", models: ["mistralai/mistral-large", "llama3.1:8b"], apiKey: "or-secret-1234" });
   assert.ok(!JSON.stringify(await store.getAiConnection()).includes("or-secret"));
   assert.deepEqual(connection.compatible(), { source: "stored", url: "https://openrouter.ai/api/v1", models: ["mistralai/mistral-large", "llama3.1:8b"], keyed: true, hint: "1234" });
-  const agent = agents.liveAgents().find((candidate) => candidate.id === "compatible")!;
+  const agent = agents.liveAgents("owner-1").find((candidate) => candidate.id === "compatible")!;
   assert.equal(agent.available, true);
   assert.deepEqual(agent.models.map(({ id, effort }) => [id, effort]), [["compatible.mistralai/mistral-large", false], ["compatible.llama3.1:8b", false]]);
-  const seat = (role: string) => defaultTeam(agents.agents()).find((candidate) => candidate.role === role);
+  const seat = (role: string) => defaultTeam(agents.agents("owner-1")).find((candidate) => candidate.role === role);
   assert.deepEqual(seat("product_owner"), { role: "product_owner", agentId: "compatible", model: "compatible.mistralai/mistral-large" });
   // An effort level keeps Veqi on the service.
   assert.equal(effortModel(new ModelRegistry([...gateway.registry.list()]), "complex", "compatible", environment({})), undefined);

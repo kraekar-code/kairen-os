@@ -281,9 +281,9 @@ export interface GitHubPort {
   listComments(number: number, since?: string): Promise<GitHubComment[]>;
   /**
    * Workflow runs created at or after `since` (and at or before `until`, when given), newest first; only
-   * `workflow`'s (a file name) when given. Needs the Actions read permission.
+   * `workflow`'s (a file name) and those `event` started when given. Needs the Actions read permission.
    */
-  listWorkflowRuns(since: string, limit?: number, workflow?: string, until?: string): Promise<GitHubWorkflowRun[]>;
+  listWorkflowRuns(since: string, limit?: number, workflow?: string, until?: string, event?: string): Promise<GitHubWorkflowRun[]>;
   getWorkflowRun(id: number): Promise<GitHubWorkflowRun>;
   /** The jobs of a run (its latest attempt) with their steps, live while it runs. Needs the Actions read permission. */
   listRunJobs(runId: number): Promise<GitHubWorkflowJob[]>;

@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import { readEnvValue } from "../env";
 import type { ElevenLabsConfiguration } from "./elevenlabs";
 import { SpeechError } from "./errors";
@@ -45,7 +46,7 @@ export const ELEVENLABS_AGENT_INSTRUCTIONS = [
   "Keep it short: a few sentences at a time.",
 ].join(" ");
 
-export function readElevenLabsAgentId(env: NodeJS.ProcessEnv = process.env): string | undefined {
+export function readElevenLabsAgentId(env: NodeJS.ProcessEnv = deploymentEnvironment()): string | undefined {
   return readEnvValue(env, ELEVENLABS_AGENT_ENV.agentId);
 }
 

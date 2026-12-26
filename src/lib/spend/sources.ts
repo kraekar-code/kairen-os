@@ -1,3 +1,4 @@
+import { separateAccounts } from "@/lib/accounts";
 import { isKnownProvider, keyVariable, type KnownProvider } from "@/lib/ai-providers";
 
 /**
@@ -90,8 +91,10 @@ export function appKey(name: string): string {
   );
 }
 
-/** Who may see the Spend page: `KAIREN_SPEND_VIEWERS` (comma-separated e-mails) when set, else everyone who can sign in to Kairen. */
+/** Who may see the Spend page (nobody with separate accounts): `KAIREN_SPEND_VIEWERS` (comma-separated e-mails) when set, else everyone who can sign in to Kairen. */
 export function canViewSpend(email: string | null | undefined, env: Readonly<Record<string, string | undefined>>): boolean {
+  // The host's bills, and every account's calls: nobody's to see once accounts are separate.
+  if (separateAccounts(env)) return false;
   const viewers = env.KAIREN_SPEND_VIEWERS?.split(",").map((entry) => entry.trim().toLowerCase()).filter(Boolean) ?? [];
   if (viewers.length === 0) return true;
   return Boolean(email && viewers.includes(email.trim().toLowerCase()));

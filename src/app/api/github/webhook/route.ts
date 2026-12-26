@@ -11,5 +11,11 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  return handleGithubWebhook(request, { secret: process.env.GITHUB_WEBHOOK_SECRET, store: getControlPlane().store });
+  const { store, githubAccess } = getControlPlane();
+  return handleGithubWebhook(request, {
+    secret: process.env.GITHUB_WEBHOOK_SECRET,
+    store,
+    // With separate accounts, a repository's life only reaches those who can write to it; when GitHub cannot say, nobody.
+    ...(githubAccess ? { allowed: async (project) => (await githubAccess.refusal(project.ownerId, project.repository!).catch(() => "unknown")) === undefined } : {}),
+  });
 }

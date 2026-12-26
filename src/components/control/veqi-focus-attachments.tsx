@@ -1,8 +1,8 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
+import { uploadAttachment } from "@/lib/attachments/upload";
 import { useId, useRef, useState } from "react";
-import { attachmentContentType, attachmentPathname, attachmentProblem, FOCUS_ATTACHMENT_LIMITS, formatBytes, type AttachmentLimits, type AttachmentReference } from "@/lib/control-plane/domain/attachments";
+import { attachmentContentType, attachmentProblem, FOCUS_ATTACHMENT_LIMITS, formatBytes, type AttachmentLimits, type AttachmentReference } from "@/lib/control-plane/domain/attachments";
 import type { FocusAttachment } from "@/lib/control-plane/veqi-focus-wire";
 import type { VeqiDocumentExtract } from "@/veqi/core/types";
 import { AttachmentGallery } from "./outcomes";
@@ -61,9 +61,7 @@ export function useFocusAttachments(limits: AttachmentLimits = FOCUS_ATTACHMENT_
     for (const file of plan.accepted) {
       const key = `f${++counter.current}`;
       setUploads((current) => [...current, { key, name: file.name, size: file.size, progress: 0 }]);
-      void upload(attachmentPathname(file.name), file, {
-        access: "public",
-        handleUploadUrl: "/api/attachments",
+      void uploadAttachment(file, {
         contentType: attachmentContentType(file),
         multipart: file.size > 8 * 1024 * 1024,
         onUploadProgress: ({ percentage }) => patch(key, { progress: percentage }),

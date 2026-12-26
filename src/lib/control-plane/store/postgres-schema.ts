@@ -144,6 +144,15 @@ export const CONTROL_POSTGRES_SCHEMA_STATEMENTS: readonly string[] = [
     id TEXT PRIMARY KEY,
     data JSONB NOT NULL
   )`,
+  // One row per account, on a deployment whose accounts are separate (accounts.ts).
+  `CREATE TABLE IF NOT EXISTS kairen_account_ai_connections (
+    owner_id TEXT PRIMARY KEY,
+    data JSONB NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS kairen_github_identities (
+    owner_id TEXT PRIMARY KEY,
+    data JSONB NOT NULL
+  )`,
   `CREATE TABLE IF NOT EXISTS kairen_plan_tasks (
     id TEXT PRIMARY KEY,
     scope TEXT NOT NULL UNIQUE,

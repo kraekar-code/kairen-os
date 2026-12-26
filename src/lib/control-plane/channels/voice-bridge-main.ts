@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import type { Server } from "node:http";
 import { veqiMultiChannelEnabled } from "@/lib/feature-flags";
 import { providerKey } from "@/lib/ai-providers";
@@ -21,11 +22,11 @@ export const VOICE_STREAM_PATH = "/twilio/stream";
  * on the project's thread, with its own personality. Undefined, and nothing listens, while the
  * `ren-multi-channel` flag is off or calls are not configured.
  */
-export async function startVoiceBridge(env: NodeJS.ProcessEnv = process.env): Promise<Server | undefined> {
+export async function startVoiceBridge(env: NodeJS.ProcessEnv = deploymentEnvironment()): Promise<Server | undefined> {
   const config = twilioVoiceConfig(env);
   if (!veqiMultiChannelEnabled(env) || !config) return undefined;
   // This process's own key, else the one entered in Settings, read for each call: a key changed there needs no restart.
-  const openaiKey = async () => providerKey(env, "openai") ?? providerKey(await aiEnvironment(), "openai");
+  const openaiKey = async () => providerKey(env, "openai") ?? providerKey(await aiEnvironment(undefined), "openai");
   if (!(await openaiKey())) return undefined;
   const { service, store, logger } = getControlPlane();
   const live = readLiveVoiceConfiguration(env);

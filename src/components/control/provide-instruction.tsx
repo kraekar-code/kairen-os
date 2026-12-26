@@ -1,11 +1,11 @@
 "use client";
 
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { upload } from "@vercel/blob/client";
+import { uploadAttachment } from "@/lib/attachments/upload";
 import { useContext, useEffect, useId, useReducer } from "react";
 import { DictationButton } from "@/components/speech/DictationButton";
 import { useVoiceInput, VoiceTextarea } from "@/components/speech/VoiceTextarea";
-import { attachmentPathname, attachmentProblem, formatBytes, isImageAttachment } from "@/lib/control-plane/domain/attachments";
+import { attachmentProblem, formatBytes, isImageAttachment } from "@/lib/control-plane/domain/attachments";
 import { INSTRUCTION_ATTACHMENT_LIMITS, INSTRUCTION_MAX_CHARS, type InstructionThreadItem } from "@/lib/control-plane/domain/instruction-thread";
 import { useFlash } from "./flash";
 import { buttonClass, cx, relativeTime } from "./ui";
@@ -159,9 +159,7 @@ export function ProvideInstruction({
       probe.onload = () => dispatch({ type: "measured", width: probe.naturalWidth, height: probe.naturalHeight });
       probe.src = preview;
     }
-    upload(attachmentPathname(file.name), file, {
-      access: "public",
-      handleUploadUrl: "/api/attachments",
+    uploadAttachment(file, {
       contentType: file.type,
       multipart: file.size > 8 * 1024 * 1024,
       onUploadProgress: ({ percentage }) => dispatch({ type: "progress", progress: percentage }),

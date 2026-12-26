@@ -263,7 +263,8 @@ export function runPosition(jobs: readonly GitHubWorkflowJob[] | undefined): Run
   if (failed) return { job: failed, step: workSteps(failed).find((step) => step.conclusion && FAILED_CONCLUSIONS.has(step.conclusion)), state: "failed" };
   const waiting = jobs.find((job) => job.status !== "completed");
   if (waiting) return { job: waiting, state: "queued" };
-  const last = jobs.at(-1)!;
+  // A job skipped by its condition (the setup's check) did nothing.
+  const last = jobs.filter((job) => job.conclusion !== "skipped").at(-1) ?? jobs.at(-1)!;
   return { job: last, step: workSteps(last).at(-1), state: "done" };
 }
 
@@ -307,7 +308,7 @@ export interface AssessmentInput {
   runsUnreadable?: boolean;
   /** A correction round: the agent pushes to this pull request rather than opening one. */
   pullRequest?: number;
-  /** Kairen's runner only: why its failed run failed, as it reported on the thread (scripts/runner/failed.sh). */
+  /** Why the failed run failed: what Kairen's runner reported on the thread (scripts/runner/failed.sh), or what a run without a word points to. */
   failureReason?: string;
 }
 
@@ -494,9 +495,11 @@ export async function observeDevelopment(github: GitHubPort, mission: Mission, o
 
   // The agent's progress comment: the latest comment after the hand-over that is not Kairen's own.
   let comment: AgentComment | undefined;
+  let commentsRead = false;
   if (thread) {
     try {
       const comments = await github.listComments(thread, from);
+      commentsRead = true;
       const kairen = comments.find((candidate) => candidate.id === handOver?.commentId)?.author;
       const candidates = comments.filter(
         (candidate) => candidate.id !== handOver?.commentId && candidate.createdAt >= from && candidate.author !== kairen && !MENTION.test(candidate.body) && !candidate.body.startsWith("**Kairen") && !USAGE_LINE.test(candidate.body),
@@ -530,6 +533,8 @@ export async function observeDevelopment(github: GitHubPort, mission: Mission, o
   }
 
   const jobs = await readJobs(github, run, errors);
+  // The action comments as soon as it can work: a failed run without a word stopped on the repository's setup.
+  const failureReason = commentsRead && !comment && run?.conclusion === "failure" && !neverGotARunner(jobs) && /claude/i.test(run?.name ?? "") ? "it stopped before Claude Code could answer. Check that the Claude GitHub App is installed on the repository, and that its Anthropic key works" : undefined;
 
   // The branch it pushes to: the PR's on corrections, else the one Claude Code names after the issue.
   let branch: string | undefined;
@@ -547,6 +552,6 @@ export async function observeDevelopment(github: GitHubPort, mission: Mission, o
     errors.push(`Commits: ${describe(error)}`);
   }
 
-  const assessment = assessDevelopment({ now: options.now, since, agentLabel: options.agentLabel, run, actionsVisible, comment, commits, pullRequest });
+  const assessment = assessDevelopment({ now: options.now, since, agentLabel: options.agentLabel, run, actionsVisible, comment, commits, pullRequest, failureReason });
   return { observedAt: options.now.toISOString(), since, ...assessment, run, jobs, actionsVisible, comment, branch, commits, errors };
 }

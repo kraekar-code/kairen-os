@@ -502,11 +502,11 @@ export class RestGitHubClient implements GitHubPort {
     return comments;
   }
 
-  async listWorkflowRuns(since: string, limit = 30, workflow?: string, until?: string): Promise<GitHubWorkflowRun[]> {
+  async listWorkflowRuns(since: string, limit = 30, workflow?: string, until?: string, event?: string): Promise<GitHubWorkflowRun[]> {
     const scope = workflow ? `/actions/workflows/${encodeURIComponent(workflow)}/runs` : "/actions/runs";
     // GitHub's search syntax: `a..b` is a closed range.
     const created = until ? `${since}..${until}` : `>=${since}`;
-    const raw = await this.request<{ workflow_runs: RawWorkflowRun[] }>("GET", this.path(`${scope}?per_page=${Math.min(100, limit)}&created=${encodeURIComponent(created)}`));
+    const raw = await this.request<{ workflow_runs: RawWorkflowRun[] }>("GET", this.path(`${scope}?per_page=${Math.min(100, limit)}&created=${encodeURIComponent(created)}${event ? `&event=${encodeURIComponent(event)}` : ""}`));
     return raw.workflow_runs.map(toWorkflowRun);
   }
 

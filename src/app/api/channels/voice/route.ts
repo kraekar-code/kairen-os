@@ -1,3 +1,4 @@
+import { deploymentEnvironment } from "@/lib/accounts";
 import { twilioVoiceConfig, handleVoiceWebhook } from "@/lib/control-plane/channels/voice";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { veqiMultiChannelEnabled } from "@/lib/feature-flags";
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   const { service, store, logger } = getControlPlane();
   return handleVoiceWebhook(request, {
     enabled: true,
-    config: twilioVoiceConfig(process.env),
+    config: twilioVoiceConfig(deploymentEnvironment()),
     store,
     communication: async (ownerId) => (await service.communicationSettings(ownerId)).preferences,
     logger,

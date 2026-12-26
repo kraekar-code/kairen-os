@@ -4,7 +4,7 @@ import type { ProvisioningStatusView } from "@/lib/control-plane/service";
 import type { ActionState } from "./action-state";
 import { ArchiveProjectDialog } from "./ArchiveProjectDialog";
 import { ActionButton } from "./forms";
-import { Card, CardHeader, StatusToneBadge, type StatusTone } from "./ui";
+import { ButtonLink, Card, CardHeader, StatusToneBadge, type StatusTone } from "./ui";
 
 type ProjectAction = () => Promise<ActionState | void>;
 
@@ -67,12 +67,15 @@ export function GitHubConnectionCard({
   description,
   hasRepository,
   connected,
+  setupHref,
   testAction,
   syncAction,
 }: {
   description: string | undefined;
   hasRepository: boolean;
   connected: boolean;
+  /** The Developer's guided setup, when it works in the repository itself. */
+  setupHref?: string;
   testAction: ProjectAction;
   syncAction: ProjectAction;
 }) {
@@ -85,6 +88,11 @@ export function GitHubConnectionCard({
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <StatusToneBadge tone={status.tone}>{status.label}</StatusToneBadge>
+            {setupHref ? (
+              <ButtonLink href={setupHref} size="sm">
+                Set up the Developer
+              </ButtonLink>
+            ) : null}
             {connected ? <ActionButton action={syncAction} label="Sync with GitHub" pendingLabel="Syncing…" size="sm" /> : null}
             {hasRepository ? <ActionButton action={testAction} label="Test connection" pendingLabel="Testing…" size="sm" /> : null}
           </div>

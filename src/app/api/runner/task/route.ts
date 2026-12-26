@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const control = getControlPlane();
   try {
-    await control.connection.refresh();
+    await control.connections.refresh();
     const next = await control.plan.next(runnerToken(request), searchParams.get("task") ?? "", searchParams.get("leaving") === "1");
     if (next.outcome === "ok") return Response.json({ key: next.key, request: next.request }, { headers: { "Cache-Control": "no-store" } });
     if (next.outcome === "wait") return new Response(null, { status: 204 });
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   if (refusal) return refusal;
   const control = getControlPlane();
   try {
-    await control.connection.refresh();
+    await control.connections.refresh();
     const { outcome, resume } = await control.plan.answer(runnerToken(request), body);
     // The step runs again once the runner has its reply.
     if (resume) after(resume);
