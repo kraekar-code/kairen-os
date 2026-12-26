@@ -5,7 +5,7 @@ import { branchMapAction } from "../branch-map-actions";
 import { ViewAllLink } from "@/components/control/control-center";
 import { AutoRefresh } from "@/components/control/navigation";
 import { projectMarkSrc } from "@/components/control/project-mark-src";
-import { ButtonLink, Card, CardHeader, EmptyState, PageHeader } from "@/components/control/ui";
+import { BetaBadge, ButtonLink, Card, CardHeader, EmptyState, PageHeader } from "@/components/control/ui";
 import { usageReport } from "@/lib/control-plane/ai-usage";
 import { missionTiles } from "@/lib/control-plane/control-center";
 import { VeqiIdeasCard } from "@/components/control/veqi-ideas-card";
@@ -50,7 +50,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                 + New mission
               </ButtonLink>
               <ButtonLink href="/explorations">Explore</ButtonLink>
-              <ButtonLink href="/office">Kairen HQ</ButtonLink>
+              <ButtonLink href="/office">
+                Kairen HQ
+                <BetaBadge show className="ml-1.5" />
+              </ButtonLink>
             </>
           }
         />

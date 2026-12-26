@@ -588,7 +588,7 @@ export function VeqiFocus({
         <div className="flex min-h-0 flex-1">
           {/* From lg, Veqi stays beside the thread: the spoken conversation is read as it goes. */}
           {!empty ? (
-            <div data-veqi-focus-display-area="" className="hidden w-[50%] max-w-[42rem] shrink-0 items-center justify-center border-r border-surface-border/40 px-6 pb-6 lg:flex">
+            <div data-veqi-focus-display-area="" className="hidden w-[50%] max-w-[42rem] shrink-0 items-center justify-center [container-type:size] border-r border-surface-border/40 px-6 pb-6 lg:flex">
               <VeqiFocusAvatar voice={voice} busy={busy} onToggleVoice={toggleVoice} />
             </div>
           ) : null}

@@ -1,10 +1,79 @@
 # Kairen
 
-**One person, a team of AI engineers, several software projects.**
+**One person. A whole AI engineering team.**
 
-You describe what you want: a feature, a bug, a release. Kairen turns it into
-a mission, has it specified, built, reviewed, merged in a safe order and
-released, and asks you only when a decision is genuinely yours.
+Kairen is an open source control center for AI agents that build software. You
+say what you want; a team of agents specifies it, codes it, tests it, reviews
+it and merges it, on all your projects at once. You keep the decisions.
+
+[Install Kairen](docs/getting-started.md) · [How it works](#how-it-works) · [KNR Platforms](https://knrplatforms.com)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
+  <img src="docs/images/dashboard-light.webp" alt="The Kairen dashboard: four projects, thirteen missions running, the branches of each project and the cost of the week.">
+</picture>
+
+## Why Kairen
+
+One coding agent is easy to follow. Five of them on four projects are not: you
+become the one who writes the specs, checks the work, orders the merges and
+remembers what is waiting. Kairen takes that job.
+
+- **Ask once.** A sentence becomes a mission with a specification and
+  acceptance criteria.
+- **Every change is checked.** QA and Code Review read each pull request, and
+  send it back to the Developer when something is missing.
+- **Merges happen in a safe order.** Kairen never merges a pull request that
+  is red or in conflict, and dependencies go first.
+- **You are asked only what is yours.** Merges, releases and product choices
+  wait for you in one place. Autopilot can take more of them, mission by
+  mission.
+- **You see what it costs.** Spending is shown by project, agent, model and
+  mission.
+
+## A look inside
+
+### Follow a mission from request to release
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mission-dark.webp">
+  <img src="docs/images/mission-light.webp" alt="A mission being built: the specification is done, the developer agent is at work, QA, review, merge and release come next.">
+</picture>
+
+### Give each role to the model you want
+
+Product Owner, Designer, Developer, QA, Code Review and more: each is a seat
+filled by an agent. Claude and OpenAI models, Claude Code and Codex can work on
+the same team.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/agents-dark.webp">
+  <img src="docs/images/agents-light.webp" alt="The team of agents, with each one's role, model and current work.">
+</picture>
+
+### Talk to Veqi
+
+Veqi is Kairen's assistant. By text or by voice, it tells you where your
+projects stand and prepares the next mission while you talk.
+
+![A spoken conversation with Veqi, which proposes a mission.](docs/images/veqi.webp)
+
+### Decide what is yours to decide
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/project-dark.webp">
+  <img src="docs/images/project-light.webp" alt="A project's overview: a release to publish and a pull request to merge wait for the owner.">
+</picture>
+
+*The projects in these pictures are invented. [`scripts/demo`](scripts/demo/seed.mjs)
+makes them.*
+
+## How it works
+
+```text
+You ask → Product Owner specifies → Developer builds on a branch → QA and Code Review check
+        → Merge Agent merges in a safe order → Release Manager prepares the release → you approve
+```
 
 ```text
 Kairen     = control plane      what should happen, in what order, who does it, what is blocked
@@ -12,26 +81,9 @@ GitHub     = source of truth    issues, branches, pull requests, CI, releases
 AI agents  = execution layer    replaceable providers filling roles (Claude, OpenAI, Claude Code, Codex…)
 ```
 
-You host it yourself, with your own accounts. Kairen has no central server.
-
-Kairen is designed and directed by **Nathanael Regnier**, and built with AI
-agents.
-
-## What it does
-
-```text
-Project → "What do you want to work on?" → Mission
-  → Product Owner refines it (spec, acceptance criteria, areas, dependencies, duplicates)
-  → scheduled when dependencies are merged and its area is free
-  → Developer agent implements it on a branch and opens a PR
-  → QA and Code Review validate it (corrections loop back automatically)
-  → Merge Agent sequences it with the other PRs and merges it
-  → Release Manager includes it in the next release
-  → you approve production
-```
-
-**Veqi** is Kairen's assistant: talk to it, by text or by voice, about your
-projects and it opens the missions with you.
+Your code stays in your GitHub repositories, and Kairen runs on your own
+accounts. There is no central Kairen server. The agents send what they read to
+the AI provider you choose.
 
 ## Your Claude plan or an API key
 
@@ -65,6 +117,14 @@ Something stuck? See [Troubleshooting](docs/troubleshooting.md).
 - [Architecture](docs/control-center/architecture.md): domain model, agents, mission state machine
 - [Veqi](docs/veqi/architecture.md), [voice dictation](docs/voice-dictation.md), [customers](docs/control-center/customers.md), [authentication](docs/authentication.md), [models](docs/model-configuration.md)
 - [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Who makes it
+
+Kairen is designed and directed by **Nathanael Regnier**, and built with AI
+agents. It is part of [KNR Platforms](https://knrplatforms.com), where you can
+see the other projects and get in touch.
+
+If Kairen is useful to you, a star helps other people find it.
 
 ## License
 

@@ -55,9 +55,20 @@ test("Veqi Focus avatar is 160% of its former size alone and 120% beside the thr
   const alone = avatar.match(/AVATAR_ALONE_SIZE = "([^"]*)"/)?.[1] ?? "";
   const beside = avatar.match(/AVATAR_BESIDE_THREAD_SIZE = "([^"]*)"/)?.[1] ?? "";
   assert.match(alone, /^w-\[14\.4rem\] sm:w-\[min\(100%,22\.4rem,40dvh\)\]$/); // 80% of w-72 and 28rem
-  assert.match(beside, /^w-\[min\(100%,31\.2rem,40dvh\)\]$/); // 80% of 39rem
+  assert.match(beside, /^w-\[min\(100%,31\.2rem,calc\(\(100cqh-11rem\)\/2\.34\)\)\]$/); // 80% of 39rem, at most
   assert.match(avatar, /size === "md" \? AVATAR_ALONE_SIZE : AVATAR_BESIDE_THREAD_SIZE/);
   assert.match(avatar, /transition-\[width\] duration-500/);
+});
+
+test("beside the thread, the avatar and its talk button fit their column, so the button never lands on the composer", () => {
+  const beside = avatar.match(/AVATAR_BESIDE_THREAD_SIZE = "([^"]*)"/)?.[1] ?? "";
+  const [, reserved, ratio] = beside.match(/100cqh-(\d+)rem\)\/([\d.]+)/)?.map(Number) ?? [];
+  const clearance = Number(avatar.match(/clearance="" className="aspect-\[100\/(\d+)\]/)?.[1]) / 100;
+  assert.ok(ratio >= 1 + 2 * clearance - 1e-9, "the height of the button and its two clearances, in widths");
+  // pt-4, gap-4 and mt-6, the waves' h-10 row, gap-4 less -mt-2, the h-5 status and pb-6, in rem.
+  assert.ok(reserved >= 1 + 1 + 1.5 + 2.75 + 0.5 + 1.25 + 1.5);
+  const focus = readFileSync(join(process.cwd(), "src/components/control/veqi-focus.tsx"), "utf8");
+  assert.match(focus, /data-veqi-focus-display-area="" className="hidden [^"]*\[container-type:size\]/); // what cqh measures
 });
 
 test("Veqi Focus styles keep no mask rule over the face", () => {

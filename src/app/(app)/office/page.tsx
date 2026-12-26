@@ -20,6 +20,7 @@ export default async function OfficePage() {
       <PageHeader
         eyebrow="Atrium"
         title="Kairen HQ"
+        beta
         description="Your agents at work in their office: who builds, who reviews, who meets, who is blocked. Click a room or an agent to look closer."
         actions={<ButtonLink href="/">Dashboard</ButtonLink>}
       />

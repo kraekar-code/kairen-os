@@ -1039,6 +1039,9 @@ screens.
 | Marathon: one long build by a single model | `FEATURE_FLAG_MARATHON` | No marathon brief in an exploration; **Launch the project** opens the MVP in an exploration, to build as a mission or a plan |
 | WhatsApp, SMS, phone calls and Telegram notifications | `FEATURE_FLAG_REN_MULTI_CHANNEL` | No Communication settings; Kairen sends nothing on these channels. Veqi still answers a Telegram account linked earlier; linking a new one needs the number saved in Communication settings |
 
+Kairen HQ (`/office`), the 3D office of your agents, is in beta too. It has no
+flag: it only shows what the other screens already say, and changes nothing.
+
 What was saved while a feature was on is kept, and shows again once it is back
 on. Veqi's chat and its voice in the browser are not in beta.
 

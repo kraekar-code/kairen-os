@@ -47,8 +47,13 @@ export const FOCUS_FACE_SCALE = 1.5;
  */
 export const AVATAR_ALONE_SIZE = "w-[14.4rem] sm:w-[min(100%,22.4rem,40dvh)]";
 
-/** Width of the avatar once the thread shows on its right: 150% of its former `w-[min(100%,26rem)]`. */
-export const AVATAR_BESIDE_THREAD_SIZE = "w-[min(100%,31.2rem,40dvh)]";
+/**
+ * Width of the avatar once the thread shows on its right: 150% of its former `w-[min(100%,26rem)]`,
+ * held to what its column (a size container, veqi-focus.tsx) can hold: the avatar with its two clearances
+ * is 2.34 widths tall, over 11rem of paddings, talk button and status row. Measured on the window instead,
+ * the button landed on the composer.
+ */
+export const AVATAR_BESIDE_THREAD_SIZE = "w-[min(100%,31.2rem,calc((100cqh-11rem)/2.34))]";
 
 const WAVE_SHAPE = [0.3, 0.55, 0.8, 1, 0.7, 0.45];
 
