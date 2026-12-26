@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kairen</title>
+    <style>
+      body { min-width: 22rem; max-width: 26rem; margin: 0; padding: 0.75rem; font: 14px system-ui, sans-serif; }
+      label { display: block; margin-top: 0.5rem; font-weight: 600; }
+      select, textarea, button { box-sizing: border-box; width: 100%; margin-top: 0.25rem; font: inherit; }
+      textarea { min-height: 5rem; resize: vertical; }
+      code { word-break: break-all; }
+      img { display: block; max-width: 100%; margin-top: 0.5rem; border: 1px solid GrayText; }
+      .row { display: flex; gap: 0.5rem; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main id="app">
+      <h1>Kairen: comment</h1>
+      <p><button id="open-panel" type="button">Open the Kairen side panel</button></p>
+      <div id="messages" aria-live="polite"></div>
+      <p id="login-row" hidden><button id="login" type="button">Se connecter à Kairen</button></p>
+      <p id="open-options-row" hidden><button id="open-options" type="button">Open the options</button></p>
+
+      <form id="comment-form" novalidate hidden>
+        <label for="project">Project</label>
+        <select id="project"></select>
+
+        <label for="target">Send as</label>
+        <select id="target">
+          <option value="new">New mission</option>
+        </select>
+
+        <div id="pick-section">
+          <p>Click “Pick an element”, then click the element of the page your remark is about.</p>
+          <button id="pick" type="button">Pick an element</button>
+        </div>
+
+        <div id="picked-section" hidden>
+          <p>Page: <code id="picked-url"></code></p>
+          <p>Element: <code id="picked-selector"></code></p>
+          <img id="picked-screenshot" alt="Screenshot of the visible tab" />
+          <label for="remark">Remark</label>
+          <textarea id="remark" required></textarea>
+          <div class="row">
+            <button id="send" type="submit">Send</button>
+            <button id="repick" type="button">Pick again</button>
+          </div>
+        </div>
+      </form>
+    </main>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

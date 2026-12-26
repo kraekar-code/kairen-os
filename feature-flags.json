@@ -1,0 +1,11 @@
+{
+  "patch-release-cadence": {
+    "enabled": true
+  },
+  "cockpit-overview": {
+    "enabled": true
+  },
+  "unblock-plan": {
+    "enabled": false
+  }
+}

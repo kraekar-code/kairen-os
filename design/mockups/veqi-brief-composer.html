@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veqi brief composer</title>
+<style>
+:root{--fg:#172033;--surface:#fff;--alt:#eef2f8;--border:#e2e8f0;--muted:#475569;--accent:#2563eb;--accent-strong:#1d4ed8;--accent-soft:#e3ecfd;--success-soft:#e4f7ef;--success-strong:#0b6b47;--warning-soft:#fdf1dc;--warning-strong:#7a4f04;--danger-soft:#fde8e8;--danger-strong:#9b1c1c;--navy:#0f172a;--navy-border:#283548}
+@media (prefers-color-scheme:dark){:root{--fg:#f1f5f9;--surface:#141e2e;--alt:#101a2b;--border:#283548;--muted:#94a3b8;--accent-soft:#1c2c4d;--accent-strong:#93b4fb;--success-soft:#12302a;--success-strong:#6ee7b7;--warning-soft:#33280f;--warning-strong:#fcd34d;--danger-soft:#3a1717;--danger-strong:#fca5a5}}
+*{box-sizing:border-box}body{margin:0;background:var(--alt);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif;padding:24px 16px}
+.wrap{max-width:1100px;margin:auto;display:grid;gap:28px}
+h1{font-size:18px;margin:0}h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px}
+p.note{color:var(--muted);font-size:13px;margin:4px 0 0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px 20px}
+.lbl{font-weight:600;margin-bottom:8px}
+textarea{width:100%;min-height:72px;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font:inherit;background:var(--surface);color:var(--fg);resize:vertical}
+.ta-live{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted)}
+.sp{flex:1}
+.btn{border-radius:8px;padding:7px 12px;font:600 13px Inter,sans-serif;border:1px solid var(--border);background:var(--surface);color:var(--fg)}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.veqi{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px 5px 6px;background:var(--accent-soft);color:var(--accent-strong);border:0;font:600 12px Inter,sans-serif}
+.orb{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#93c5fd,#2563eb 60%,#1e3a8a)}
+.orb.lg{width:36px;height:36px;box-shadow:0 0 0 6px rgba(37,99,235,.15)}
+.strip{margin-top:10px;border-radius:12px;background:var(--navy);color:#e2e8f0;border:1px solid var(--navy-border);padding:10px 14px;display:flex;gap:12px;align-items:center}
+.wave{display:flex;gap:3px;align-items:center;height:20px}.wave i{width:3px;background:#60a5fa;border-radius:2px}
+.say{flex:1;min-width:0;font-size:13px}.say b{color:#93c5fd;font-weight:600}.say .q{color:#cbd5e1}
+.kbd{font:11px "JetBrains Mono",monospace;color:#94a3b8}
+.pill{font-size:11px;border-radius:999px;padding:2px 8px;font-weight:600}
+.chk{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ok{background:var(--success-soft);color:var(--success-strong)}.todo{background:var(--warning-soft);color:var(--warning-strong)}
+.hl{background:var(--accent-soft);border-radius:3px}
+.err{margin-top:10px;border-radius:12px;background:var(--danger-soft);color:var(--danger-strong);padding:8px 12px;font-size:13px}
+ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
+</style></head><body><div class="wrap">
+
+<div><h1>Veqi in the mission composer — proposal</h1>
+<p class="note">Veqi lives inside “What do you want to work on?” as a small pill. You talk, Veqi asks the questions a Product Owner would, and the brief writes itself into the textarea, where you can still edit it. Sending stays your decision.</p></div>
+
+<section><h2>1 · Idle — one small entry point</h2>
+<div class="card"><div class="lbl">What do you want to work on?</div>
+<textarea placeholder="Describe the change, or brief it out loud with Veqi"></textarea>
+<div class="bar"><span>+ Attach files</span><span>Mode <b>Autopilot</b></span><span class="sp"></span>
+<button class="veqi"><span class="orb"></span>Brief with Veqi</button>
+<span class="kbd">⌘/Ctrl + Enter</span><button class="btn primary">Send to Kairen</button></div>
+<p class="note">Replaces the bare mic button (dictation stays available inside the strip: “Just dictate”).</p></div></section>
+
+<section><h2>2 · Live — Veqi interviews, the brief fills in</h2>
+<div class="card"><div class="lbl">What do you want to work on?</div>
+<textarea class="ta-live">Make Veqi available from the mission composer so I can draft a brief by voice.
+<span class="hl"></span>Scope: home page composer only, not the mission page.
+Done when: the brief text appears in the field while I speak; nothing is sent until I press Send.</textarea>
+<div class="strip" role="status"><span class="orb lg"></span>
+<span class="wave"><i style="height:8px"></i><i style="height:16px"></i><i style="height:12px"></i><i style="height:19px"></i><i style="height:7px"></i></span>
+<div class="say"><b>Veqi</b> <span class="q">— Got it. Should it also work on mobile, or desktop first?</span></div>
+<button class="btn ghost" style="color:#cbd5e1">Mute</button><button class="btn" style="background:transparent;color:#e2e8f0;border-color:#334155">End</button></div>
+<div class="chk"><span class="pill ok">✓ Goal</span><span class="pill ok">✓ Scope</span><span class="pill ok">✓ Done when</span><span class="pill todo">Platforms?</span><span class="pill todo">Repository?</span></div>
+<div class="bar"><span>+ Attach files</span><span>Mode <b>Autopilot</b></span><span class="sp"></span><span class="kbd">⌘/Ctrl + Enter</span><button class="btn primary">Send to Kairen</button></div></div>
+<ul><li>Navy strip = same call view as the Veqi dock (orb + wave), shrunk to one line.</li>
+<li>Brief is written in the textarea (not a separate chat): edits by keyboard are kept, Veqi continues from them.</li>
+<li>Checklist pills show what the Product Owner still needs, so the brief arrives already refined.</li></ul></section>
+
+<section><h2>3 · Ended / error</h2>
+<div class="card"><textarea>Make Veqi available from the mission composer…</textarea>
+<div class="bar"><span class="pill ok">Brief ready · 4 of 5 points covered</span><span class="sp"></span><button class="veqi"><span class="orb"></span>Continue with Veqi</button><button class="btn primary">Send to Kairen</button></div>
+<div class="err" role="alert">Veqi couldn’t reach the microphone. Allow microphone access in your browser, then press “Brief with Veqi” again — your text is kept.</div></div></section>
+
+</div></body></html>

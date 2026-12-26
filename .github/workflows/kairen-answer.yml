@@ -1,0 +1,106 @@
+# Kairen's agents on the owner's Claude plan: the model calls of a step (the Product Owner's
+# specification, the design notes, the Explorer's answer…), answered by Claude Code from this
+# repository, like the developer runner (kairen-developer.yml). Kairen starts it when its
+# missions run on the plan (Settings, AI connection; docs/ai-connection.md), serves the calls at
+# task_url and takes the answers there. Unused on API keys.
+#
+# One job, which reads no project and holds one secret, the plan's token. It never sees an API
+# key: at the plan's limit, Kairen waits.
+#
+# Every input goes through `env:` into scripts/runner/answer.sh, never into a script's text.
+name: Kairen answer
+
+run-name: Kairen answer · ${{ inputs.dispatch_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      dispatch_id:
+        description: Unique id of this run ([A-Za-z0-9-]{8,64})
+        required: true
+        type: string
+      task_id:
+        description: The step whose calls it answers
+        required: true
+        type: string
+      task_url:
+        description: Where Kairen serves the calls and takes the answers, https
+        required: true
+        type: string
+      # Never in env: the script reads it from the event payload, so that no step's log shows it.
+      progress_token:
+        description: This dispatch's token for Kairen
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  KAIREN_DISPATCH_ID: ${{ inputs.dispatch_id }}
+  KAIREN_TASK_ID: ${{ inputs.task_id }}
+  KAIREN_TASK_URL: ${{ inputs.task_url }}
+
+jobs:
+  answer:
+    name: Answer on the Claude plan
+    runs-on: ${{ vars.KAIREN_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the runner scripts
+        uses: actions/checkout@v4
+        with:
+          path: .kairen-runner
+          sparse-checkout: scripts/runner
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Claude Code in a folder of its own, cached by version, as the developer runner keeps it.
+      - name: Resolve the Claude Code version
+        id: claude-code
+        env:
+          VERSION: ${{ vars.KAIREN_RUNNER_CLAUDE_CODE_VERSION || 'latest' }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "::error::KAIREN_RUNNER_CLAUDE_CODE_VERSION must be a version or a dist-tag such as latest, not \"$VERSION\"."
+            exit 1
+          fi
+          resolved=$(npm view "@anthropic-ai/claude-code@$VERSION" version | tail -n 1)
+          [[ "$resolved" =~ ^[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*$ ]] || { echo "::error::npm has no Claude Code version for \"$VERSION\"."; exit 1; }
+          echo "version=$resolved" >> "$GITHUB_OUTPUT"
+          echo "prefix=$HOME/.kairen-claude-code" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Claude Code
+        id: claude-code-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.claude-code.outputs.prefix }}
+          key: kairen-claude-code-${{ runner.os }}-node22-${{ steps.claude-code.outputs.version }}
+
+      - name: Install Claude Code
+        if: steps.claude-code-cache.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.claude-code.outputs.version }}
+          PREFIX: ${{ steps.claude-code.outputs.prefix }}
+        run: npm install --global --prefix "$PREFIX" --no-fund --no-audit "@anthropic-ai/claude-code@$VERSION"
+
+      - name: Keep Claude Code for the next runs
+        if: steps.claude-code-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.claude-code.outputs.prefix }}
+          key: kairen-claude-code-${{ runner.os }}-node22-${{ steps.claude-code.outputs.version }}
+
+      # The plan's token only, in this step only.
+      - name: Answer
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PREFIX: ${{ steps.claude-code.outputs.prefix }}
+        run: |
+          export PATH="$PREFIX/bin:$PATH"
+          bash .kairen-runner/scripts/runner/answer.sh

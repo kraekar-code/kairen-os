@@ -1,0 +1,142 @@
+# Kairen for macOS (desktop/, Tauri). The app loads the deployed web app, so a web change needs no
+# release: this workflow only checks the shell when desktop/ changes, and builds the .dmg on a
+# `desktop-v*` tag, or by hand: Kairen's Mac app page (/mac-app) starts it with the version of the
+# latest Kairen release, and downloads the .dmg from the release it publishes. macOS runners bill ten times a Linux minute on a private
+# repository, which is why nothing here runs on other changes.
+name: Desktop
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The app's version (x.y.z), published as the pre-release desktop-v<version>; empty = a draft named after the commit
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check the macOS app
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test
+
+  release:
+    name: Build the macOS app
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install the Tauri CLI
+        working-directory: desktop
+        run: npm ci
+
+      # The version comes from the tag (desktop-v1.2.3) or the input; the .dmg's name carries it, which
+      # is how Kairen's Mac app page tells the builds apart.
+      - name: Set the app version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          version="$INPUT_VERSION"
+          if [ "$REF_TYPE" = tag ]; then version="${REF_NAME#desktop-v}"; fi
+          if [ -z "$version" ]; then exit 0; fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::'$version' is not a version (x.y.z)"
+            exit 1
+          fi
+          jq --arg version "$version" '.version = $version' desktop/src-tauri/tauri.conf.json > "$RUNNER_TEMP/tauri.conf.json"
+          mv "$RUNNER_TEMP/tauri.conf.json" desktop/src-tauri/tauri.conf.json
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The app updates itself (src-tauri/src/updates.rs) from packages signed with the updater key:
+      # its private half in the TAURI_SIGNING_PRIVATE_KEY secret (and _PASSWORD), its public half in
+      # the KAIREN_UPDATER_PUBKEY variable, compiled into the app. Without both, the build has no
+      # update package and the app it makes never checks.
+      - name: Turn on the update package
+        env:
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PUBKEY: ${{ vars.KAIREN_UPDATER_PUBKEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ] || [ -z "$PUBKEY" ]; then
+            echo "::warning::No updater key (secret TAURI_SIGNING_PRIVATE_KEY and variable KAIREN_UPDATER_PUBKEY): this build will not update itself"
+            exit 0
+          fi
+          jq '.bundle.createUpdaterArtifacts = true' desktop/src-tauri/tauri.conf.json > "$RUNNER_TEMP/tauri.conf.json"
+          mv "$RUNNER_TEMP/tauri.conf.json" desktop/src-tauri/tauri.conf.json
+          echo "KAIREN_UPDATER_PUBKEY=$PUBKEY" >> "$GITHUB_ENV"
+
+      # An unsigned universal .dmg, attached to the pre-release desktop-v<version> (a draft named after
+      # the commit for a manual run without a version). Signing and notarizing need an Apple Developer
+      # account.
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: desktop
+          tagName: ${{ steps.version.outputs.version && format('desktop-v{0}', steps.version.outputs.version) || format('desktop-dev-{0}', github.sha) }}
+          releaseName: "Kairen for macOS ${{ steps.version.outputs.version || github.ref_name }}"
+          releaseBody: "Open the .dmg and drag Kairen to Applications. The app is not signed by Apple yet: the first time, open it, choose Done, then System Settings → Privacy & Security → Open Anyway. Once installed, it offers its own updates."
+          # Kairen serves the update itself (/api/desktop/update): the repository is private, so a
+          # latest.json pointing at GitHub's download links would not work.
+          includeUpdaterJson: false
+          releaseDraft: ${{ !steps.version.outputs.version }}
+          prerelease: ${{ steps.version.outputs.version != '' }}
+          args: --target universal-apple-darwin

@@ -1,0 +1,4 @@
+# The browser extension's sources are uploaded: `npm run build` builds them on
+# every deploy for the /extension download (Mission #401). A local build is not.
+extension/dist/
+extension/.test-dist/

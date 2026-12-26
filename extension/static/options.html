@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kairen options</title>
+  </head>
+  <body>
+    <main id="app">
+      <h1>Kairen options</h1>
+      <form id="settings-form" novalidate>
+        <p>
+          <label for="base-url">Kairen URL</label><br />
+          <input id="base-url" type="url" placeholder="https://kairen.example.com" size="40" />
+        </p>
+        <p>
+          <label for="token">API token (KAIREN_API_TOKEN, optional)</label><br />
+          <input id="token" type="password" autocomplete="off" size="40" aria-describedby="token-help" /><br />
+          <small id="token-help">Leave empty to use your Kairen session (sign in from the side panel). Used only when you are not signed in.</small>
+        </p>
+        <fieldset>
+          <legend>Site domain to Kairen project slug</legend>
+          <div id="mappings"></div>
+          <button id="add-mapping" type="button">Add mapping</button>
+        </fieldset>
+        <p><button type="submit">Save</button></p>
+        <div id="messages" aria-live="polite"></div>
+      </form>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

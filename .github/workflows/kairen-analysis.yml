@@ -1,0 +1,339 @@
+# Kairen's analysis runner: a deep analysis a human launched from an exploration, run by Claude Code
+# on the project's code, read-only, from this repository like the developer runner
+# (kairen-developer.yml, docs/control-center/configuration.md, "Central runner"). Kairen starts it
+# when the human approves the analysis, serves the task at analysis_url and takes the report there.
+# Kairen finds nothing on GitHub: the report job posts to Kairen, and the claude job its progress.
+#
+# Three jobs, each on a fresh machine, for the developer runner's reasons (lib.sh):
+#   prepare   the App secrets, a READ-ONLY token for the project's contents: validates the
+#             dispatch, fetches the task from Kairen, packs the base branch, or a diagnosis's pull request head beside it (artifact kairen-handover)
+#   claude    the Claude credential only, GITHUB_TOKEN without scopes: Claude Code on a checkout of
+#             that bundle, allowed to read only, then its result kept (artifact kairen-result);
+#             the project's dependencies are not installed, so none of its code runs
+#   report    no secret at all: posts the report, or why there is none, to Kairen
+# No job can write to the project's repository: an analysis delivers nothing there.
+#
+# Every input goes through `env:` into the scripts under scripts/runner/, never into a script's
+# text, and validate.sh refuses anything Kairen would not send before a token exists.
+name: Kairen analysis
+
+run-name: Kairen analysis · ${{ inputs.repository }} · ${{ inputs.dispatch_id }}${{ inputs.runner == 'overflow' && ' · overflow' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      dispatch_id:
+        description: Unique id of this analysis ([A-Za-z0-9-]{8,64})
+        required: true
+        type: string
+      repository:
+        description: Project repository, owner/name
+        required: true
+        type: string
+      base:
+        description: The branch to analyse (the project's default branch)
+        required: true
+        type: string
+      exploration_id:
+        description: Kairen exploration id the analysis answers
+        required: true
+        type: string
+      analysis_url:
+        description: Where Kairen serves the task and takes the report, https
+        required: true
+        type: string
+      model:
+        description: Claude model id (optional; empty = the CLI default)
+        required: false
+        type: string
+      progress_url:
+        description: Where the claude job posts Claude Code's progress, https (optional; empty = no reports)
+        required: false
+        type: string
+      # Never in env: the scripts read it from the event payload, so that no step's log shows it.
+      progress_token:
+        description: This dispatch's token for Kairen (the task, the progress and the report)
+        required: true
+        type: string
+      billing:
+        description: Which Claude credential pays — auto (the plan, then the API key at its usage limit), plan or api (optional; empty = auto)
+        required: false
+        type: string
+      max_turns:
+        description: The analysis's ceiling on Claude Code's turns, 10 to 200 (optional; empty = 120)
+        required: false
+        type: string
+      max_budget:
+        description: The analysis's ceiling in dollars, 1 to 999.99 (optional; empty = none but the turns and the time limit)
+        required: false
+        type: string
+      pull_request:
+        description: A diagnosis's pull request, whose head the analysis reads (optional, with head_sha; empty = the base branch)
+        required: false
+        type: string
+      head_sha:
+        description: The pull request's head Kairen diagnosed, a full commit sha (optional, with pull_request)
+        required: false
+        type: string
+      # Kairen sends it only when the primary runner holds its KAIREN_RUNNER_PRIMARY_RUNS: absent on
+      # every other dispatch, so that Kairen still starts a workflow that predates it. Only the exact
+      # value "overflow" changes anything, and the label itself always comes from the variables.
+      runner:
+        description: Which runner the jobs take — overflow = vars.KAIREN_OVERFLOW_RUNS_ON (default ubuntu-latest); anything else = vars.KAIREN_RUNS_ON (optional)
+        required: false
+        type: string
+
+# One analysis at a time per exploration.
+concurrency:
+  group: kairen-analysis-${{ inputs.repository }}-${{ inputs.exploration_id }}
+  cancel-in-progress: false
+
+# Nothing by default: each job asks for what it uses.
+permissions: {}
+
+# The dispatch, as data for the scripts (validated there). No secret at this level. The branch is
+# the checkout's local name, never pushed.
+env:
+  KAIREN_MODE: analysis
+  KAIREN_DISPATCH_ID: ${{ inputs.dispatch_id }}
+  KAIREN_REPOSITORY: ${{ inputs.repository }}
+  KAIREN_BASE: ${{ inputs.base }}
+  KAIREN_BRANCH: kairen/analysis
+  KAIREN_EXPLORATION_ID: ${{ inputs.exploration_id }}
+  KAIREN_ANALYSIS_URL: ${{ inputs.analysis_url }}
+  KAIREN_MODEL: ${{ inputs.model }}
+  KAIREN_PROGRESS_URL: ${{ inputs.progress_url }}
+  KAIREN_BILLING: ${{ inputs.billing }}
+  KAIREN_MAX_TURNS: ${{ inputs.max_turns }}
+  KAIREN_MAX_BUDGET: ${{ inputs.max_budget }}
+  # A diagnosis's pull request and head; never KAIREN_PULL_REQUEST, which is a mission's round.
+  KAIREN_ANALYSIS_PR: ${{ inputs.pull_request }}
+  KAIREN_ANALYSIS_HEAD_SHA: ${{ inputs.head_sha }}
+  # Where Claude Code writes its complete report (ANALYSIS_REPORT_FILE in src/lib/control-plane/analyses.ts).
+  KAIREN_REPORT_FILE: /tmp/kairen-analysis-report.md
+
+jobs:
+  prepare:
+    name: Prepare the analysis
+    runs-on: ${{ inputs.runner == 'overflow' && (vars.KAIREN_OVERFLOW_RUNS_ON || 'ubuntu-latest') || vars.KAIREN_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    # GITHUB_TOKEN checks out the runner scripts; the project is read with its own token.
+    permissions:
+      contents: read
+    env:
+      # Secrets cannot be tested in a step's `if:`: their presence, as "true" or "false".
+      KAIREN_HAS_APP_KEY: ${{ secrets.KAIREN_GITHUB_APP_PRIVATE_KEY != '' }}
+      KAIREN_HAS_APP_ID: ${{ secrets.KAIREN_GITHUB_APP_ID != '' }}
+      KAIREN_HAS_TOKEN: ${{ secrets.KAIREN_GITHUB_TOKEN != '' }}
+    outputs:
+      valid: ${{ steps.inputs.outputs.valid }}
+      start_sha: ${{ steps.prepare.outputs.start_sha }}
+      reason: ${{ steps.failure.outputs.reason }}
+    steps:
+      - name: Check out the runner scripts
+        uses: actions/checkout@v4
+        with:
+          path: .kairen-runner
+          sparse-checkout: scripts/runner
+          persist-credentials: false
+
+      - name: Validate the dispatch
+        id: inputs
+        run: bash .kairen-runner/scripts/runner/validate.sh
+
+      - name: Check the runner's GitHub credentials
+        run: bash .kairen-runner/scripts/runner/credentials.sh github
+
+      # The key as the token action can read it, whatever form the secret holds it in.
+      - name: Read the App's private key
+        id: app-key
+        if: env.KAIREN_HAS_APP_KEY == 'true'
+        env:
+          KAIREN_APP_PRIVATE_KEY: ${{ secrets.KAIREN_GITHUB_APP_PRIVATE_KEY }}
+        run: bash .kairen-runner/scripts/runner/app-key.sh
+
+      # Read-only, the project's contents only.
+      - name: Token for the project repository (read)
+        id: app-token
+        if: env.KAIREN_HAS_APP_KEY == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.KAIREN_GITHUB_APP_ID }}
+          private-key: ${{ steps.app-key.outputs.pem }}
+          owner: ${{ steps.inputs.outputs.owner }}
+          repositories: ${{ steps.inputs.outputs.name }}
+          permission-contents: read
+
+      - name: Fetch the task and the base branch
+        id: prepare
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.KAIREN_GITHUB_TOKEN }}
+        run: bash .kairen-runner/scripts/runner/prepare-analysis.sh
+
+      - name: Hand over to the claude job
+        id: handover
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairen-handover
+          path: ${{ runner.temp }}/kairen-handover
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Keep the reason of the failure
+        id: failure
+        if: failure() || cancelled()
+        env:
+          KAIREN_ARTIFACT_FAILED: ${{ steps.handover.outcome == 'failure' && 'kairen-handover' || '' }}
+        run: bash .kairen-runner/scripts/runner/reason.sh
+
+  claude:
+    name: Claude Code
+    needs: prepare
+    runs-on: ${{ inputs.runner == 'overflow' && (vars.KAIREN_OVERFLOW_RUNS_ON || 'ubuntu-latest') || vars.KAIREN_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 170
+    # No scope at all. Artifacts go through the run's own token.
+    permissions: {}
+    env:
+      KAIREN_START_SHA: ${{ needs.prepare.outputs.start_sha }}
+      KAIREN_HAS_CLAUDE: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    outputs:
+      reason: ${{ steps.failure.outputs.reason }}
+      usage: ${{ steps.claude.outputs.usage }}
+    steps:
+      # The scripts come with it: GITHUB_TOKEN cannot check this repository out here.
+      - name: Take the hand-over
+        uses: actions/download-artifact@v4
+        with:
+          name: kairen-handover
+          path: ${{ runner.temp }}/kairen-handover
+
+      - name: Check the Claude credential
+        run: bash "$RUNNER_TEMP/kairen-handover/runner/credentials.sh" claude
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Claude Code in a folder of its own, cached by version, as the developer runner keeps it.
+      - name: Resolve the Claude Code version
+        id: claude-code
+        env:
+          VERSION: ${{ vars.KAIREN_RUNNER_CLAUDE_CODE_VERSION || 'latest' }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+            echo "::error::KAIREN_RUNNER_CLAUDE_CODE_VERSION must be a version or a dist-tag such as latest, not \"$VERSION\"."
+            exit 1
+          fi
+          resolved=$(npm view "@anthropic-ai/claude-code@$VERSION" version | tail -n 1)
+          [[ "$resolved" =~ ^[0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*$ ]] || { echo "::error::npm has no Claude Code version for \"$VERSION\"."; exit 1; }
+          echo "version=$resolved" >> "$GITHUB_OUTPUT"
+          echo "prefix=$HOME/.kairen-claude-code" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Claude Code
+        id: claude-code-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.claude-code.outputs.prefix }}
+          key: kairen-claude-code-${{ runner.os }}-node22-${{ steps.claude-code.outputs.version }}
+
+      - name: Install Claude Code
+        if: steps.claude-code-cache.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.claude-code.outputs.version }}
+          PREFIX: ${{ steps.claude-code.outputs.prefix }}
+        run: npm install --global --prefix "$PREFIX" --no-fund --no-audit "@anthropic-ai/claude-code@$VERSION"
+
+      # Two runs starting together both miss and both save: the second save is refused, and the run goes on.
+      - name: Keep Claude Code for the next runs
+        if: steps.claude-code-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.claude-code.outputs.prefix }}
+          key: kairen-claude-code-${{ runner.os }}-node22-${{ steps.claude-code.outputs.version }}
+
+      - name: Put Claude Code on the path
+        env:
+          PREFIX: ${{ steps.claude-code.outputs.prefix }}
+        run: |
+          echo "$PREFIX/bin" >> "$GITHUB_PATH"
+          "$PREFIX/bin/claude" --version
+
+      - name: Check out the base branch
+        run: bash "$RUNNER_TEMP/kairen-handover/runner/checkout.sh"
+
+      # The Claude credential only, in this step only.
+      - name: Claude Code
+        id: claude
+        timeout-minutes: 160
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: bash "$RUNNER_TEMP/kairen-handover/runner/run-claude.sh"
+
+      - name: Keep the report
+        run: bash "$RUNNER_TEMP/kairen-handover/runner/collect.sh"
+
+      - name: Hand over to the report job
+        id: result
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairen-result
+          path: ${{ runner.temp }}/kairen-result
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Keep the reason of the failure
+        id: failure
+        if: failure() || cancelled()
+        env:
+          KAIREN_ARTIFACT_FAILED: ${{ steps.result.outcome == 'failure' && 'kairen-result' || '' }}
+        run: bash "$RUNNER_TEMP/kairen-handover/runner/reason.sh"
+
+  # Whatever became of the run, for a valid dispatch: Kairen hears the report, or why there is none.
+  report:
+    name: Report to Kairen
+    needs: [prepare, claude]
+    if: always() && needs.prepare.outputs.valid == 'true'
+    runs-on: ${{ inputs.runner == 'overflow' && (vars.KAIREN_OVERFLOW_RUNS_ON || 'ubuntu-latest') || vars.KAIREN_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    # actions: write for the run's own token, to delete this run's artifacts (free-artifacts.sh).
+    permissions:
+      contents: read
+      actions: write
+    env:
+      KAIREN_PREPARE_RESULT: ${{ needs.prepare.result }}
+      KAIREN_PREPARE_REASON: ${{ needs.prepare.outputs.reason }}
+      KAIREN_CLAUDE_RESULT: ${{ needs.claude.result }}
+      KAIREN_CLAUDE_REASON: ${{ needs.claude.outputs.reason }}
+      KAIREN_CLAUDE_USAGE: ${{ needs.claude.outputs.usage }}
+      # The commit the analysis read, reported with it (an extension's analysis may cite it).
+      KAIREN_START_SHA: ${{ needs.prepare.outputs.start_sha }}
+    steps:
+      - name: Check out the runner scripts
+        uses: actions/checkout@v4
+        with:
+          path: .kairen-runner
+          sparse-checkout: scripts/runner
+          persist-credentials: false
+
+      - name: Take the claude job's report
+        if: needs.claude.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: kairen-result
+          path: ${{ runner.temp }}/kairen-result
+
+      - name: Report to Kairen
+        run: bash .kairen-runner/scripts/runner/report.sh
+
+      # This run's artifacts take room in the account's artifact storage quota only while it lasts.
+      - name: Free the run's artifacts
+        if: always()
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .kairen-runner/scripts/runner/free-artifacts.sh

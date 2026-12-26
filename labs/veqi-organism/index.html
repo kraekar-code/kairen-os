@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Veqi Organism Lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <header class="top">
+      <div class="identity">
+        <div class="avatar"><span></span><span></span></div>
+        <div><div class="name">Veqi</div><div class="sub">Voice</div></div>
+      </div>
+      <div class="project"><span class="k">K</span>Kairen project</div>
+    </header>
+    <section class="status">
+      <div class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="state-label" id="stateLabel">Idle</div>
+      <div class="state-hint" id="stateHint">Veqi is resting…</div>
+    </section>
+    <nav class="states" id="states">
+      <button data-state="idle" class="active">Idle</button>
+      <button data-state="listening">Listening</button>
+      <button data-state="thinking">Thinking</button>
+      <button data-state="speaking">Speaking</button>
+    </nav>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

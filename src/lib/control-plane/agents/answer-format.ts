@@ -1,0 +1,7 @@
+/**
+ * The Markdown subset `RichAnswerText` (src/components/control/answer-text.tsx)
+ * renders, told to the agents whose replies it shows: the Explorer and the
+ * Assistant. Keep the two in step: a mark listed here and not rendered shows
+ * as plain text; a mark rendered and not listed is never written.
+ */
+export const FORMATTING_RULES = `Formatting: your replies are shown with a safe Markdown subset, so structure long answers to be easy to scan. Supported: **bold**, *italic*, ~~strikethrough~~, \`inline code\`, fenced code blocks (\`\`\`), headings (## and ###), unordered lists (- item) and ordered lists (1. item) that can be nested by indenting two spaces, GitHub-style tables (a header row, a |---| separator row, alignment with :--- / :---: / ---:), block quotes (> text), links ([label](https://…)) and ==highlight== for the one thing to remember. Color tones, written :tone[text], with exactly these tones: :success[text] for good news or done, :warning[text] for a risk or something to watch, :danger[text] for a failure or blocker, :info[text] for a neutral note, :accent[text] for emphasis. No other tone or color exists. Collapsible sections, for detail the reader opens on demand: a line <details>, a line <summary>Title</summary> (2 to 6 words), the content as ordinary Markdown blocks, a line </details>; it is shown folded under its title. That is the only HTML understood: never write any other HTML, inline styles or images, they are shown as plain text. Use formatting with restraint: short answers stay plain.`;

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veqi launcher ideas</title>
+<style>
+:root{--fg:#172033;--surface:#fff;--alt:#eef2f8;--border:#e2e8f0;--muted:#475569;--navy:#0f172a;--navy-border:#283548;--accent:#2563eb;--warning:#e3a012}
+@media (prefers-color-scheme:dark){:root{--fg:#f1f5f9;--surface:#141e2e;--alt:#101a2b;--border:#283548;--muted:#94a3b8}}
+*{box-sizing:border-box}body{margin:0;background:var(--alt);color:var(--fg);font:14px/1.5 Inter,system-ui,sans-serif;padding:24px 16px}
+.wrap{max-width:1100px;margin:auto}h1{font-size:18px;margin:0}p.n{color:var(--muted);font-size:13px;margin:4px 0 20px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px}
+.card h2{font-size:14px;margin:12px 0 4px}.card p{font-size:13px;color:var(--muted);margin:0}
+.stage{height:150px;border-radius:12px;background:var(--alt);position:relative;overflow:hidden}
+.stage>*{position:absolute;right:14px;bottom:14px}
+/* ASCII face: monospace glyph grid masked to an oval */
+.face{font:6px/6px "JetBrains Mono",monospace;color:#9fb6cc;white-space:pre;letter-spacing:-.5px;
+  -webkit-mask:radial-gradient(ellipse 46% 50% at 50% 48%,#000 55%,transparent 100%);mask:radial-gradient(ellipse 46% 50% at 50% 48%,#000 55%,transparent 100%)}
+.tile{width:64px;height:76px;border-radius:14px;background:var(--navy);border:1px solid var(--navy-border);box-shadow:0 6px 20px rgba(15,23,42,.35);display:grid;place-items:center;overflow:hidden}
+.circle{width:60px;height:60px;border-radius:50%;background:var(--navy);border:1px solid var(--navy-border);box-shadow:0 6px 20px rgba(15,23,42,.35);display:grid;place-items:center;overflow:hidden}
+.ring{box-shadow:0 0 0 3px var(--accent),0 6px 20px rgba(15,23,42,.35)}
+.dot{position:absolute;top:2px;right:2px;width:12px;height:12px;border-radius:50%;background:var(--warning);border:2px solid var(--navy)}
+.pill{display:flex;align-items:center;gap:8px;height:48px;padding:0 16px 0 4px;border-radius:999px;background:var(--navy);border:1px solid var(--navy-border);color:#e2e8f0;font-size:13px;font-weight:600;box-shadow:0 6px 20px rgba(15,23,42,.35)}
+.pill .circle{width:40px;height:40px;box-shadow:none;position:static}
+.eyes{width:60px;height:24px;border-radius:12px;background:var(--navy);display:flex;align-items:center;justify-content:center;gap:12px;box-shadow:0 6px 20px rgba(15,23,42,.35)}
+.eyes i{font:700 12px "JetBrains Mono",monospace;color:#9fb6cc;font-style:normal}
+.bubble{position:absolute;right:84px;bottom:30px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:6px 10px;font-size:12px;color:var(--fg);white-space:nowrap}
+</style></head><body><div class="wrap">
+<h1>Floating Veqi launcher — 5 directions</h1>
+<p class="n">Replace the photo-sphere avatar (bottom right) with the new ASCII face. All use the navy panel tokens so it reads the same in light and dark. In the real component the face is the live <code>ascii-face</code> renderer, at low resolution; the glyphs here are a static stand-in.</p>
+<div class="grid">
+
+<div class="card"><div class="stage"><div class="tile"><div class="face">.:-=+*#%@%#*+=-:.
+:-=+*#%@@@@%#*+=-
+-=+*#%%@@@@%%#*+=
+=+*##  @@@@  ##*+
++*#%%@@@@@@@@%%#*
+*#%%@@@%##%@@@%%#
+#%%@@@%#**#%@@@%%
+%%@@@%##++##%@@@%
+%@@@%#*+--+*#%@@%
+@@@%#*+=::=+*#%@@
+@@%#*+=-..-=+*#%@
+@%#*+=-:  :-=+*#%
+%#*+=-:.  .:-=+*#</div></div></div>
+<h2>A · Portrait tile (recommended)</h2><p>Same footprint as today (64×76, rounded-2xl), face fills the frame on navy. Closest to the new look, zero layout change.</p></div>
+
+<div class="card"><div class="stage"><div class="circle ring"><div class="face">:-=+*#%@%#*+=-:
+-=+*#  @@  #*+=
+=+*#%@@@@@@%#*+
++*#%@@%##%@@%#*
+*#%@@%#**#%@@%#
+#%@@%#*++*#%@@%
+%@@%#*+--+*#%@@
+@@%#*+=::=+*#%@
+@%#*+=-..-=+*#%</div><span class="dot"></span></div></div>
+<h2>B · Round badge + state ring</h2><p>Circle crop. Blue ring while Veqi talks or works, amber dot when it needs you. Smallest and most "chat launcher".</p></div>
+
+<div class="card"><div class="stage"><div class="pill"><span class="circle"><span class="face">=+*#  @@  #*+
++*#%@@@@@@%#*
+*#%@@%##%@@%#
+#%@@%#**#%@@%
+%@@%#*++*#%@@
+@@%#*+--+*#%@</span></span>Ask Veqi</div></div>
+<h2>C · Face + label pill</h2><p>Small face with "Ask Veqi". Self-explanatory for new users; collapses to B after first use.</p></div>
+
+<div class="card"><div class="stage"><div class="eyes"><i>( ◉</i><i>◉ )</i></div><div class="bubble">Mission #426 needs you</div></div>
+<h2>D · Eyes only</h2><p>Just the eye band in ASCII, blinks and follows the cursor. Very discreet; a bubble appears only for "your turn".</p></div>
+
+<div class="card"><div class="stage"><div class="tile" style="width:56px;height:56px;border-radius:50%"><div class="face" style="color:#60a5fa">..::--==++**##
+::--==++**##%%
+--==  ++  ##%%
+==++**##%%@@@@
+++**##%%@@@@%%
+**##%%@@@@%%##
+##%%@@@@%%##**</div></div></div>
+<h2>E · Living glyphs</h2><p>Face dissolves into drifting characters when idle and re-forms on hover/focus or when Veqi speaks (opacity-only under reduced motion).</p></div>
+
+</div></div></body></html>

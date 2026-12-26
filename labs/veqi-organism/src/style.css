@@ -1,0 +1,28 @@
+:root { --fg: #f1ecf7; --muted: #9a92a8; --line: rgba(255,255,255,.09); --accent: #c46bff; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #040306; color: var(--fg); font-family: Inter, system-ui, sans-serif; overflow: hidden; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.top { position: fixed; top: 28px; left: 32px; right: 32px; display: flex; justify-content: space-between; align-items: center; pointer-events: none; }
+.identity { display: flex; gap: 14px; align-items: center; }
+.avatar { width: 54px; height: 54px; border-radius: 50%; border: 1px solid rgba(196,107,255,.55); box-shadow: 0 0 18px rgba(196,107,255,.25) inset; display: flex; gap: 10px; align-items: flex-end; justify-content: center; padding-bottom: 18px; }
+.avatar span { width: 5px; height: 5px; border-radius: 50%; background: #e7c9ff; }
+.name { font-size: 22px; font-weight: 500; }
+.sub { font-size: 15px; color: var(--muted); }
+.project { pointer-events: auto; display: flex; gap: 10px; align-items: center; padding: 10px 18px 10px 12px; border: 1px solid var(--line); border-radius: 999px; background: rgba(20,16,26,.6); backdrop-filter: blur(12px); font-size: 15px; }
+.project .k { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #2b1d4a; font-size: 13px; font-weight: 500; }
+.status { position: fixed; left: 0; right: 0; bottom: 140px; text-align: center; pointer-events: none; }
+.wave { display: flex; gap: 5px; justify-content: center; align-items: center; height: 34px; margin-bottom: 14px; }
+.wave i { width: 2px; height: 8px; border-radius: 2px; background: linear-gradient(#f3c4ff, #a35cff); transition: height .08s linear; }
+.state-label { font-size: 22px; letter-spacing: .32em; font-weight: 400; text-indent: .32em; }
+.state-hint { margin-top: 8px; font-size: 14px; color: var(--muted); letter-spacing: .04em; }
+.states { position: fixed; bottom: 48px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 999px; background: rgba(16,12,22,.6); backdrop-filter: blur(14px); }
+.states button { font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; padding: 9px 18px; border-radius: 999px; cursor: pointer; transition: color .3s, background .3s; }
+.states button:hover { color: var(--fg); }
+.states button.active { color: var(--fg); background: rgba(196,107,255,.16); box-shadow: 0 0 0 1px rgba(196,107,255,.35) inset; }
+.lil-gui.root { --background-color: rgba(14,10,20,.82); --widget-color: #2a2236; --focus-color: #3a2e4a; --hover-color: #342a44; --number-color: #d9a6ff; --title-background-color: rgba(30,22,42,.9); --font-family: Inter, system-ui, sans-serif; --font-size: 11px; --widget-height: 20px; top: 96px !important; right: 32px !important; border-radius: 10px; overflow: hidden; backdrop-filter: blur(12px); }
+@media (max-width: 640px) {
+  .top { left: 16px; right: 16px; } .project { display: none; }
+  .states button { padding: 8px 11px; }
+  .lil-gui.root { right: 16px !important; }
+}
+.lil-gui.root, .lil-gui.root * { font-size: 11px; }

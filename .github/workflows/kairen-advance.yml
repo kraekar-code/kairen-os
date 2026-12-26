@@ -1,0 +1,44 @@
+# Kairen's scheduled advance: calls Kairen's /api/cron/advance so that missions move (validation,
+# merges, the next mission) while nobody has Kairen open (src/lib/control-plane/advance-api.ts,
+# docs/control-center/configuration.md, "Scheduled advance"). On Vercel Pro, Vercel Cron can
+# call it every 10 minutes (vercel.json) and this workflow is not needed: it is the fallback for a
+# deployment whose crons run once a day at most (Hobby) or that has none.
+#
+# Off until the repository variable KAIREN_ADVANCE_URL (https://<kairen>/api/cron/advance) and the
+# secret KAIREN_CRON_SECRET (Kairen's CRON_SECRET) are set. Each run bills a minute of Actions time
+# on a private repository: every 30 minutes is about 1,440 minutes a month.
+name: Kairen advance
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: kairen-advance
+  cancel-in-progress: false
+
+jobs:
+  advance:
+    name: Advance the projects
+    if: vars.KAIREN_ADVANCE_URL != ''
+    runs-on: ${{ vars.KAIREN_RUNS_ON || 'ubuntu-latest' }}
+    timeout-minutes: 7
+    steps:
+      - name: Call Kairen
+        env:
+          KAIREN_ADVANCE_URL: ${{ vars.KAIREN_ADVANCE_URL }}
+          KAIREN_CRON_SECRET: ${{ secrets.KAIREN_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          [[ "$KAIREN_ADVANCE_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/api/cron/advance$ ]] || { echo "::error::KAIREN_ADVANCE_URL must be https://<kairen>/api/cron/advance"; exit 1; }
+          [ -n "$KAIREN_CRON_SECRET" ] || { echo "::error::The secret KAIREN_CRON_SECRET is not set"; exit 1; }
+          headers=$(mktemp)
+          (umask 077 && printf 'Authorization: Bearer %s\n' "$KAIREN_CRON_SECRET" > "$headers")
+          code=$(curl --silent --show-error --output response.json --write-out '%{http_code}' --max-time 320 \
+            --request POST --header @"$headers" "$KAIREN_ADVANCE_URL") || code=000
+          rm -f "$headers"
+          echo "HTTP $code: $(head -c 500 response.json 2> /dev/null || true)"
+          [[ "$code" == 2* ]] || { echo "::error::Kairen answered HTTP $code"; exit 1; }

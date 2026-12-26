@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "kairen-remote",
+  "description": "What the Kairen web app may call: report its unread count, and nothing else. A script injected into Kairen must not reach the Mac, so no file, shell or opener access is granted here.",
+  "windows": ["main", "capture"],
+  "remote": {
+    "urls": ["http://localhost:3000/*"]
+  },
+  "permissions": ["allow-report-attention"]
+}

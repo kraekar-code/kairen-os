@@ -1,0 +1,14 @@
+{
+  "name": "kairen-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kairen browser extension (Manifest V3, Chrome and Edge). Built separately from the Next.js app; the app's build zips it for the /extension download page.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/test.mjs",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build"
+  }
+}

@@ -1,0 +1,90 @@
+import type { AgentProviderId, AgentRole, Project, TeamAssignment } from "../domain/types";
+import { DEFAULT_DEVELOPER_MODEL, describeAgents, resolveModel, roleDisplayName, teamWithDefaults, type AgentEnvironment, type AvailableAgent } from "./catalog";
+import { ROLE_METHOD, type AgentProvider } from "./contracts";
+
+/**
+ * Resolves "who plays this role on this project" to something callable:
+ * the team assignment, the catalog entry, the provider implementation and
+ * the model. It never substitutes another agent for an unavailable one —
+ * the orchestrator reports the reason instead (architecture §D).
+ */
+
+export interface ResolvedAgent {
+  agent: AvailableAgent;
+  assignment: TeamAssignment;
+  provider: AgentProvider;
+  model?: string;
+}
+
+export type Resolution = ({ ok: true } & ResolvedAgent) | { ok: false; reason: string };
+
+export class AgentRuntime {
+  constructor(
+    private readonly providers: Partial<Record<AgentProviderId, AgentProvider>>,
+    readonly environment: AgentEnvironment,
+  ) {}
+
+  agents(project?: Pick<Project, "repository">): AvailableAgent[] {
+    return describeAgents(this.environment, project).map((agent) =>
+      this.providers[agent.provider] ? agent : { ...agent, available: false, reason: agent.reason ?? "Not configured in this deployment" },
+    );
+  }
+
+  /** The agents as Veqi's seat sees them: on the models that have an API key. */
+  liveAgents(): AvailableAgent[] {
+    const { liveModels: models = this.environment.models } = this.environment;
+    return describeAgents({ ...this.environment, models, plan: false });
+  }
+
+  /**
+   * On the owner's Claude plan, the seat the work really takes: Claude for
+   * every language model, and Claude Code for QA and Code Review, which read
+   * the pull request on the runner. The saved team is left as it is, for the
+   * day the missions go back to API keys.
+   */
+  private planSeat(assignment: TeamAssignment, agents: AvailableAgent[]): TeamAssignment {
+    const agent = agents.find((candidate) => candidate.id === assignment.agentId);
+    if (!this.environment.plan || agent?.kind !== "language_model") return assignment;
+    const { role } = assignment;
+    if (role === "qa" || role === "code_review") {
+      const model = agent.models.find((candidate) => candidate.id === assignment.model)?.model ?? DEFAULT_DEVELOPER_MODEL;
+      return { ...assignment, agentId: "claude-code", model };
+    }
+    return agent.provider === "anthropic" ? assignment : { ...assignment, agentId: "claude", model: undefined };
+  }
+
+  /** Veqi answers on a provider that has a key: the seat's, else, when the missions need none, the one that has. */
+  private liveSeat(assignment: TeamAssignment, agents: AvailableAgent[]): TeamAssignment {
+    const usable = (id: string) => agents.some((agent) => agent.id === id && agent.available);
+    if (!this.environment.plan || usable(assignment.agentId)) return assignment;
+    const other = ["claude", "openai"].find(usable);
+    return other ? { ...assignment, agentId: other, model: undefined } : assignment;
+  }
+
+  /**
+   * A project-less conversation (an idea session) passes the owner's team and
+   * no repository. `live`: work done for Veqi while it answers, which runs on
+   * the owner's own API keys as Veqi does, whoever pays for the missions.
+   */
+  resolve(project: Pick<Project, "team" | "repository">, role: AgentRole, { live = role === "assistant" } = {}): Resolution {
+    const label = roleDisplayName(role);
+    const agents = live ? this.liveAgents() : this.agents(project);
+    const saved = teamWithDefaults(project.team, agents).find((seat) => seat.role === role);
+    const assignment = saved && (live ? this.liveSeat(saved, agents) : this.planSeat(saved, agents));
+    if (!assignment) return { ok: false, reason: `${label} has no seat on the team` };
+    const agent = agents.find((candidate) => candidate.id === assignment.agentId);
+    if (!agent) return { ok: false, reason: `${label}: the agent '${assignment.agentId}' does not exist` };
+    if (!agent.roles.includes(role)) return { ok: false, reason: `${agent.label} cannot act as ${label}` };
+    if (!agent.available) return { ok: false, reason: `${agent.label} is unavailable: ${agent.reason ?? "not configured"}` };
+    // Kairen's rules need no provider: the merge planner, and the Coordinator's rules-only mode.
+    if (role === "merge" || (role === "coordinator" && agent.provider === "kairen")) return { ok: true, agent, assignment, provider: {}, model: undefined };
+    // The Architect's analyses run on Kairen's runner: its seat only names the model they run on.
+    if (role === "architect") return { ok: true, agent, assignment, provider: {}, model: resolveModel(agent, assignment) };
+    // So do QA and Code Review on Claude Code: the orchestrator dispatches them and waits for the verdict (remote-verdict.ts).
+    if ((role === "qa" || role === "code_review") && agent.provider === "claude_code") return { ok: true, agent, assignment, provider: {}, model: resolveModel(agent, assignment) };
+    const provider = this.providers[agent.provider];
+    // The Assistant streams through the model gateway itself (assistant.ts): its provider only has to exist.
+    if (!provider || (role !== "assistant" && typeof provider[ROLE_METHOD[role]] !== "function")) return { ok: false, reason: `${agent.label} cannot act as ${label}` };
+    return { ok: true, agent, assignment, provider, model: resolveModel(agent, assignment) };
+  }
+}

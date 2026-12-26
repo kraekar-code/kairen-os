@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Kairen",
+  "version": "0.1.0",
+  "description": "Comment on a tested site and send it to Kairen as a mission or an instruction.",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Kairen", "default_popup": "popup.html" },
+  "options_page": "options.html",
+  "side_panel": { "default_path": "sidepanel.html" },
+  "permissions": ["storage", "activeTab", "scripting", "sidePanel", "identity"],
+  "host_permissions": ["<all_urls>"],
+  "web_accessible_resources": [
+    { "resources": ["picker.js", "selector.js"], "matches": ["<all_urls>"] }
+  ]
+}
