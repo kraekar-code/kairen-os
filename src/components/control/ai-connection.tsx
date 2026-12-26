@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import type { AiMode, AiProvider } from "@/lib/control-plane/domain/ai";
+import type { KnownProvider } from "@/lib/ai-providers";
+import type { AiMode } from "@/lib/control-plane/domain/ai";
 import type { ActionState } from "./action-state";
 import { ActionButton, ActionResult, useFormActionState } from "./forms";
 import { buttonClass, cx } from "./ui";
@@ -35,7 +36,7 @@ export function AiModeForm({ action, mode, keys, plan }: { action: FormAction; m
       <form action={formAction} onSubmit={onSubmit} className="space-y-4 px-5 py-4">
         <input type="hidden" name="mode" value={picked} />
         <div role="radiogroup" aria-label="Who pays for the missions" className="grid gap-2 sm:grid-cols-2">
-          <ChoiceCard selected={picked === "api"} onSelect={() => setPicked("api")} label="API keys" tagline="Every agent answers right away. You pay Anthropic or OpenAI for what they use." />
+          <ChoiceCard selected={picked === "api"} onSelect={() => setPicked("api")} label="API keys" tagline="Every agent answers right away. You pay each provider for what they use." />
           <ChoiceCard selected={picked === "plan"} onSelect={() => setPicked("plan")} label="Claude plan" tagline="Your Pro or Max plan, no API key. Each step runs on GitHub Actions and takes a few minutes." />
         </div>
         {picked !== mode ? (
@@ -54,7 +55,7 @@ export function AiModeForm({ action, mode, keys, plan }: { action: FormAction; m
 }
 
 export interface AiKeyView {
-  provider: AiProvider;
+  provider: KnownProvider;
   label: string;
   /** What the key is for, in a few words. */
   use: string;
@@ -132,6 +133,97 @@ export function AiKeyRow({ view, canStore, save, remove }: { view: AiKeyView; ca
         </form>
       ) : null}
       <ActionResult state={state} />
+    </div>
+  );
+}
+
+export interface CompatibleView {
+  source: "environment" | "stored" | "unreadable" | "none";
+  url?: string;
+  models: string[];
+  keyed: boolean;
+  hint?: string;
+}
+
+const FIELD = "block w-full min-w-0 rounded-lg border border-surface-border-strong bg-surface px-3 py-2 font-mono text-sm text-foreground placeholder:text-muted-foreground focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft";
+
+/** Another service that speaks OpenAI's API: its address, its key when it has one, and the models to offer. Each model is tested before it is saved. */
+export function CompatibleService({ view, canStore, save, remove }: { view: CompatibleView; canStore: boolean; save: FormAction; remove: () => Promise<ActionState> }) {
+  const { state, formAction, onSubmit, pending } = useFormActionState(save);
+  const { source, url, models, keyed, hint } = view;
+  if (source === "environment") {
+    return (
+      <div className="space-y-2 px-5 py-4" data-source={source}>
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 truncate font-mono text-sm text-foreground">{url ?? "Address not usable"}</p>
+          <span className={cx("shrink-0 text-xs", url ? "text-success-strong" : "text-danger-strong")}>Set on the deployment</span>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {models.length ? (
+            <span className="break-words font-mono">{models.join(", ")}</span>
+          ) : (
+            <>
+              No model named: list them in <span className="font-mono">KAIREN_COMPATIBLE_MODELS</span>.
+            </>
+          )}
+        </p>
+        <p className="text-[11px] text-muted-foreground">
+          <span className="font-mono">KAIREN_COMPATIBLE_URL</span> wins over a service entered here, and its models are not tested. Remove it from the deployment to manage the service in Kairen.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div data-source={source}>
+      <form action={formAction} onSubmit={onSubmit} className="space-y-4 px-5 py-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1">
+            <label htmlFor="compatible-url" className="block text-xs font-medium text-foreground">
+              Address
+            </label>
+            <input id="compatible-url" name="url" type="url" required defaultValue={url} placeholder="https://openrouter.ai/api/v1" autoComplete="off" spellCheck={false} className={FIELD} />
+            <p className="text-[11px] text-muted-foreground">The base address from the service&apos;s documentation. It usually ends in /v1.</p>
+          </div>
+          <div className="min-w-0 space-y-1">
+            <label htmlFor="compatible-key" className="block text-xs font-medium text-foreground">
+              API key
+            </label>
+            <input id="compatible-key" name="key" type="password" disabled={!canStore} autoComplete="off" spellCheck={false} className={cx(FIELD, "disabled:opacity-60")} />
+            {source === "unreadable" ? (
+              <p className="text-xs text-danger-strong">The stored key can no longer be read, because AUTH_SECRET changed. Enter it again.</p>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                {!canStore ? (
+                  "Kairen needs AUTH_SECRET to encrypt a key. Only a service without a key can be added."
+                ) : keyed ? (
+                  <>
+                    Stored, ends in <span className="font-mono">{hint}</span>. Leave empty to keep it.
+                  </>
+                ) : (
+                  "Leave empty if the service has none, such as Ollama."
+                )}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="space-y-1">
+          <label htmlFor="compatible-models" className="block text-xs font-medium text-foreground">
+            Models
+          </label>
+          <textarea id="compatible-models" name="models" required rows={3} defaultValue={models.join("\n")} placeholder="mistralai/mistral-large" autoComplete="off" spellCheck={false} className={FIELD} />
+          <p className="text-[11px] text-muted-foreground">One per line, named as the service names them. Kairen tests each one with a few short calls: a structured answer and a tool. If one fails, nothing is saved.</p>
+        </div>
+        <button type="submit" disabled={pending} className={buttonClass("secondary")}>
+          {pending ? "Testing the models…" : "Test and save"}
+        </button>
+        {pending ? null : <ActionResult state={state} />}
+      </form>
+      {source !== "none" ? (
+        <div className="flex flex-col gap-2 border-t border-surface-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">Seats on this service need another model once it is removed.</p>
+          <ActionButton action={remove} label="Remove" pendingLabel="Removing…" variant="ghost" size="sm" confirm="Remove this service, its key and its models from Kairen?" />
+        </div>
+      ) : null}
     </div>
   );
 }

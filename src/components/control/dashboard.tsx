@@ -12,7 +12,7 @@ import { projectMarkSrc } from "./project-mark-src";
 import { Card, CardHeader, cx, EmptyState, relativeTime, StatusBadge, WorkingDot } from "./ui";
 
 /**
- * The main dashboard, the "usine à missions" (Mission #285): four figures,
+ * The main dashboard, the "mission factory" (Mission #285): four figures,
  * the AI Factory (every mission in motion, one row each, behind its
  * project's mark) and the projects. Nothing else.
  */

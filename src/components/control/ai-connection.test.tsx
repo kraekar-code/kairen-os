@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AiKeyRow, AiModeForm, PlanSteps, type AiKeyView } from "./ai-connection";
+import { AiKeyRow, AiModeForm, CompatibleService, PlanSteps, type AiKeyView, type CompatibleView } from "./ai-connection";
 import { VeqiModelEditor } from "./veqi-model-editor";
 import { VeqiVoiceEditor } from "./veqi-voice-editor";
 
@@ -33,7 +33,7 @@ test("the plan's steps never ask for the token, and the keys hide while the miss
 
 test("Veqi's settings keep a choice without a key visible, with the key to add", () => {
   const providers = [
-    { id: "claude", label: "Claude", models: [], missing: "Anthropic" },
+    { id: "claude", label: "Claude", models: [], missing: "an Anthropic API key" },
     { id: "openai", label: "OpenAI", models: [{ id: "openai.gpt-6-luna", label: "GPT-6 Luna" }] },
   ];
   const model = renderToStaticMarkup(<VeqiModelEditor action={nothing} providers={providers} revision={1} />);
@@ -44,4 +44,17 @@ test("Veqi's settings keep a choice without a key visible, with the key to add",
   assert.match(voice, /Needs an ElevenLabs API key/);
   assert.match(voice, /<input[^>]*placeholder="brise"[^>]*name="openAiVoice"/);
   assert.match(voice, /value="sillage"/);
+});
+
+test("another service shows its address and models, never its key, and is read-only when the deployment sets it", () => {
+  const render = (view: Partial<CompatibleView>, canStore = true) => renderToStaticMarkup(<CompatibleService view={{ source: "none", models: [], keyed: false, ...view }} canStore={canStore} save={nothing} remove={nothing} />);
+  const empty = render({});
+  assert.match(empty, /name="url"[^]*name="key"[^]*name="models"[^]*Test and save/);
+  assert.doesNotMatch(empty, /Remove/);
+  const stored = render({ source: "stored", url: "https://openrouter.ai/api/v1", models: ["a/b", "c"], keyed: true, hint: "9xyz" });
+  assert.match(stored, /value="https:\/\/openrouter\.ai\/api\/v1"[^]*ends in <span[^>]*>9xyz[^]*a\/b\nc[^]*Remove/);
+  assert.match(render({}, false), /name="key"[^>]*disabled|disabled[^>]*name="key"/);
+  const environment = render({ source: "environment", url: "http://localhost:11434/v1", models: ["llama3.1:8b"] });
+  assert.match(environment, /Set on the deployment[^]*llama3\.1:8b/);
+  assert.doesNotMatch(environment, /<input|<button/);
 });

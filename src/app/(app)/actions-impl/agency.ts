@@ -1,8 +1,9 @@
 import { refresh } from "next/cache";
 import type { ActionState } from "@/components/control/action-state";
-import { AI_PROVIDER_LABELS, checkAiKey } from "@/lib/control-plane/ai-connection";
+import { isKnownProvider, MAX_COMPATIBLE_MODELS, parseCompatibleUrl, parseModelNames, providerLabel, type KnownProvider } from "@/lib/ai-providers";
+import { checkAiKey } from "@/lib/control-plane/ai-connection";
+import { checkCompatibleModel } from "@/lib/control-plane/compatible-check";
 import { MAX_PLANS, type PricingPlanInput, type SaasSettingsInput } from "@/lib/control-plane/domain/agency";
-import { AI_PROVIDERS, type AiProvider } from "@/lib/control-plane/domain/ai";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { parseAgencyRevision } from "@/lib/control-plane/service";
 import { failure, ownerId, text } from "../action-helpers";
@@ -55,9 +56,9 @@ export async function setAiModeAction(_previous: ActionState, form: FormData): P
 }
 
 /** An API key, tested with its provider, then sealed. What was typed is never logged nor sent back. */
-export async function saveAiKeyAction(provider: AiProvider, _previous: ActionState, form: FormData): Promise<ActionState> {
+export async function saveAiKeyAction(provider: KnownProvider, _previous: ActionState, form: FormData): Promise<ActionState> {
   const owner = await ownerId();
-  if (!AI_PROVIDERS.includes(provider)) return { error: "Unknown provider" };
+  if (!isKnownProvider(provider)) return { error: "Unknown provider" };
   const { connection, service } = getControlPlane();
   const key = String(form.get("key") ?? "");
   try {
@@ -70,19 +71,63 @@ export async function saveAiKeyAction(provider: AiProvider, _previous: ActionSta
     return failure(error);
   }
   refresh();
-  return { ok: true, message: `${AI_PROVIDER_LABELS[provider]} accepted the key: it is stored encrypted` };
+  return { ok: true, message: `${providerLabel(provider)} accepted the key: it is stored encrypted` };
 }
 
-export async function removeAiKeyAction(provider: AiProvider): Promise<ActionState> {
+export async function removeAiKeyAction(provider: KnownProvider): Promise<ActionState> {
   await ownerId();
-  if (!AI_PROVIDERS.includes(provider)) return { error: "Unknown provider" };
+  if (!isKnownProvider(provider)) return { error: "Unknown provider" };
   try {
     await getControlPlane().connection.removeKey(provider);
   } catch (error) {
     return failure(error);
   }
   refresh();
-  return { ok: true, message: `${AI_PROVIDER_LABELS[provider]} key removed` };
+  return { ok: true, message: `${providerLabel(provider)} key removed` };
+}
+
+/**
+ * An OpenAI-compatible service: its address, its key and its models, each
+ * tested first (`checkCompatibleModel`); nothing is saved when one fails. A
+ * key left empty keeps the stored one, unless the address is another service's.
+ */
+export async function saveCompatibleAction(_previous: ActionState, form: FormData): Promise<ActionState> {
+  const owner = await ownerId();
+  const { connection, service } = getControlPlane();
+  const address = parseCompatibleUrl(text(form, "url"));
+  if ("problem" in address) return { error: address.problem };
+  const { url } = address;
+  const models = parseModelNames(text(form, "models"));
+  if (!models.length) return { error: "Name at least one model, as the service writes it" };
+  if (models.length > MAX_COMPATIBLE_MODELS) return { error: `Name at most ${MAX_COMPATIBLE_MODELS} models` };
+  const typed = text(form, "key").trim();
+  if (typed && !/^[\x21-\x7e]{1,400}$/.test(typed)) return { error: "This does not look like an API key" };
+  try {
+    await connection.refresh(true);
+    if (typed && !connection.canStore) return { error: "Kairen cannot keep a key without AUTH_SECRET" };
+    const apiKey = typed || connection.compatibleKey(url);
+    const endpoint = { url, models, ...(apiKey ? { apiKey } : {}) };
+    const results = await Promise.all(models.map(async (model) => ({ model, problem: await checkCompatibleModel(endpoint, model) })));
+    const failed = results.filter((result) => result.problem);
+    if (failed.length) return { error: `Nothing saved. ${failed.map(({ model, problem }) => `${model}: ${problem}`).join(". ")}` };
+    await connection.setCompatible(endpoint);
+    await service.seatConnectedAgents(owner);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: `${models.length === 1 ? "1 model" : `${models.length} models`} tested and saved: choose ${models.length === 1 ? "it" : "them"} on the Agents page` };
+}
+
+export async function removeCompatibleAction(): Promise<ActionState> {
+  await ownerId();
+  try {
+    await getControlPlane().connection.removeCompatible();
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: "Service removed" };
 }
 
 /** The agency's name and the defaults its projects inherit. */

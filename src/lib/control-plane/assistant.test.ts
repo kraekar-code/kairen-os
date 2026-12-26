@@ -310,7 +310,7 @@ test("get_exploration returns the conversation, the draft and the derived status
   assert.equal(result.draft?.title, "Offline sync");
   assert.equal(result.draft?.request, "Make notes editable offline.");
   assert.equal(result.draft?.recommendedMode, "guided");
-  assert.equal(result.nextAction, "Brouillon prêt");
+  assert.equal(result.nextAction, "Draft ready");
   assert.equal(result.activity, null);
   assert.deepEqual(await harness.store.listExplorations(project.id), before);
 });

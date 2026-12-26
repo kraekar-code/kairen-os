@@ -1,3 +1,4 @@
+import { providerKey } from "@/lib/ai-providers";
 import type { ServiceCallRecorder } from "@/lib/control-plane/service-calls";
 import type { CouncilLogger } from "@/lib/council/logger";
 import type { DataMigration } from "@/lib/council/schema-migration";
@@ -12,7 +13,7 @@ import { errorMessage } from "@/lib/error-message";
  * (pgvector is not assumed on Kairen's Neon database). It is written with
  * new analyses, backfilled for the others by the data migration
  * `0002_fill_idea_lab_analysis_embeddings` and by the processing queue, and
- * the library's "sémantique" toggle ranks the inspirations by cosine
+ * the library's "Semantic search" toggle ranks the inspirations by cosine
  * similarity to the query: in SQL when the `vector` extension is installed,
  * else in the app.
  */
@@ -98,7 +99,7 @@ export function createOpenAIEmbedder(options: { apiKey: string; model?: string; 
 
 /** The embedding model: OpenAI's (IDEA_LAB_EMBEDDING_MODEL, else text-embedding-3-small) once OPENAI_API_KEY is set; undefined otherwise. */
 export function embedderFromEnv(env: Readonly<Record<string, string | undefined>> = process.env, fetchImpl?: FetchLike, record?: ServiceCallRecorder): Embedder | undefined {
-  const apiKey = env.OPENAI_API_KEY?.trim();
+  const apiKey = providerKey(env, "openai");
   if (!apiKey) return undefined;
   return createOpenAIEmbedder({ apiKey, model: env.IDEA_LAB_EMBEDDING_MODEL?.trim() || undefined, fetchImpl, record });
 }

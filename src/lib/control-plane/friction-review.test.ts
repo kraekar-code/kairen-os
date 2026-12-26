@@ -165,7 +165,7 @@ async function reviewed(options: { platform?: boolean } = {}) {
   return { harness, platform, project, review };
 }
 
-test("'Ouvrir une exploration' opens an exploration in the Kairen platform project seeded with the lead; the lead stays and no mission is created", async () => {
+test("'Open an exploration' opens an exploration in the Kairen platform project seeded with the lead; the lead stays and no mission is created", async () => {
   const { harness, platform, project, review } = await reviewed();
   const missions = (await harness.store.listMissions(project.id)).length;
 
@@ -183,7 +183,7 @@ test("'Ouvrir une exploration' opens an exploration in the Kairen platform proje
   assert.deepEqual(await harness.store.listMissions(platform!.id), []);
 });
 
-test("'Garder en idée' creates an idea with the lead's title and rationale; the lead stays and no mission is created", async () => {
+test("'Save as idea' creates an idea with the lead's title and rationale; the lead stays and no mission is created", async () => {
   const { harness, platform, project, review } = await reviewed();
   const missions = (await harness.store.listMissions(project.id)).length;
 

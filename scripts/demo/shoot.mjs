@@ -4,7 +4,8 @@
  *   AUTH_SECRET=<the server's> node scripts/demo/shoot.mjs <http://localhost:port> <output folder> [screen …]
  *
  * Named only, the `film-…` screens shoot the material of a film:
- * Veqi's face frame by frame, and pieces of the interface at 3x.
+ * Veqi's face and the branch map frame by frame, whole pages in the dark
+ * theme, and pieces of the interface at 3x.
  *
  * Playwright must be installed. Veqi's conversations and its call are played
  * by the browser below, not by a model: the interface is the real one, the
@@ -60,6 +61,50 @@ const FILM = {
   "film-attention": { path: MAIN, size: { width: 480, height: 1100 }, scale: 3, act: (page) => shootParts(page, "attention", page.locator("section").filter({ has: page.getByRole("heading", { name: "Needs your attention" }) })) },
   "film-proposal": { path: "/?veqi=focus:demo-0001", size: { width: 480, height: 1100 }, scale: 3, wait: 2500, act: (page) => shootParts(page, "proposal", page.getByText("Proposed mission").locator("..")) },
 };
+
+Object.assign(FILM, {
+  "film-map": { path: "/", scale: 2, wait: 2500, dark: true, act: filmMap },
+  // Taken once per DEMO_STAGE of the seed, into a folder of its own.
+  "film-mission": { path: `${MAIN}/missions/48`, scale: 2.5, dark: true, act: (page) => scrollTo(page, "Stripe subscriptions with a free trial") },
+});
+
+// The pages the camera moves over, sharper than the screenshots.
+for (const [name, path, heading] of [
+  ["dashboard", "/"], ["factory", "/", "AI Factory"], ["workflows", "/workflows"], ["agents", "/agents"], ["costs", "/costs"], ["project", MAIN], ["missions", `${MAIN}/missions`],
+  ["explore", `${MAIN}/explore/12`, "Which plans should Billquilt sell?"], ["merge", `${MAIN}/merge-queue`], ["releases", `${MAIN}/releases`], ["flags", `${MAIN}/flags`],
+]) FILM[`film-page-${name}`] = { path, scale: 2.5, dark: true, ...(heading ? { act: (page) => scrollTo(page, heading) } : {}) };
+
+const MAP_FRAMES = 150;
+/**
+ * The dashboard's branch map over its last ten hours, one picture per frame:
+ * a time-lapse of what the live map shows. The map keeps the moment it draws
+ * in its third state; the page is asked for each moment in turn.
+ */
+async function filmMap(page) {
+  // Its refresh would put the stored data back.
+  await page.route("**/*", (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+  await page.addStyleTag({ content: '*{transition:none!important}[aria-labelledby=branch-map-title] p[role=status]{visibility:hidden}[role=status].bg-warning-soft{display:none!important}svg line[stroke="var(--warning)"]{stroke:var(--accent)!important;stroke-dasharray:none!important}' });
+  await page.evaluate(() => {
+    const section = document.querySelector("[aria-labelledby=branch-map-title]");
+    let fiber = section[Object.keys(section).find((key) => key.startsWith("__reactFiber"))];
+    while (typeof fiber.type !== "function") fiber = fiber.return;
+    const [data, , cursor] = [fiber.memoizedState, fiber.memoizedState.next, fiber.memoizedState.next.next];
+    window.__cursor = cursor.queue.dispatch;
+    // The busy day's branches belong to no stored mission: say which ones Kairen opened.
+    const branches = data.memoizedState.branches.map((branch) => (/^kairen\/mission-/.test(branch.name) && !branch.mission ? { ...branch, mission: { number: 300, title: "Mission" } } : branch));
+    data.queue.dispatch({ ...data.memoizedState, branches });
+    for (const svg of section.querySelectorAll("svg")) svg.pauseAnimations();
+  });
+  const box = await page.getByTestId("branch-map-frame").boundingBox();
+  writeFileSync(path.join(out, "map.json"), JSON.stringify(box));
+  mkdirSync(path.join(out, "map"), { recursive: true });
+  for (let frame = 0; frame < MAP_FRAMES; frame += 1) {
+    const x = frame / (MAP_FRAMES - 1);
+    const at = Date.now() - (1 - x) * 600 * 60_000;
+    await page.evaluate((moment) => { window.__cursor(moment); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); }, frame === MAP_FRAMES - 1 ? null : at);
+    await page.screenshot({ path: path.join(out, "map", `${String(frame).padStart(3, "0")}.jpg`), type: "jpeg", quality: 88 });
+  }
+}
 
 /** One picture per element the locator finds. */
 async function shootParts(page, name, parts) {
@@ -188,6 +233,7 @@ async function shoot(name, theme) {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(origin + screen.path, { waitUntil: "load" });
   await page.waitForTimeout(screen.wait ?? 1200);
+  if (FILM[name]) await page.addStyleTag({ content: 'a[href="/office"]{display:none!important}' });
   if (screen.act) await screen.act(page);
   await page.screenshot({ path: path.join(out, `${name}-${theme}.png`) });
   if (process.env.FULL) await page.screenshot({ path: path.join(out, `${name}-${theme}-full.png`), fullPage: true });
@@ -195,7 +241,7 @@ async function shoot(name, theme) {
   await context.close();
 }
 
-const jobs = (only.length ? only : Object.keys(SCREENS)).flatMap((name) => (name === "film-face" ? ["dark"] : ["light", "dark"]).map((theme) => [name, theme]));
+const jobs = (only.length ? only : Object.keys(SCREENS)).flatMap((name) => (name === "film-face" || FILM[name]?.dark ? ["dark"] : ["light", "dark"]).map((theme) => [name, theme]));
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) await shoot(...job);
 }));

@@ -4,15 +4,15 @@ import path from "node:path";
 import test from "node:test";
 
 /**
- * The assistant is Veqi, no longer Ren. Source-text checks: no file the app or
- * the browser extension ships names Ren, except a line that also says what Ren
+ * The assistant is Veqi, no longer Ren. Source-text checks: no file the app
+ * ships names Ren, except a line that also says what Ren
  * became (the prompts that tell Veqi it was called Ren, the notes on the keys
  * kept from that time, the Architect's first name); and the pages named after Ren redirect to their new
  * paths.
  */
 
 const ROOT = process.cwd();
-const SHIPPED = ["src", "extension/src", "extension/static"];
+const SHIPPED = ["src"];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((entry) => {

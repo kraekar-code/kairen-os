@@ -231,7 +231,7 @@ test("explorations carry their badges and no spend; waiting and blocked missions
   const draft = byMarker.get("E #7");
   assert.equal(draft?.kind, "exploration");
   if (draft?.kind !== "exploration") return;
-  assert.equal(draft.nextAction, "Brouillon prêt");
+  assert.equal(draft.nextAction, "Draft ready");
   assert.equal(draft.draftReady, true);
   assert.equal(draft.who?.kind, "owner");
   assert.equal(draft.attention, undefined);

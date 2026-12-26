@@ -361,15 +361,15 @@ test("a diagnosis's blocker dossier is shown as plain text in a closed <details>
     pullRequest: { number: 543, headSha: "abcdef0123", baseBranch: "main" },
     dossier: "## Blocage\n> <b>not markup</b>",
     sections: [
-      { key: "diff", title: "Diff de la PR", chars: 40_000, omitted: 12 },
-      { key: "spec", title: "Spécification", chars: 300, omitted: 0 },
+      { key: "diff", title: "PR diff", chars: 40_000, omitted: 12 },
+      { key: "spec", title: "Specification", chars: 300, omitted: 0 },
     ],
   };
   const html = render(<DiagnosisDossier diagnosis={diagnosis} missionHref="/projects/kairen/missions/215" />);
   assert.match(html, /^<details(?![^>]*\sopen)/);
   assert.match(html, /<summary[^>]*>Blocker dossier — Mission #215 · PR #543 at abcdef0 · 30 characters<\/summary>/);
   assert.match(html, /<pre[^>]*>## Blocage\n&gt; &lt;b&gt;not markup&lt;\/b&gt;<\/pre>/);
-  assert.ok(html.includes("Cut to fit: Diff de la PR (12 omitted)") && !html.includes("Spécification ("));
+  assert.ok(html.includes("Cut to fit: PR diff (12 omitted)") && !html.includes("Specification ("));
   assert.ok(html.includes('href="/projects/kairen/missions/215"'));
 });
 
@@ -378,10 +378,10 @@ test("the activity and next-action badges read in English", () => {
   assert.match(render(<ExplorationActivityBadge activity="analysing" />), /Deep analysis…/);
   assert.match(render(<ExplorationActivityBadge activity="failed" />), />Failed</);
   assert.equal(render(<ExplorationActivityBadge activity={undefined} />), "");
-  assert.match(render(<ExplorationNextActionBadge nextAction="À vous" />), />Your turn</);
-  assert.match(render(<ExplorationNextActionBadge nextAction="Brouillon prêt" />), />Draft ready</);
-  assert.match(render(<ExplorationNextActionBadge nextAction="Analyse proposée" />), />Analysis proposed</);
-  assert.match(render(<ExplorationNextActionBadge nextAction="Gardée en idée" />), />Saved as idea</);
+  assert.match(render(<ExplorationNextActionBadge nextAction="Your turn" />), />Your turn</);
+  assert.match(render(<ExplorationNextActionBadge nextAction="Draft ready" />), />Draft ready</);
+  assert.match(render(<ExplorationNextActionBadge nextAction="Analysis proposed" />), />Analysis proposed</);
+  assert.match(render(<ExplorationNextActionBadge nextAction="Saved as idea" />), />Saved as idea</);
   assert.equal(render(<ExplorationNextActionBadge nextAction={undefined} />), "");
 });
 

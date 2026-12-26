@@ -1,3 +1,4 @@
+import { RENAMED_VARIABLES } from "@/lib/env";
 import { CLAUDE_MODELS } from "./agents/catalog";
 import { AGENT_ROLES, type AgentRole, type AgentRun, type DeveloperUsageReport, type ISODateTime, type Mission, type MissionSize, type MissionSpec, type MissionStatus, type RunOutcome, type StatusChange, type TokenUsage } from "./domain/types";
 import { OPENAI_ALIASES, OPENAI_LONG_CONTEXT_ABOVE, OPENAI_PRICES, type OpenAIListPrice, type OpenAIRates } from "./openai-prices";
@@ -84,12 +85,12 @@ function parsePrices(raw: string | undefined): PriceTable {
 }
 
 /**
- * The built-in Claude prices, then the council's pricing
- * (COUNCIL_MODEL_PRICING_JSON), then KAIREN_MODEL_PRICING_JSON: a later
- * entry replaces an earlier one with the same key.
+ * The built-in prices, then those set under the variable's old name, then
+ * KAIREN_MODEL_PRICING_JSON: a later entry replaces an earlier one with the
+ * same key.
  */
 export function pricesFromEnv(env: Record<string, string | undefined> = process.env): PriceTable {
-  return { ...BUILT_IN_PRICES, ...parsePrices(env.COUNCIL_MODEL_PRICING_JSON), ...parsePrices(env.KAIREN_MODEL_PRICING_JSON) };
+  return { ...BUILT_IN_PRICES, ...parsePrices(env[RENAMED_VARIABLES.KAIREN_MODEL_PRICING_JSON]), ...parsePrices(env.KAIREN_MODEL_PRICING_JSON) };
 }
 
 /** What a dated snapshot adds to its model's ID: `-2025-08-07` (OpenAI) or `-20251001` (Anthropic). */
@@ -111,7 +112,7 @@ export function lookupPrice(table: PriceTable, provider: string, model: string):
 export interface ModelCallUsage {
   provider: string;
   model: string;
-  /** As the provider counts it: OpenAI includes cached tokens here, Anthropic does not. */
+  /** As the provider counts it: OpenAI and compatible services include cached tokens here, Anthropic does not. */
   inputTokens?: number;
   outputTokens?: number;
   cachedInputTokens?: number;
@@ -133,8 +134,8 @@ function round(usd: number): number {
 export function usageOfCall(call: ModelCallUsage, prices: PriceTable): TokenUsage {
   const cacheRead = call.cachedInputTokens ?? 0;
   const cacheWrite = call.cacheWriteInputTokens ?? 0;
-  // OpenAI's input includes the cached part; Anthropic reports it on its own.
-  const input = Math.max(0, (call.inputTokens ?? 0) - (call.provider === "openai" ? cacheRead : 0));
+  // Anthropic reports the cached part on its own; OpenAI and the services that copy its API count it in the input.
+  const input = Math.max(0, (call.inputTokens ?? 0) - (call.provider === "openai" || call.provider === "compatible" ? cacheRead : 0));
   const output = call.outputTokens ?? 0;
   const usage: TokenUsage = { calls: 1, inputTokens: input, outputTokens: output, cacheReadTokens: cacheRead, cacheWriteTokens: cacheWrite, unpricedCalls: 0 };
   const price = lookupPrice(prices, call.provider, call.model);
@@ -393,7 +394,7 @@ export function projectUsage(missions: readonly Pick<Mission, "id" | "developerU
 
 // ----- backlog estimates ---------------------------------------------------------------
 
-/** What a mission of each size is assumed to cost, in dollars, while the project has no history for that size: "estimation par défaut". */
+/** What a mission of each size is assumed to cost, in dollars, while the project has no history for that size: "default estimate". */
 export const DEFAULT_COST_BY_SIZE: Record<MissionSize, number> = { small: 2, medium: 6, large: 15 };
 
 export interface SizeCostEstimate {

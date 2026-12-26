@@ -80,7 +80,7 @@ export function ideaLabDigestDeps(env: NodeJS.ProcessEnv = process.env): DigestD
 }
 
 /**
- * What "Lancer comme projet" runs on, for `ownerId`: the Launcher on Kairen's
+ * What "Launch as a project" runs on, for `ownerId`: the Launcher on Kairen's
  * model gateway (IDEA_LAB_LAUNCHER_MODEL, else the most capable model) and the
  * control service's project creation. undefined when no model is configured.
  */

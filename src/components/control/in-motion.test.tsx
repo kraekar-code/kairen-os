@@ -34,7 +34,7 @@ const live: InMotionMissionRow = {
 const waiting: InMotionMissionRow = { ...live, id: "m176", number: 176, marker: "M #176", title: "Empty state for Workflows filters", note: "Correction limit reached", who: { kind: "owner" }, live: false, state: "waiting", statusLabel: "Waiting for you", attention: "waiting", planPercent: undefined, updatedAt: minutesAgo(40) };
 const blocked: InMotionMissionRow = { ...waiting, id: "m178", number: 178, marker: "M #178", title: "Pocket: offline capture queue", note: "Developer seat unavailable", state: "blocked", statusLabel: "Blocked", attention: "blocked", spend: { ...spend, calls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 }, updatedAt: minutesAgo(60) };
 
-const draft: InMotionExplorationRow = { kind: "exploration", id: "e42", number: 42, marker: "E #42", title: "Business Coach pricing advice", note: "5 questions", who: { kind: "owner" }, live: false, updatedAt: minutesAgo(180), nextAction: "Brouillon prêt", draftReady: true };
+const draft: InMotionExplorationRow = { kind: "exploration", id: "e42", number: 42, marker: "E #42", title: "Business Coach pricing advice", note: "5 questions", who: { kind: "owner" }, live: false, updatedAt: minutesAgo(180), nextAction: "Draft ready", draftReady: true };
 const thinking: InMotionExplorationRow = { kind: "exploration", id: "e44", number: 44, marker: "E #44", title: "Per-exploration spend", note: "3 questions", who: { kind: "agent", role: "explorer", roleLabel: "Explorer" }, live: true, updatedAt: minutesAgo(31), activity: "answering", draftReady: false };
 
 const motion: InMotionModel = { rows: [live, thinking, waiting, blocked, draft], total: 11, totals: { mission: 7, exploration: 4 } };

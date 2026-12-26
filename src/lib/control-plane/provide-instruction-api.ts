@@ -7,7 +7,7 @@ import { NotFoundError, ValidationError, type ControlService } from "./service";
 
 /**
  * Who sends the instruction. A request carrying an `Authorization` header is
- * an API caller (the browser extension): it must present
+ * an API caller (a script, say): it must present
  * `Bearer $KAIREN_API_TOKEN` and acts as `KAIREN_API_OWNER_ID`, the session is
  * never consulted. Without the header, `session` is the signed-in owner (or
  * undefined when nobody is signed in).

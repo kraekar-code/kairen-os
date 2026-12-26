@@ -4,7 +4,7 @@ import type { ControlStore } from "./store/store";
 
 /**
  * The screens Veqi drew in a conversation (`draw_mockup`), each with all its
- * versions (`Accueil v1`, `v2`…), and « Retenir cet écran »: the owner keeps
+ * versions (`Home v1`, `v2`…), and "Keep this screen": the owner keeps
  * at most one version per screen. Only the owner reads or retains their
  * versions; another owner's version reads as missing (`NotFoundError`).
  */

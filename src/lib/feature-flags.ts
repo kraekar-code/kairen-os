@@ -91,7 +91,7 @@ export function ideaLabEnabled(env?: Readonly<Record<string, string | undefined>
   return isFeatureEnabled(IDEA_LAB_FLAG, env);
 }
 
-/** Idea Lab's launch, only where Idea Lab is on: the Monday Telegram digest of the weekly synthesis (Mission #261), and "Lancer comme projet" on a Go concept (Mission #254). */
+/** Idea Lab's launch, only where Idea Lab is on: the Monday Telegram digest of the weekly synthesis (Mission #261), and "Launch as a project" on a Go concept (Mission #254). */
 export const IDEA_LAB_LAUNCH_FLAG = "idea-lab-launch";
 
 export function ideaLabLaunchEnabled(env?: Readonly<Record<string, string | undefined>>): boolean {

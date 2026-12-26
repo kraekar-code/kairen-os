@@ -10,7 +10,7 @@ import { currentUser, requestNow } from "../../data";
 
 export const metadata: Metadata = { title: "Concepts — Idea Lab — Kairen" };
 
-/** The Strategist's concepts, new first, each with Go, Plus tard and Rejeté and the reason they require; a Go concept launches as a project (flag `idea-lab-launch`). */
+/** The Strategist's concepts, new first, each with Go, Later and Rejected and the reason they require; a Go concept launches as a project (flag `idea-lab-launch`). */
 export default async function IdeaLabConceptsPage() {
   if (!ideaLabEnabled()) notFound();
   const user = await currentUser();

@@ -15,7 +15,7 @@ import { errorMessage } from "@/lib/error-message";
  * `KAIREN_API_OWNER_ID`, the owner the token acts as. Without both configured
  * the endpoint stays shut (503); a wrong token is 401. A request with no
  * `Authorization` header acts as the signed-in owner instead, when the route
- * passes `session` (the browser extension logged in to Kairen); signed out, 401.
+ * passes `session`; signed out, 401.
  *
  * Body: `{ "project": "<slug>", "request": "<text>", "mode"?: "autopilot" | "pair" | "guided", "attachments"?: [{ "url", "name" }] }`.
  * `attachments` are files already in the Blob store (`/api/attachments`),
@@ -66,7 +66,7 @@ export type SessionOwner = () => Promise<string | undefined>;
  * Who a missions API call acts for. A request with an `Authorization` header
  * must carry `Bearer $KAIREN_API_TOKEN` and acts as KAIREN_API_OWNER_ID. One
  * without the header falls back to the signed-in session when `session` is
- * given (the browser extension, logged in to Kairen); otherwise it is refused.
+ * given; otherwise it is refused.
  */
 async function apiOwner(config: MissionsApiConfig | undefined, authorization: string | null, session: SessionOwner | undefined): Promise<{ owner: string } | { response: Response }> {
   if (authorization === null && session) {

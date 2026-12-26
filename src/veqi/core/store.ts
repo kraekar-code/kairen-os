@@ -1,4 +1,4 @@
-import { IdentityTakenError, type MemoryItem, type LinkedIdentity, type VeqiAccessToken, type VeqiAccount, type VeqiConnection, type VeqiConversation, type VeqiMessage, type VeqiProfile } from "./types";
+import { IdentityTakenError, type MemoryItem, type LinkedIdentity, type VeqiAccount, type VeqiConnection, type VeqiConversation, type VeqiMessage, type VeqiProfile } from "./types";
 
 /**
  * Where Veqi keeps its own data. Every read and write is scoped by
@@ -39,9 +39,6 @@ export interface VeqiStore {
   /** Appends at the next `seq` of the conversation and returns the stored message. */
   appendMessage(accountId: string, message: Omit<VeqiMessage, "seq">): Promise<VeqiMessage>;
 
-  saveToken(token: VeqiAccessToken): Promise<void>;
-  findTokenByHash(hash: string): Promise<VeqiAccessToken | undefined>;
-  listTokens(accountId: string): Promise<VeqiAccessToken[]>;
 }
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -53,7 +50,6 @@ export class MemoryVeqiStore implements VeqiStore {
   private readonly memory = new Map<string, MemoryItem>();
   private readonly conversations = new Map<string, VeqiConversation>();
   private readonly messages = new Map<string, VeqiMessage[]>();
-  private readonly tokens = new Map<string, VeqiAccessToken>();
 
   async createAccount(account: VeqiAccount): Promise<void> {
     for (const identity of account.identities) {
@@ -152,18 +148,5 @@ export class MemoryVeqiStore implements VeqiStore {
     thread.push(stored);
     this.messages.set(key, thread);
     return copy(stored);
-  }
-
-  async saveToken(token: VeqiAccessToken): Promise<void> {
-    this.tokens.set(token.id, copy(token));
-  }
-
-  async findTokenByHash(hash: string): Promise<VeqiAccessToken | undefined> {
-    for (const token of this.tokens.values()) if (token.hash === hash) return copy(token);
-    return undefined;
-  }
-
-  async listTokens(accountId: string): Promise<VeqiAccessToken[]> {
-    return [...this.tokens.values()].filter((token) => token.accountId === accountId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(copy);
   }
 }

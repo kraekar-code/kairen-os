@@ -16,21 +16,34 @@ function sent(question: string, selected?: VeqiEffort) {
 }
 
 test("a delegated question with no keyword and no choice made goes at effort simple", () => {
-  // Node has no localStorage: the call view's choice falls back to Rapide.
+  // Node has no localStorage: the call view's choice falls back to Fast.
   assert.deepEqual(sent("Où en est la mission 12 ?"), { text: "Où en est la mission 12 ?", options: { effort: "simple" } });
   assert.equal(sent("Où en est la mission 12 ?", "simple").options?.effort, "simple");
 });
 
-test("the call view's Équilibré sends balanced, Approfondi sends complex", () => {
+test("the call view's Balanced sends balanced, Deep sends complex", () => {
   assert.equal(sent("Où en est la mission 12 ?", "balanced").options?.effort, "balanced");
   assert.equal(sent("Où en est la mission 12 ?", "complex").options?.effort, "complex");
 });
 
-test("a phrase asking for more thought wins over Rapide", () => {
+test("a phrase asking for more thought wins over Fast", () => {
   assert.equal(voiceEffort("Réfléchis bien : faut-il découper la mission ?", "simple"), "balanced");
   assert.equal(voiceEffort("Fais une analyse en profondeur du dépôt", "simple"), "balanced");
   assert.equal(voiceEffort("Réfléchis vraiment à fond avant de répondre", "simple"), "complex");
   assert.equal(sent("réfléchis vraiment à fond, quel plan ?", "simple").options?.effort, "complex");
+});
+
+test("the English phrases ask for the same efforts as the French ones", () => {
+  assert.equal(voiceEffort("Think carefully: should we split the mission?"), "balanced");
+  assert.equal(voiceEffort("Think hard about this"), "balanced");
+  assert.equal(voiceEffort("Give me an in depth analysis of the repository"), "balanced");
+  assert.equal(voiceEffort("Analyze in-depth why it fails"), "balanced");
+  assert.equal(voiceEffort("Think really hard before you answer"), "complex");
+  assert.equal(voiceEffort("think very hard, which plan?"), "complex");
+});
+
+test("a phrase counts only as whole words", () => {
+  assert.equal(voiceEffort("I think hardware is the problem"), "simple");
 });
 
 test("the phrases are found whatever the case, accents or spacing of the transcript", () => {
@@ -39,7 +52,7 @@ test("the phrases are found whatever the case, accents or spacing of the transcr
   assert.equal(voiceEffort("Analyse   en profondeur"), "balanced");
 });
 
-test("without a phrase the call view's choice holds, and Rapide is the default", () => {
+test("without a phrase the call view's choice holds, and Fast is the default", () => {
   assert.equal(voiceEffort("Bonjour Veqi"), "simple");
   assert.equal(voiceEffort("Réfléchis à la question", "balanced"), "balanced");
   assert.equal(voiceEffort("Bien sûr, réfléchis", "complex"), "complex");

@@ -80,8 +80,8 @@ function Wave({ level }: { level: number }) {
 }
 
 /**
- * How hard Veqi thinks about the questions asked in this call: Rapide,
- * Équilibré or Approfondi. The choice is the browser's: a call view reopened
+ * How hard Veqi thinks about the questions asked in this call: Fast,
+ * Balanced or Deep. The choice is the browser's: a call view reopened
  * shows the one made last, and the voice reads it at each delegation.
  */
 export function VoiceEffortSelector() {

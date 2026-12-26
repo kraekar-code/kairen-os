@@ -29,7 +29,7 @@ export function ideaRequest(idea: Pick<IdeaListItem, "title" | "summary">): stri
 export type CreateMissionAction = (id: string, state: ActionState, form: FormData) => Promise<ActionState>;
 
 /**
- * The request and mode form of "Créer une mission": the request prefilled
+ * The request and mode form of "Create a mission": the request prefilled
  * with the idea's title and rationale, editable and uncapped, the mode on the
  * project's composer default. A failure shows under the field; success opens
  * the new mission.
@@ -53,7 +53,7 @@ export function CreateMissionForm({ idea, action, onCancel }: { idea: IdeaListIt
     <form action={formAction} className="space-y-3 rounded-xl border border-surface-border bg-surface p-4">
       <div className="space-y-1">
         <label htmlFor={`${id}-request`} className="text-xs font-medium text-foreground">
-          Demande
+          Request
         </label>
         <VoiceTextarea
           id={`${id}-request`}
@@ -75,10 +75,10 @@ export function CreateMissionForm({ idea, action, onCancel }: { idea: IdeaListIt
       <div className="flex items-center gap-2">
         <DictationButton dictation={voice} />
         <button type="submit" disabled={pending} className={buttonClass("primary", "sm")}>
-          {pending ? "Création…" : "Créer la mission"}
+          {pending ? "Creating…" : "Create mission"}
         </button>
         <button type="button" onClick={onCancel} disabled={pending} className={buttonClass("secondary", "sm")}>
-          Annuler
+          Cancel
         </button>
       </div>
     </form>
@@ -87,7 +87,7 @@ export function CreateMissionForm({ idea, action, onCancel }: { idea: IdeaListIt
 
 /**
  * An idea's mission entry: "Mission #N" linking to it once it has one, else
- * the "Créer une mission" action that opens the form under it. Used on the
+ * the "Create a mission" action that opens the form under it. Used on the
  * idea page and on each row of the Ideas list.
  */
 export function IdeaMissionAction({ idea, action }: { idea: IdeaListItem; action: CreateMissionAction }) {
@@ -105,7 +105,7 @@ export function IdeaMissionAction({ idea, action }: { idea: IdeaListItem; action
   return (
     <div className="space-y-3">
       <button ref={triggerRef} type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls={formId} disabled={open} className={buttonClass("secondary", "sm")}>
-        Créer une mission
+        Create a mission
       </button>
       {open ? (
         <div id={formId}>

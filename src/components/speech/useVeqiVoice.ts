@@ -37,6 +37,9 @@ import { readVoiceEffort, voiceEffort } from "./voice-effort";
  * Veqi's chat and the tool returns Veqi's answer once it is complete.
  *
  * Saying "Veqi, raccroche" ends the call, with either voice (`hang-up.ts`).
+ *
+ * What is shown, and what is handed to the voice to be said, is in English: the
+ * voice's own instructions have it say everything in the person's language.
  */
 
 export type VeqiVoiceState = "idle" | "connecting" | "live" | "failed";
@@ -49,7 +52,7 @@ type VoiceProvider = "openai" | "elevenlabs";
 /** The voice Veqi's settings pick has no API key: the written chat still works. */
 class MissingVoiceKey extends Error {
   constructor(provider: VoiceProvider) {
-    super(`Il manque la clé API ${provider === "elevenlabs" ? "ElevenLabs" : "OpenAI"} pour parler à Veqi : ajoute-la dans Settings, AI connection. En attendant, écris-lui.`);
+    super(`Talking with Veqi needs an ${provider === "elevenlabs" ? "ElevenLabs" : "OpenAI"} API key: add it in Settings, AI connection. Until then, write to Veqi.`);
   }
 }
 
@@ -124,13 +127,9 @@ export interface VeqiVoiceOptions {
   messages: readonly VoiceThreadMessage[];
   busy: boolean;
   onSend: VoiceSend;
-  /** Where the SDP offer goes. Default: Kairen's own origin; the browser extension passes Kairen's absolute URL. */
-  endpoint?: string;
-  /** "include" sends the Kairen session cookie from another origin (the extension); no token is ever involved. */
-  credentials?: RequestCredentials;
 }
 
-export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_ENDPOINT, credentials }: VeqiVoiceOptions) {
+export function useVeqiVoice({ messages, busy, onSend }: VeqiVoiceOptions) {
   const [state, setState] = useState<VeqiVoiceState>("idle");
   const [error, setError] = useState<string>();
   const [muted, setMuted] = useState(false);
@@ -220,11 +219,11 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
       }
       const { messages: thread, busy: answering, onSend: ask } = latest.current;
       if (!question) {
-        say(delegationId, "Je n'ai pas bien entendu la question, peux-tu la répéter ?");
+        say(delegationId, "I didn't quite catch the question, can you say it again?");
         return;
       }
       if (answering || pending.current) {
-        say(delegationId, "Veqi répond encore à la question précédente, un instant.");
+        say(delegationId, "Veqi is still answering the previous question, one moment.");
         return;
       }
       // onSend appends the question, then Veqi's answer right after it.
@@ -248,7 +247,7 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
     if (step.finished && toolAnswer.current) {
       const { text, resolve } = toolAnswer.current;
       toolAnswer.current = null;
-      resolve(text.trim() || "J'ai répondu dans le chat.");
+      resolve(text.trim() || "I answered in the chat.");
     }
   }, [messages, say]);
 
@@ -258,11 +257,11 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
     if (isHangUpCommand(question)) {
       // After the tool returns, so the agent is not cut off mid-call.
       setTimeout(() => hangUp.current());
-      return "Au revoir.";
+      return "Goodbye.";
     }
     const { messages: thread, busy: answering, onSend: ask } = latest.current;
-    if (!question) return "Je n'ai pas bien entendu la question, peux-tu la répéter ?";
-    if (answering || pending.current) return "Je réponds encore à la question précédente, un instant.";
+    if (!question) return "I didn't quite catch the question, can you say it again?";
+    if (answering || pending.current) return "I'm still answering the previous question, one moment.";
     return new Promise<string>((resolve) => {
       toolAnswer.current = { text: "", resolve };
       // onSend appends the question, then Veqi's answer right after it.
@@ -289,13 +288,13 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
         setTranscript(message);
         if (isHangUpCommand(message)) setTimeout(() => hangUp.current());
       },
-      onError: () => setError("La voix de Veqi a rencontré une erreur."),
+      onError: () => setError("Veqi's voice ran into an error. End the call and start it again."),
       onDisconnect: (details) => {
         if (!conversation.current) return;
         teardown();
         if (details.reason === "error") {
           setState("failed");
-          setError("La conversation vocale avec Veqi s'est interrompue.");
+          setError("The call with Veqi was interrupted. Start it again.");
         } else setState("idle");
       },
     });
@@ -308,17 +307,16 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
     setState("live");
   }, [askVeqi, teardown]);
 
-  /** Which voice Veqi's settings pick; the extension, on another origin, keeps GPT-Live. */
+  /** Which voice Veqi's settings pick. */
   const chosenProvider = useCallback(async (): Promise<VoiceProvider> => {
-    if (credentials) return "openai";
     try {
-      const response = await fetch(endpoint, { method: "GET", cache: "no-store" });
+      const response = await fetch(LIVE_VOICE_ENDPOINT, { method: "GET", cache: "no-store" });
       const payload = (await response.json().catch(() => undefined)) as { provider?: string } | undefined;
       return payload?.provider === "elevenlabs" ? "elevenlabs" : "openai";
     } catch {
       return "openai";
     }
-  }, [endpoint, credentials]);
+  }, []);
 
   const stop = useCallback(() => {
     send({ type: "session.close" });
@@ -333,7 +331,7 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
     if (peer.current || conversation.current || opening.current) return;
     if (!liveVoiceSupported()) {
       setState("failed");
-      setError("Ce navigateur ne permet pas de parler à Veqi.");
+      setError("This browser does not support talking with Veqi. Write to Veqi instead.");
       return;
     }
     setError(undefined);
@@ -348,7 +346,7 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
         teardown();
         setState("failed");
         const denied = cause instanceof DOMException && cause.name === "NotAllowedError";
-        setError(denied ? "Le micro est bloqué : autorise-le pour parler à Veqi." : cause instanceof MissingVoiceKey ? cause.message : "Impossible de lancer la conversation vocale avec Veqi.");
+        setError(denied ? "The microphone is blocked: allow it to talk with Veqi." : cause instanceof MissingVoiceKey ? cause.message : "The call with Veqi could not start. Try again.");
       }
       return;
     }
@@ -398,7 +396,7 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
             setState("idle");
             return;
           case "failed":
-            setError("La voix de Veqi a rencontré une erreur.");
+            setError("Veqi's voice ran into an error. End the call and start it again.");
             return;
           default:
             return;
@@ -407,11 +405,10 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
 
       await connection.setLocalDescription(await connection.createOffer());
       await waitForIce(connection);
-      const response = await fetch(endpoint, {
+      const response = await fetch(LIVE_VOICE_ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/json" },
         cache: "no-store",
-        ...(credentials ? { credentials } : {}),
         body: JSON.stringify({ sdp: connection.localDescription?.sdp }),
       });
       const payload = (await response.json().catch(() => undefined)) as { sdp?: string; error?: { code?: string; message?: string } } | undefined;
@@ -422,9 +419,9 @@ export function useVeqiVoice({ messages, busy, onSend, endpoint = LIVE_VOICE_END
       teardown();
       setState("failed");
       const denied = cause instanceof DOMException && cause.name === "NotAllowedError";
-      setError(denied ? "Le micro est bloqué : autorise-le pour parler à Veqi." : cause instanceof MissingVoiceKey ? cause.message : "Impossible de lancer la conversation vocale avec Veqi.");
+      setError(denied ? "The microphone is blocked: allow it to talk with Veqi." : cause instanceof MissingVoiceKey ? cause.message : "The call with Veqi could not start. Try again.");
     }
-  }, [delegated, teardown, endpoint, credentials, chosenProvider, startWithElevenLabs]);
+  }, [delegated, teardown, chosenProvider, startWithElevenLabs]);
 
   const toggleMute = useCallback(() => {
     setMuted((was) => {

@@ -14,13 +14,8 @@
 /coverage
 /.test-dist/
 
-# browser extension build output
-/extension/dist/
-/extension/.test-dist/
-
 # compiled scripts
 /.scripts-dist/
-/dist-veqi/
 
 # local file store (KAIREN_DATA_DIR)
 /.kairen/

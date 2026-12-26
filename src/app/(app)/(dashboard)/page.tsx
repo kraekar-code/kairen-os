@@ -20,7 +20,7 @@ function pageHref(page: number): string {
 }
 
 /**
- * The AI engineering factory ("usine à missions"): four figures, every
+ * The AI engineering factory ("mission factory"): four figures, every
  * mission in motion behind its project's mark, and the projects — across
  * every project, readable in a few seconds.
  */

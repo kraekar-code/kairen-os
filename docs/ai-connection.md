@@ -6,9 +6,9 @@ deployment:
 
 | | API keys | Claude plan |
 | --- | --- | --- |
-| What you need | An Anthropic API key, an OpenAI one, or both; the Developer on the runner needs Anthropic's | A Claude Pro or Max plan, and a private runner repository on GitHub |
+| What you need | An Anthropic API key, an OpenAI one, or [another service](model-configuration.md#another-service); the Developer on the runner needs Anthropic's | A Claude Pro or Max plan, and a private runner repository on GitHub |
 | Who pays | You, per token | Your plan, within its usage limits |
-| Models | Claude and OpenAI | Claude only |
+| Models | Claude, OpenAI, or the other service's | Claude only |
 | Speed | Answers right away | A few minutes per step: each one is a GitHub Actions run |
 | Also uses | GitHub Actions minutes for the Developer | GitHub Actions minutes for every step |
 
@@ -38,6 +38,10 @@ ELEVENLABS_API_KEY=...
 If you signed in before setting them, open the **Agents** page and choose the
 agents of the seats still on *Simulation*: only a key entered in Kairen changes
 them for you.
+
+To use a service other than Anthropic and OpenAI, such as OpenRouter, Mistral
+or Ollama, fill in **Another service** on the same screen: its address, its key
+and its models. See [Another service](model-configuration.md#another-service).
 
 The Developer runs on the runner, with the credential its repository holds
 (see [configuration](control-center/configuration.md)): a key entered in
@@ -93,7 +97,7 @@ What to expect:
 
 | What Veqi does | Key | Without it |
 | --- | --- | --- |
-| Conversation | Anthropic or OpenAI | Veqi says which key to add; missions go on |
+| Conversation | Anthropic, OpenAI or another service | Veqi says which key to add; missions go on |
 | Voice | OpenAI (default) or ElevenLabs | You can still write to Veqi |
 | Dictation | OpenAI | The microphone says what is missing |
 
@@ -104,7 +108,7 @@ never pay for a mission.
 
 In **Veqi, Settings** (`/veqi/settings`) you choose:
 
-- the **conversation model**: any Claude or OpenAI model your keys give;
+- the **conversation model**: any model your keys give;
 - the **voice**: OpenAI, with its live model and its voice, or ElevenLabs, with
   the ID of a voice. The voice lists offer OpenAI's built-in names; you can type
   another, such as a custom voice.
@@ -115,5 +119,6 @@ deployment sets the conversation model for everyone and hides the choice.
 voice left empty. ElevenLabs' own speech model is set by Kairen
 (`eleven_flash_v2_5`).
 
-The separate voice bridge (`voice-bridge-main.ts`) is its own process: it reads
-its keys from its environment, not from this screen.
+The separate voice bridge (`voice-bridge-main.ts`), which carries phone calls,
+is its own process: with the app's database and `AUTH_SECRET`, it uses the
+OpenAI key entered on this screen. An `OPENAI_API_KEY` of its own wins.

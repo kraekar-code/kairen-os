@@ -13,12 +13,11 @@ import { VEQI_ACCESS_LEVELS, type VeqiAccessLevel, type VeqiAccount, type VeqiCo
  *   `destructiveHint` is execute, anything else write. The user's grants
  *   filter them like any connector's.
  * - The application authenticates the call as the connection's subject with
- *   the credentials `authorize` returns: the user's own token there, or a
- *   signed assertion naming them (assertion.ts), so its permissions stay the
- *   application's.
+ *   the credentials `authorize` returns: the user's own token there, so its
+ *   permissions stay the application's.
  *
  * Beyond plain MCP, an application may use these to integrate as deeply as
- * an in-process connector (Kairen does):
+ * an in-process connector:
  * - the request headers `x-veqi-workspace`, `x-veqi-item` (JSON) and
  *   `x-veqi-conversation` say where the user is;
  * - `instructions` in the initialize result are the application's rules;

@@ -173,7 +173,7 @@ function explorationItem(state: ProjectState, exploration: WorkflowExploration, 
   let stage: WorkflowStage = "exploration";
   let nextStep = exploration.activity === "analysing" ? "Deep analysis is running" : "Explorer works on the conversation";
   let attention: WorkflowAttention | undefined;
-  if (next === "Brouillon prêt") {
+  if (next === "Draft ready") {
     status = "ready_to_convert";
     stage = "ready_for_mission";
     nextStep = "Review the mission draft and create the mission";
@@ -181,11 +181,11 @@ function explorationItem(state: ProjectState, exploration: WorkflowExploration, 
   } else if (failed) {
     nextStep = "The last answer failed; send the question again";
     attention = { reason: "exploration_failed", message: "The Explorer could not answer the last question.", cta: { label: "Open exploration", href } };
-  } else if (next === "Analyse proposée") {
+  } else if (next === "Analysis proposed") {
     status = "needs_decision";
     nextStep = "Decide on the proposed analysis";
     attention = { reason: "needs_decision", message: "The Explorer proposed a deep analysis and waits for your decision.", cta: { label: "Review proposal", href } };
-  } else if (next === "À vous" && !exploration.activity) {
+  } else if (next === "Your turn" && !exploration.activity) {
     status = "waiting_input";
     nextStep = "Answer the Explorer";
     attention = { reason: "waiting_input", message: "The Explorer answered and waits for your feedback.", cta: { label: "Reply", href } };
@@ -342,8 +342,8 @@ export function explorationFunnel(explorations: readonly WorkflowExploration[], 
     }
     if (exploration.status !== "open") continue;
     const next = explorationNextAction(exploration);
-    if (next === "Brouillon prêt") funnel.readyToConvert += 1;
-    else if (next === "Analyse proposée") funnel.readyForDecision += 1;
+    if (next === "Draft ready") funnel.readyToConvert += 1;
+    else if (next === "Analysis proposed") funnel.readyForDecision += 1;
     else funnel.exploring += 1;
   }
   return funnel;

@@ -306,7 +306,7 @@ test("approving a release on the phone still needs the confirmation in Kairen: t
 test("a call Veqi places opens its session with the event to tell first", async () => {
   const token = signVoiceStreamToken(AUTH_TOKEN, { address: OWNER_PHONE, direction: "outbound", message: "Critical failure: Deploy broke\nOpen in Kairen: https://kairen.test/x", expiresAt: NOW + 60_000 });
   const { instructions } = await bridgeSetup({ token });
-  assert.match(instructions[0], /pourquoi tu appelles : Critical failure: Deploy broke/);
+  assert.match(instructions[0], /why you are calling: Critical failure: Deploy broke/);
   assert.doesNotMatch(instructions[0], /https:/);
 });
 

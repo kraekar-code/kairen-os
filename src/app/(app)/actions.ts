@@ -499,6 +499,14 @@ export async function saveAiKeyAction(...args: Parameters<typeof commands.saveAi
   return track("saveAiKeyAction", {}, () => commands.saveAiKeyAction(...args));
 }
 
+export async function saveCompatibleAction(...args: Parameters<typeof commands.saveCompatibleAction>): Promise<ActionState> {
+  return track("saveCompatibleAction", {}, () => commands.saveCompatibleAction(...args));
+}
+
+export async function removeCompatibleAction(...args: Parameters<typeof commands.removeCompatibleAction>): Promise<ActionState> {
+  return track("removeCompatibleAction", {}, () => commands.removeCompatibleAction(...args));
+}
+
 export async function removeAiKeyAction(...args: Parameters<typeof commands.removeAiKeyAction>): Promise<ActionState> {
   return track("removeAiKeyAction", {}, () => commands.removeAiKeyAction(...args));
 }

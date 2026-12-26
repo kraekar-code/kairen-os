@@ -111,7 +111,7 @@ export function cleanAngles(angles: readonly string[]): string[] {
 /** A quoted excerpt of untrusted text, on one line, within `max` characters. */
 function quote(text: string, max = 160): string {
   const line = text.replace(/\s+/g, " ").trim();
-  return `« ${line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line} »`;
+  return `“${line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line}”`;
 }
 
 /** Whether a pull request's file sits under one of the spec's impacted areas (a path or a path prefix). */
@@ -130,19 +130,19 @@ function inArea(file: string, area: string): boolean {
 export function diagnosisProposal(mission: Pick<Mission, "number" | "pullRequest" | "spec">, dossier: BlockerDossier): AnalysisProposal | undefined {
   const pr = mission.pullRequest;
   if (!pr?.headSha) return undefined;
-  const kind = !("missing" in dossier.decision) ? dossier.decision.kind : !("missing" in dossier.blocker) ? dossier.blocker.kind : "inconnu";
+  const kind = !("missing" in dossier.decision) ? dossier.decision.kind : !("missing" in dossier.blocker) ? dossier.blocker.kind : "unknown";
   const angles: string[] = [];
 
   const rounds = dossier.corrections.rounds;
   const reviewFindings = dossier.verdicts.review?.verdict === "changes_requested" ? dossier.verdicts.review.findings : [];
   const finding = rounds.at(-1)?.findings.at(-1) ?? reviewFindings.at(-1);
-  if (finding) angles.push(`Dernier constat de revue non résolu : ${quote(finding)}. Est-il réellement corrigé à la tête de la PR ?`);
+  if (finding) angles.push(`Last unresolved review finding: ${quote(finding)}. Is it really fixed at the PR's head?`);
 
   const reply = dossier.pullRequest.available ? dossier.pullRequest.correctionRound : undefined;
-  if (reply) angles.push(`Réponse contestée du développeur (round ${reply.round}) : ${quote(reply.text)}. Le code lui donne-t-il raison ?`);
+  if (reply) angles.push(`Developer's disputed reply (round ${reply.round}): ${quote(reply.text)}. Does the code prove it right?`);
 
   const check = dossier.checks.failed[0];
-  if (check) angles.push(`Check CI en échec : ${check.name}${check.conclusion ? ` (${check.conclusion})` : ""}${check.summary ? `, ${quote(check.summary, 120)}` : ""}. Quelle ligne du diff le casse ?`);
+  if (check) angles.push(`Failed CI check: ${check.name}${check.conclusion ? ` (${check.conclusion})` : ""}${check.summary ? `, ${quote(check.summary, 120)}` : ""}. Which line of the diff breaks it?`);
 
   const files = dossier.pullRequest.available ? dossier.pullRequest.files?.map((file) => file.filename) : undefined;
   const areas = (mission.spec?.impactedAreas ?? []).filter((area) => area.trim());
@@ -150,7 +150,7 @@ export function diagnosisProposal(mission: Pick<Mission, "number" | "pullRequest
     const outside = files.filter((file) => !areas.some((area) => inArea(file, area)));
     const untouched = areas.filter((area) => !files.some((file) => inArea(file, area)));
     angles.push(
-      `impactedAreas face aux fichiers du diff : ${files.length} fichier(s), ${outside.length} hors des zones prévues${outside.length ? ` (${outside.slice(0, 3).join(", ")})` : ""}, ${untouched.length} zone(s) non touchée(s)${untouched.length ? ` (${untouched.slice(0, 3).join(", ")})` : ""}.`,
+      `impactedAreas against the diff's files: ${files.length} file(s), ${outside.length} outside the planned areas${outside.length ? ` (${outside.slice(0, 3).join(", ")})` : ""}, ${untouched.length} area(s) untouched${untouched.length ? ` (${untouched.slice(0, 3).join(", ")})` : ""}.`,
     );
   }
 
@@ -158,12 +158,12 @@ export function diagnosisProposal(mission: Pick<Mission, "number" | "pullRequest
     const [previous, last] = [rounds.at(-2), rounds.at(-1)!];
     const repeated = previous ? last.findings.filter((item) => previous.findings.includes(item)).length : 0;
     angles.push(
-      `Convergence des rounds : ${rounds.length} round(s) de correction, ${last.findings.length} constat(s) au dernier${previous ? `, dont ${repeated} déjà au round précédent` : ""}. La boucle converge-t-elle, ou tourne-t-elle sur le même point ?`,
+      `Convergence of the rounds: ${rounds.length} correction round(s), ${last.findings.length} finding(s) in the last${previous ? `, ${repeated} of them already in the round before` : ""}. Is the loop converging, or circling the same point?`,
     );
   }
 
   return normalizeProposal({
-    question: `Mission #${mission.number} est bloquée (${kind}) sur PR #${pr.number} à ${pr.headSha}. Pourquoi, quelle cause racine, quel plus petit pas débloque ?`,
+    question: `Mission #${mission.number} is blocked (${kind}) on PR #${pr.number} at ${pr.headSha}. Why, what is the root cause, and what smallest step unblocks it?`,
     angles,
   });
 }

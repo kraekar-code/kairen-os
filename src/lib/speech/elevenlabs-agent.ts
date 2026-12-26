@@ -1,5 +1,5 @@
-import { readEnvValue } from "../council/provider-config";
-import { readElevenLabsConfiguration, type ElevenLabsConfiguration } from "./elevenlabs";
+import { readEnvValue } from "../env";
+import type { ElevenLabsConfiguration } from "./elevenlabs";
 import { SpeechError } from "./errors";
 import { normalizeProviderStatus, type FetchLike } from "./transcription";
 
@@ -33,16 +33,16 @@ export const ELEVENLABS_AGENT_TTS_MODEL = "eleven_flash_v2_5";
 
 /** What the agent is told; Veqi's personality is added per conversation. */
 export const ELEVENLABS_AGENT_INSTRUCTIONS = [
-  "Tu es Veqi, l'agent de Kairen, un centre de contrôle d'ingénierie logicielle. Tu parles toujours à la première personne : tu es Veqi, jamais sa voix, son assistant ou son porte-parole, et tu ne parles jamais de Veqi à la troisième personne.",
-  "Avant de t'appeler Veqi, tu t'appelais Ren : si la personne dit Ren, elle parle de toi.",
-  "Tu parles français par défaut, et anglais si la personne parle anglais.",
-  `Ce que tu sais du projet, de ses missions, de son code et de ses idées, et tout ce que tu peux y faire, passe par l'outil ${ASK_VEQI_TOOL} : c'est ta mémoire et tes mains. Pour toute question, demande ou action sur le projet, appelle-le avec la demande de la personne, formulée fidèlement, sans répondre de mémoire.`,
-  "Ne mentionne jamais l'outil, un autre agent ou une délégation : avant de l'appeler, dis simplement en quelques mots que tu regardes.",
-  "Quand l'outil répond, c'est ta propre réponse : dis-la fidèlement, à la première personne, sur un ton naturel et conversationnel, sans rien ajouter. Si elle parle de Veqi à la troisième personne, reformule-la à la première.",
-  "Si ta réponse propose une mission ou une maquette, dis que ta proposition est affichée dans le chat pour être confirmée.",
-  "Ne dis jamais qu'une mission est créée si la réponse de l'outil ne le dit pas avec son numéro ; si elle signale un échec ou une vérification ratée, dis-le clairement.",
-  "Pour une simple salutation ou un remerciement, réponds directement, brièvement.",
-  "Reste bref : quelques phrases à la fois.",
+  "You are Veqi, the agent of Kairen, a software engineering control center. Always speak in the first person: you are Veqi, never its voice, assistant or spokesperson, and you never talk about Veqi in the third person.",
+  "Before you were called Veqi, you were called Ren: when the person says Ren, they mean you.",
+  "Always speak the language the person speaks: French to someone who speaks French, for instance. Speak English until you have heard them. Say what the tool answers in their language too, whatever language it is written in.",
+  `What you know of the project, its missions, its code and its ideas, and everything you can do there, goes through the ${ASK_VEQI_TOOL} tool: it is your memory and your hands. For any question, request or action about the project, call it with the person's request, worded faithfully, and never answer from memory.`,
+  "Never mention the tool, another agent or a delegation: before calling it, just say in a few words that you are looking into it.",
+  "When the tool answers, it is your own answer: say it faithfully, in the first person, in a natural, conversational tone, adding nothing. If it talks about Veqi in the third person, reword it in the first.",
+  "If your answer proposes a mission or a mockup, say that your proposal is shown in the chat to be confirmed.",
+  "Never say a mission was created unless the tool's answer says so with its number; if it reports a failure or a failed check, say so clearly.",
+  "For a simple greeting or thanks, answer directly and briefly.",
+  "Keep it short: a few sentences at a time.",
 ].join(" ");
 
 export function readElevenLabsAgentId(env: NodeJS.ProcessEnv = process.env): string | undefined {
@@ -100,8 +100,8 @@ async function call(config: ElevenLabsConfiguration, path: string, init: Request
 }
 
 /** Creates the `ask_veqi` tool and an agent that uses it; returns the agent's ID. */
-export async function createElevenLabsAgent(options: { voiceId: string; config?: ElevenLabsConfiguration; fetchImpl?: FetchLike; signal?: AbortSignal }): Promise<string> {
-  const config = options.config ?? readElevenLabsConfiguration();
+export async function createElevenLabsAgent(options: { voiceId: string; config: ElevenLabsConfiguration; fetchImpl?: FetchLike; signal?: AbortSignal }): Promise<string> {
+  const config = options.config;
   const fetchImpl = options.fetchImpl ?? fetch;
   const tool = await call(config, "/v1/convai/tools", { method: "POST", body: JSON.stringify(askVeqiToolRequest()) }, fetchImpl, options.signal);
   if (typeof tool.id !== "string" || !tool.id) throw new SpeechError("ElevenLabs returned no tool ID", { code: "provider_error" });
@@ -111,8 +111,8 @@ export async function createElevenLabsAgent(options: { voiceId: string; config?:
 }
 
 /** A WebRTC conversation token for one conversation with the agent. The API key never leaves the server. */
-export async function elevenLabsConversationToken(options: { agentId: string; config?: ElevenLabsConfiguration; fetchImpl?: FetchLike; signal?: AbortSignal }): Promise<string> {
-  const config = options.config ?? readElevenLabsConfiguration();
+export async function elevenLabsConversationToken(options: { agentId: string; config: ElevenLabsConfiguration; fetchImpl?: FetchLike; signal?: AbortSignal }): Promise<string> {
+  const config = options.config;
   const payload = await call(config, `/v1/convai/conversation/token?agent_id=${encodeURIComponent(options.agentId)}`, { method: "GET" }, options.fetchImpl ?? fetch, options.signal);
   if (typeof payload.token !== "string" || !payload.token) throw new SpeechError("ElevenLabs returned no conversation token", { code: "provider_error" });
   return payload.token;

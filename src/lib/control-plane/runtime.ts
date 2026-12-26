@@ -1,8 +1,10 @@
+import { oldNamesInUse, readRenamed } from "@/lib/env";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { attachmentsEnabled, deleteAttachments, publishMockup } from "@/lib/attachments/blob";
 import { ConsoleCouncilLogger, type CouncilLogger } from "@/lib/council/logger";
 import { createNeonSqlClient } from "@/lib/council/neon-sql";
+import { readDeclaredModels } from "@/lib/council/provider-config";
 import { createModelGatewayFromEnv, modelAdaptersFromEnv, type ModelGateway } from "@/lib/council/providers";
 import { AiConnection } from "./ai-connection";
 import { PlanDesk } from "./plan-tasks";
@@ -63,7 +65,7 @@ export interface ControlPlane {
 }
 
 export function controlDatabaseUrl(env: NodeJS.ProcessEnv): string | undefined {
-  return env.KAIREN_DATABASE_URL || env.COUNCIL_DATABASE_URL || env.DATABASE_URL || env.POSTGRES_URL || undefined;
+  return readRenamed(env, "KAIREN_DATABASE_URL") || env.DATABASE_URL || env.POSTGRES_URL || undefined;
 }
 
 export function resolveControlStoreKind(env: NodeJS.ProcessEnv): ControlStoreKind {
@@ -322,6 +324,8 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
   const env = options.env ?? process.env;
   const logger = options.logger ?? new ConsoleCouncilLogger();
   const storeKind = options.store ? "memory" : resolveControlStoreKind(env);
+  for (const { old, current } of oldNamesInUse(env)) logger.log("warn", "control.renamed_variable", { message: `${old} is now ${current}: rename it. The old name still works` });
+  for (const note of readDeclaredModels(env).notes) logger.log("warn", "control.models_config", { message: note });
   const baseStore = options.store ?? createStore(storeKind, env);
   const connection = new AiConnection(baseStore, env);
   const store = withFreshConnection(baseStore, connection);
@@ -376,6 +380,7 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
     {
       anthropic: languageModels,
       openai: languageModels,
+      compatible: languageModels,
       claude_code: createGitHubCodingAgent("@claude", "Claude Code", {
         // Without a runner, every repository Kairen hands Claude Code a mission on gets its workflow, accepting Kairen's bot.
         prepare: async (github) => {

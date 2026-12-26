@@ -29,7 +29,6 @@
     "src/lib/hooks/**/*.ts",
     "src/lib/auth/**/*.test.ts",
     "src/app/api/desktop/**/*.ts",
-    "src/lib/extension/**/*.ts",
     "src/components/control/control-center.tsx",
     "src/components/control/role-avatar.tsx",
     "src/components/control/charts.tsx",

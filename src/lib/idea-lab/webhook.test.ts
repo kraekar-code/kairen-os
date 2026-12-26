@@ -76,7 +76,7 @@ test("a message from someone other than the owner answers 200 and creates no row
   });
 });
 
-test("the owner's reel link plus text creates one received inspiration and replies reçu ✓ once", async () => {
+test("the owner's reel link plus text creates one received inspiration and replies received ✓ once", async () => {
   await withDatabase(async (store, client) => {
     const telegram = telegramMock();
     const response = await handleTelegramWebhook(call(update(`${REEL} Idée de SaaS pour les avocats`)), { env: ENV, store: () => store, fetchImpl: telegram.fetchImpl });
@@ -87,7 +87,7 @@ test("the owner's reel link plus text creates one received inspiration and repli
     assert.deepEqual(rows, [{ status: "received", source_url: REEL, user_note: "Idée de SaaS pour les avocats", platform: "instagram", attempts: 0 }]);
     assert.equal(telegram.sent.length, 1);
     assert.equal(telegram.sent[0].url, `${TELEGRAM_API}/bot${TOKEN}/sendMessage`);
-    assert.deepEqual(telegram.sent[0].body, { chat_id: OWNER, text: "reçu ✓" });
+    assert.deepEqual(telegram.sent[0].body, { chat_id: OWNER, text: "received ✓" });
   });
 });
 
@@ -111,7 +111,7 @@ test("a message without an Instagram link creates no row and replies once that a
     assert.equal(await rowCount(client), 0);
     assert.equal(telegram.sent.length, 1);
     assert.equal(telegram.sent[0].body.text, REPLIES.noLink);
-    assert.match(telegram.sent[0].body.text, /lien Instagram/);
+    assert.match(telegram.sent[0].body.text, /Instagram link/);
   });
 });
 

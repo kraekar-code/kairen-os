@@ -76,7 +76,10 @@ function providerMessage(payload: unknown): string | undefined {
   }
 
   const message = record.message;
-  return typeof message === "string" ? message : undefined;
+  if (typeof message === "string") return message;
+  // A validation error in FastAPI's shape (Mistral): the refused field is only named in there.
+  const detail = message ?? record.detail;
+  return detail && typeof detail === "object" ? briefly(JSON.stringify(detail)) : typeof detail === "string" ? detail : undefined;
 }
 
 export function normalizeHttpError(
@@ -134,7 +137,7 @@ export function briefly(value: string, max = 300): string {
  * A response that stopped at the output ceiling is not a model answering
  * badly: its JSON is cut mid-object, so it would otherwise surface as an
  * opaque "invalid structured output". Naming the truncation is what tells an
- * operator to raise `COUNCIL_MAX_OUTPUT_TOKENS` instead of hunting a schema
+ * reader that the answer was cut, instead of sending them after a schema
  * bug — the models used here spend the same budget on reasoning tokens, so a
  * ceiling sized for the visible answer alone runs out mid-answer.
  */
@@ -155,7 +158,7 @@ export function assertCompleteResponse(options: {
   }
   const ceiling = options.maxOutputTokens !== undefined ? ` of ${options.maxOutputTokens} tokens` : "";
   throw new ModelCallError(
-    `Model hit its output ceiling${ceiling} before completing its answer; raise COUNCIL_MAX_OUTPUT_TOKENS or ask for a shorter answer`,
+    `Model hit its output ceiling${ceiling} before completing its answer; lower the effort or ask for a shorter answer`,
     { code: "output_truncated", provider: options.provider, model: options.model },
   );
 }

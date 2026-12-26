@@ -46,7 +46,7 @@ export function IdeaLabLibrary({
   now: number;
   initialSearch?: string;
   initialTheme?: string;
-  /** The "sémantique" toggle's search (flag `idea-lab-launch`); without it the toggle is not shown. */
+  /** The "Semantic search" toggle's search (flag `idea-lab-launch`); without it the toggle is not shown. */
   semanticSearch?: (query: string) => Promise<SemanticSearchResult>;
   initialSemantic?: boolean;
   /** The ranking the semantic search starts from, most similar first. */
@@ -114,7 +114,7 @@ export function IdeaLabLibrary({
         {semanticSearch ? (
           <label className="flex items-center gap-2 text-xs font-medium text-foreground pointer-coarse:min-h-11">
             <input type="checkbox" name="semantic" checked={semantic} onChange={(event) => setSemantic(event.target.checked)} className="h-4 w-4 accent-accent" />
-            sémantique
+            Semantic search
           </label>
         ) : null}
       </div>

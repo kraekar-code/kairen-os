@@ -1,3 +1,4 @@
+import { providerKey } from "@/lib/ai-providers";
 import { createNeonSqlClient } from "@/lib/council/neon-sql";
 import type { ConfiguredModel, ModelGateway, ModelRegistry, ReasoningEffort, StreamToolDefinition } from "@/lib/council/providers";
 import { migrateSchema } from "@/lib/council/schema-migration";
@@ -9,7 +10,7 @@ import type { LaterTask } from "@/lib/control-plane/assistant";
 import { controlDatabaseUrl, getControlPlane, type ControlPlane } from "@/lib/control-plane/runtime";
 import { NotFoundError, type ControlService } from "@/lib/control-plane/service";
 import { createVeqiCore, type VeqiCore } from "@/veqi/core";
-import type { ModelSelector } from "@/veqi/core/engine";
+import type { ModelSelector, VeqiSearchRequest, VeqiSearchResult } from "@/veqi/core/engine";
 import type { VeqiEffort, VeqiUsageRecorder } from "@/veqi/core/types";
 import { PostgresVeqiStore } from "@/veqi/core/postgres-store";
 import { MemoryVeqiStore, type VeqiStore } from "@/veqi/core/store";
@@ -71,6 +72,8 @@ export const EFFORT_TIERS: Record<VeqiEffort, { anthropic: readonly string[]; op
 export function effortModel(registry: Pick<ModelRegistry, "get" | "list">, effort: VeqiEffort, preferred: string | undefined, env: NodeJS.ProcessEnv): ConfiguredModel | undefined {
   const override = env[`VEQI_MODEL_${effort.toUpperCase()}`]?.trim();
   if (override) return registry.get(override);
+  // A seat on an OpenAI-compatible service stays on its model: Kairen cannot rank the service's models, and must not move Veqi to another provider.
+  if (preferred === "compatible") return undefined;
   const tier = EFFORT_TIERS[effort];
   const providers = preferred === "openai" ? (["openai", "anthropic"] as const) : (["anthropic", "openai"] as const);
   const models = registry.list();
@@ -146,6 +149,23 @@ export function createKairenModelSelector(deps: {
         const project = turn?.projectId ?? projectId;
         return { ...(kairen ? { ownerId: kairen.subject } : {}), ...(project ? { projectId: project } : {}), ...(turn?.runId ? { runId: turn.runId } : {}), role: "assistant", agent: VEQI_AGENT, purpose: turn?.purpose ?? "assistant_turn" };
       };
+      const search = async (request: VeqiSearchRequest): Promise<VeqiSearchResult> => {
+        const response = await deps.gateway.invoke<string>(id, {
+          system: request.system,
+          user: request.query,
+          webSearch: { maxSearches: request.maxSearches },
+          maxOutputTokens: request.maxOutputTokens,
+          deadlineAt: request.deadlineAt,
+          signal: request.signal,
+          trace: { ...trace(), purpose: "veqi_web_search" },
+        });
+        const { usage } = response;
+        return {
+          notes: response.output.trim(),
+          sources: response.sources ?? [],
+          usage: { inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0, cacheReadTokens: usage.cachedInputTokens ?? 0, cacheWriteTokens: usage.cacheWriteInputTokens ?? 0, webSearches: usage.webSearches ?? 0 },
+        };
+      };
       return {
         ok: true,
         model: {
@@ -166,23 +186,8 @@ export function createKairenModelSelector(deps: {
               trace: trace(),
             });
           },
-          async search(request) {
-            const response = await deps.gateway.invoke<string>(id, {
-              system: request.system,
-              user: request.query,
-              webSearch: { maxSearches: request.maxSearches },
-              maxOutputTokens: request.maxOutputTokens,
-              deadlineAt: request.deadlineAt,
-              signal: request.signal,
-              trace: { ...trace(), purpose: "veqi_web_search" },
-            });
-            const { usage } = response;
-            return {
-              notes: response.output.trim(),
-              sources: response.sources ?? [],
-              usage: { inputTokens: usage.inputTokens ?? 0, outputTokens: usage.outputTokens ?? 0, cacheReadTokens: usage.cachedInputTokens ?? 0, cacheWriteTokens: usage.cacheWriteInputTokens ?? 0, webSearches: usage.webSearches ?? 0 },
-            };
-          },
+          // An OpenAI-compatible service has no search tool of its own: Veqi does without.
+          ...(configured.provider === "compatible" ? {} : { search }),
         },
       };
     },
@@ -285,7 +290,7 @@ export function kairenChat(user?: KairenUser): VeqiAssistant {
  * default model otherwise); none without a key.
  */
 export function focusDocumentReader(env: NodeJS.ProcessEnv = getControlPlane().connection.env(), ownerId?: string): DocumentReader | undefined {
-  const apiKey = env.ANTHROPIC_API_KEY?.trim();
+  const apiKey = providerKey(env, "anthropic");
   return apiKey ? anthropicDocumentReader({ apiKey, model: env.VEQI_DOCUMENT_MODEL?.trim() || DEFAULT_VEQI_MODEL, record: recordServiceCall, ...(ownerId ? { ownerId } : {}) }) : undefined;
 }
 

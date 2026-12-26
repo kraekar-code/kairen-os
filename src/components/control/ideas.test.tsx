@@ -168,17 +168,17 @@ test("Explorations is no longer a destination of the main navigation (Mission #2
 
 const noopAction = async () => ({});
 
-test("each idea row offers 'Créer une mission' until it has a mission, then links 'Mission #N' instead", () => {
+test("each idea row offers 'Create a mission' until it has a mission, then links 'Mission #N' instead", () => {
   const now = Date.parse(at(60));
   const html = render(<IdeaList ideas={[idea("open", 50), idea("linked", 10, { missionNumber: 7 })]} now={now} exploreHref="/x" createMission={noopAction} />);
-  assert.equal(html.match(/Créer une mission/g)?.length, 1);
+  assert.equal(html.match(/Create a mission/g)?.length, 1);
   assert.match(html, /<a[^>]*href="\/projects\/snapnotes\/missions\/7"[^>]*>Mission #7<\/a>/);
   assert.match(html, /Idea linked/, "the linked idea stays listed");
 });
 
 test("the creation form is prefilled with the idea's title and rationale, labelled, uncapped, with the mode on the composer default", () => {
   const html = render(<CreateMissionForm idea={idea("a", 5, { defaultMode: "pair" })} action={noopAction} onCancel={() => undefined} />);
-  assert.match(html, /<label[^>]*for="[^"]+-request"[^>]*>Demande<\/label>/);
+  assert.match(html, /<label[^>]*for="[^"]+-request"[^>]*>Request<\/label>/);
   assert.match(html, /<textarea[^>]*name="request"[^>]*>Idea a\n\nSummary of a\.<\/textarea>/);
   assert.doesNotMatch(html, /placeholder=|maxLength=/i);
   assert.match(html, /<select[^>]*name="mode"/);
@@ -192,7 +192,7 @@ test("the idea detail composer's microphone sits left of its submit button, outs
   const html = render(<CreateMissionForm idea={idea("a", 5)} action={noopAction} onCancel={() => undefined} />);
   const fieldEnd = html.indexOf("</textarea>");
   const microphone = html.indexOf('aria-label="Dictate the request"');
-  const submit = html.indexOf(">Créer la mission</button>");
+  const submit = html.indexOf(">Create mission</button>");
   assert.ok(fieldEnd > 0 && microphone > fieldEnd, "the microphone is rendered after the field, not inside it");
   assert.ok(submit > microphone, "the microphone comes before the submit button");
   assert.equal(html.slice(microphone, submit).match(/<button/g)?.length ?? 0, 1, "no other button sits between the microphone and the submit button");

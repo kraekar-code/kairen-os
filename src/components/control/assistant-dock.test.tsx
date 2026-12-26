@@ -226,7 +226,7 @@ test("with no conversation yet the scroller shows no start button: the dock open
 test("without any project the body says so, with no start button", () => {
   const html = view({ conversations: [], activeId: null, projects: [], targetSlug: undefined });
   const scroll = html.slice(html.indexOf("data-assistant-scroll"));
-  assert.match(scroll, /Pas encore de projet/);
+  assert.match(scroll, /No project yet/);
   assert.ok(!scroll.includes("<button"));
 });
 
@@ -296,7 +296,7 @@ test("the launcher's dock renders the conversation with the latest question, thr
   const html = view({ conversations: state.conversations, activeId: state.activeId });
   assert.match(html, /role="tab" aria-selected="true" aria-label="Alpha · Latest question"/);
   assert.match(html, /Latest question<\/p>/);
-  assert.match(html, /<footer[\s\S]*Parler avec Veqi/);
+  assert.match(html, /<footer[\s\S]*Talk with Veqi/);
 });
 
 test("the launcher opens the target project's latest conversation, not another project's more recent one", () => {
@@ -320,7 +320,7 @@ test("the footer is audio only: a voice button after the scrolling thread, no te
   const footer = html.indexOf('<footer class="shrink-0 border-t');
   assert.ok(scroll > -1 && footer > scroll, "the footer sits after the scrolling element");
   assert.match(html, /<footer[^>]*safe-area-inset-bottom/);
-  assert.match(html.slice(footer), /aria-label="Parler avec Veqi"/);
+  assert.match(html.slice(footer), /aria-label="Talk with Veqi"/);
   assert.ok(!html.includes("<textarea"));
   assert.ok(!html.includes("Message Veqi"));
   assert.ok(!html.includes('aria-label="Send"'));
@@ -670,7 +670,7 @@ test("an empty conversation lists the starter questions, with the lead-in, in a 
   assert.equal(rows.length, STARTER_QUESTIONS.length);
   for (const classes of rows) for (const name of ["flex", "items-center", "rounded-lg", "hover:bg-surface-alt", "focus-visible:outline-accent", "pointer-coarse:min-h-11"]) assert.ok(hasClass(classes, name), name);
   // The voice bar stays below, usable.
-  assert.match(html, /<footer[^>]*>[\s\S]*Parler avec Veqi/);
+  assert.match(html, /<footer[^>]*>[\s\S]*Talk with Veqi/);
 });
 
 test("the starter questions also show below Veqi's opening message, which still comes first", () => {

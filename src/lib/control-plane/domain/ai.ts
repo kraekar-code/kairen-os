@@ -1,11 +1,8 @@
+import type { KnownProvider } from "@/lib/ai-providers";
 import type { AgentRole, ISODateTime } from "./types";
 
-/** The services Kairen holds an API key for. */
-export const AI_PROVIDERS = ["anthropic", "openai", "elevenlabs"] as const;
-export type AiProvider = (typeof AI_PROVIDERS)[number];
-
 /**
- * Who pays for the missions. `api`: the Anthropic and OpenAI keys. `plan`: the
+ * Who pays for the missions. `api`: the providers entered in Settings, by their keys. `plan`: the
  * owner's Claude plan, on Kairen's runner, never a key.
  */
 export type AiMode = "api" | "plan";
@@ -20,7 +17,9 @@ export interface StoredKey {
 /** How this deployment reaches its models: one record, shared by everyone who signs in. */
 export interface AiConnectionRecord {
   mode: AiMode;
-  keys: Partial<Record<AiProvider, StoredKey>>;
+  keys: Partial<Record<KnownProvider, StoredKey>>;
+  /** Another service that speaks OpenAI's API, entered in Settings: its address, its models, and its key when it asks for one. */
+  compatible?: { url: string; models: string[]; key?: StoredKey };
   updatedAt: ISODateTime;
 }
 

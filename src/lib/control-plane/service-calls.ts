@@ -1,3 +1,4 @@
+import type { AiProvider } from "@/lib/ai-providers";
 import type { ModelCall } from "./domain/types";
 import { pricesFromEnv, usageOfCall, type PriceTable } from "./usage";
 
@@ -12,7 +13,7 @@ import { pricesFromEnv, usageOfCall, type PriceTable } from "./usage";
  * them.
  */
 export interface ServiceCall {
-  provider: "anthropic" | "openai" | "elevenlabs";
+  provider: AiProvider;
   model: string;
   purpose: string;
   ownerId?: string;

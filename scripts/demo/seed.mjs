@@ -8,6 +8,10 @@
  * It writes `<data folder>/control.json`, the file store's format, and
  * refuses a folder that already holds one. Start Kairen on it with
  * KAIREN_STORE=file and KAIREN_DATA_DIR=<data folder>.
+ *
+ * For the film: DEMO_BUSY=1 fills the last ten hours with branches, and
+ * DEMO_STAGE=<refining|in_progress|testing|review|ready_to_merge|released>
+ * takes Billquilt's Mission #48 to that step.
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -165,12 +169,19 @@ const [bill, gym, desk, clock] = PROJECTS.map((project, index) => ({
 
 // ----- Billquilt: the project the screenshots open ----------------------------------------------
 
+const STAGE = process.env.DEMO_STAGE ?? "in_progress";
+const AT_WORK = {
+  refining: { role: "product_owner", since: 1, activity: "Writing the specification", says: "is refining the request" },
+  in_progress: { role: "developer", since: 11, activity: "Implementing the mission", says: "started building in GitHub Actions" },
+  testing: { role: "qa", since: 1, activity: "Checking the acceptance criteria", says: "is testing PR #248" },
+  review: { role: "code_review", since: 1, activity: "Reviewing the pull request", says: "is reviewing PR #248" },
+};
 const billing = mission(bill, 48, "Stripe subscriptions with a free trial", {
-  status: "in_progress", age: 64, priority: "high", cost: 3.2, track: "autopilot",
+  status: STAGE, age: 64, priority: "high", cost: 3.2, track: "autopilot",
   summary: "Sell a monthly and a yearly plan through Stripe Checkout, with a 14-day free trial.",
   criteria: ["A new account starts a 14-day trial without a card.", "Paying in Stripe Checkout turns the plan on within 10 seconds.", "A failed payment shows a banner and keeps the account open for 7 days."],
-  areas: ["Billing page", "Stripe webhooks", "Accounts"], files: [],
-  working: { role: "developer", since: 11, activity: "Implementing the mission", says: "started building in GitHub Actions" },
+  areas: ["Billing page", "Stripe webhooks", "Accounts"], files: STAGE === "in_progress" ? [] : ["src/lib/billing/checkout.ts", "src/lib/billing/checkout.test.ts", "src/app/api/stripe/webhook/route.ts"],
+  working: AT_WORK[STAGE],
 });
 mission(bill, 47, "Google and Microsoft sign-in", {
   status: "review", age: 150, priority: "high", cost: 4.1,
@@ -274,7 +285,7 @@ const explorations = [
   { id: `${gym.id}-e7`, projectId: gym.id, number: 7, title: "Tablet layout or web app first?", status: "open", createdBy: OWNER, createdAt: ago(400), updatedAt: ago(220), revision: 2, messages: [conversation("human", 400, "Tablet layout or web app first?"), conversation("explorer", 220, "Tablet first: the screens already adapt, and a third of coaches use one.")] },
 ];
 
-const runnerProgress = [{
+const runnerProgress = STAGE !== "in_progress" ? [] : [{
   missionId: billing.id, dispatchId: "demo-dispatch", startedAt: ago(11), updatedAt: ago(0), lines: 412, model: "claude-opus-5-5",
   plan: [
     { id: "1", text: "Read the accounts and their tests", status: "completed" },
@@ -293,7 +304,24 @@ const runnerProgress = [{
   note: { text: "Checkout done and tested. Now turning the plan on when Stripe confirms the payment.", at: ago(1) },
   counts: { tools: 58, commands: 14, failedCommands: 1, files: ["src/lib/billing/checkout.ts", "src/lib/billing/checkout.test.ts", "src/app/api/stripe/webhook/route.ts"] }, creating: {},
 }];
-billing.dispatch = { ...billing.dispatch, runner: { repository: "acme/kairen", workflow: "kairen-developer.yml", ref: "main", dispatchId: "demo-dispatch", branch: billing.branch, progressTokenHash: "demo" } };
+if (STAGE === "in_progress") billing.dispatch = { ...billing.dispatch, runner: { repository: "acme/kairen", workflow: "kairen-developer.yml", ref: "main", dispatchId: "demo-dispatch", branch: billing.branch, progressTokenHash: "demo" } };
+
+// A busy day for the film: short branches that overlap, most of them merged.
+if (process.env.DEMO_BUSY) {
+  [bill, desk, gym, clock].forEach((project, row) => {
+    for (let index = 0; index < 13; index += 1) {
+      const wobble = (index * 7 + row * 5) % 11;
+      const from = 600 - index * 43 - wobble * 3 - row * 6;
+      const to = Math.max(9 + row * 4, from - 55 - ((index * 13 + row * 29) % 90));
+      const branch = `${index % 6 === 4 ? "alex/quick-fix" : `kairen/mission-${300 + index}`}-${row}${index}`;
+      const event = (kind, minutes, extra = {}) => branchEvents.push({ id: id("branch"), projectId: project.id, branch, kind, at: ago(minutes), actor: "claude", ...extra });
+      event("created", from);
+      for (let commit = 1; commit <= 3; commit += 1) event("commit", Math.round(from - ((from - to) * commit) / 4), { sha: `${row}${index}b${commit}d41`, message: "Work in progress" });
+      event("merged", to);
+      event("lines", to, { lines: { additions: 60 + ((index * 97 + row * 41) % 900), deletions: 10 + ((index * 53 + row * 17) % 260) } });
+    }
+  });
+}
 
 const bySlug = (list) => Object.fromEntries([bill, gym, desk, clock].map((project) => [project.id, Math.max(0, ...list.filter((entry) => entry.projectId === project.id).map((entry) => entry.number))]));
 mkdirSync(path.dirname(file), { recursive: true });

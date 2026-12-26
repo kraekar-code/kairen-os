@@ -64,8 +64,8 @@ leads, never the answer.
      promotion is over, restore the list price.
    - **Models released since `OPENAI_PRICES_CHECKED_ON`**: search "OpenAI API
      new model pricing <month> <year>".
-   - **Models Kairen's deployment runs.** A registry model (`COUNCIL_MODELS_JSON`,
-     `COUNCIL_OPENAI_MODEL`) missing from the table is the priority: ask the
+   - **Models Kairen's deployment runs.** A registry model (`KAIREN_MODELS_JSON`,
+     or its old name `COUNCIL_MODELS_JSON`) missing from the table is the priority: ask the
      user which OpenAI models they have configured if you cannot tell.
 
 If a lead cannot be confirmed, leave that row as it is and say so in the pull

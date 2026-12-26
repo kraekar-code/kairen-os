@@ -388,7 +388,7 @@ export function mockupHistory(messages: readonly ChatMessage[]): Map<string, Ass
 
 /**
  * A screen Veqi drew: the version in a sandboxed frame (no permission at all,
- * served under the mockup CSP), "Ouvrir en grand" to open it on its own tab,
+ * served under the mockup CSP), "Open full size" to open it on its own tab,
  * and, once the screen has several versions, a switch back to an earlier one.
  */
 export function MockupCard({ mockup, versions = [mockup] }: { mockup: AssistantMockup; versions?: readonly AssistantMockup[] }) {
@@ -403,11 +403,10 @@ export function MockupCard({ mockup, versions = [mockup] }: { mockup: AssistantM
         title={label}
         width={shown.width}
         height={shown.height}
-        openLabel="Ouvrir en grand"
         label={<span className="text-xs font-semibold text-foreground">{label}</span>}
       />
       {versions.length > 1 ? (
-        <div role="group" aria-label={`Versions de ${mockup.screen}`} className="mt-2 flex flex-wrap gap-1">
+        <div role="group" aria-label={`Versions of ${mockup.screen}`} className="mt-2 flex flex-wrap gap-1">
           {versions.map((version) => (
             <button
               key={version.id}

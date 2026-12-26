@@ -10,16 +10,16 @@ import { errorMessage } from "@/lib/error-message";
  * the call with the secret token set on the webhook
  * (`X-Telegram-Bot-Api-Secret-Token`); only the owner's messages are read.
  * A message with an Instagram reel or post becomes an inspiration, the rest
- * of its text the owner's note, and the bot answers "reçu ✓". Anything
+ * of its text the owner's note, and the bot answers "received ✓". Anything
  * else gets a short reply saying what to send.
  */
 
 export const SECRET_TOKEN_HEADER = "x-telegram-bot-api-secret-token";
 
 export const REPLIES = {
-  received: "reçu ✓",
-  duplicate: "déjà reçu ✓",
-  noLink: "Envoie-moi un lien Instagram (reel ou post), avec une note si tu veux : rien n'a été enregistré.",
+  received: "received ✓",
+  duplicate: "already received ✓",
+  noLink: "Send me an Instagram link (reel or post), with a note if you like: nothing was saved.",
 } as const;
 
 export interface IdeaLabTelegramConfig {

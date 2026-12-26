@@ -1,9 +1,8 @@
 import { attachmentPathname, sanitizeAttachmentName } from "@/lib/control-plane/domain/attachments";
 
 /**
- * `POST /api/attachments` with an image body, for API callers only (the
- * browser extension's tab screenshot): the extension has no Blob client SDK,
- * so it sends the bytes and Kairen stores them itself. The body must fit
+ * `POST /api/attachments` with an image body, for API callers without the Blob
+ * client SDK: they send the bytes and Kairen stores them itself. The body must fit
  * within the function's request limit (4.5 MB), hence the smaller cap. The
  * file is re-checked like any other when a mission references it.
  * `?name=` names the file; 201 `{ url, name, contentType, size }`.

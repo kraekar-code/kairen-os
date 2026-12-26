@@ -63,7 +63,7 @@ async function setup() {
   return { harness, store, deps, calls, urls, concierge: byTitle("Concierge IA"), audit: byTitle("Audit Salesforce") };
 }
 
-test("'Lancer comme projet' on a Go concept creates one project named after it, with its one-liner, the brief and no repository, and links the concept", async () => {
+test("'Launch as a project' on a Go concept creates one project named after it, with its one-liner, the brief and no repository, and links the concept", async () => {
   const { harness, store, deps, calls, urls, concierge } = await setup();
   await decideConcept(store, concierge.id, "go", "Je connais le marché");
 

@@ -1,0 +1,65 @@
+/* Generated from design/tokens.json by scripts/build.mjs. */
+:root {
+  color-scheme: light dark;
+  --background: #f6f8fc;
+  --foreground: #172033;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-alt: #eef2f8;
+  --surface-border: #e2e8f0;
+  --surface-border-strong: #7385a0;
+  --navy: #0f172a;
+  --navy-raised: #141e2e;
+  --navy-border: #283548;
+  --muted: #5b6b82;
+  --muted-foreground: #475569;
+  --disabled-fill: #475569;
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: #e3ecfd;
+  --accent-foreground: #ffffff;
+  --accent-emphasis: #1e40af;
+  --glow: #e9d3ae;
+  --depth-shadow-color: rgb(0 0 0 / 0.5);
+  --success: #17a673;
+  --success-soft: #e4f7ef;
+  --success-strong: #0b6b47;
+  --warning: #e3a012;
+  --warning-soft: #fdf1dc;
+  --warning-strong: #7a4f04;
+  --info: #8b5cf6;
+  --info-soft: #f2edfe;
+  --info-strong: #6425d0;
+  --danger: oklch(63.7% 0.237 25.331);
+  --danger-soft: oklch(97.1% 0.013 17.38);
+  --danger-border: oklch(88.5% 0.062 18.334);
+  --danger-strong: oklch(50.5% 0.213 27.518);
+  --success-emphasis: #0b6b47;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b1220;
+    --foreground: #f1f5f9;
+    --surface: #141e2e;
+    --surface-elevated: #1b2740;
+    --surface-alt: #101a2b;
+    --surface-border: #283548;
+    --surface-border-strong: #60718a;
+    --muted: #94a3b8;
+    --muted-foreground: #a9b6c9;
+    --accent: #60a5fa;
+    --accent-strong: #bfdbfe;
+    --accent-soft: #162a4a;
+    --accent-foreground: #0b1220;
+    --success-soft: #0f2a22;
+    --success-strong: #6fd8ad;
+    --warning-soft: #2d2412;
+    --warning-strong: #f2c46b;
+    --info-soft: #221a40;
+    --info-strong: #c7b4ff;
+    --danger-soft: #2c1519;
+    --danger-border: #6b2a33;
+    --danger-strong: #ffa3a3;
+  }
+}

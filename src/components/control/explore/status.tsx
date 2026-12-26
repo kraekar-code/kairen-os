@@ -26,18 +26,10 @@ export function ExplorationActivityBadge({ activity }: { activity: ExplorationAc
   );
 }
 
-/** The English label of each next action; the values themselves stay the keys the control plane computes and compares. */
-export const NEXT_ACTION_LABEL: Record<ExplorationNextAction, string> = {
-  "À vous": "Your turn",
-  "Brouillon prêt": "Draft ready",
-  "Analyse proposée": "Analysis proposed",
-  "Gardée en idée": "Saved as idea",
-};
-
 /** What the exploration expects next ("Your turn", "Draft ready", …); nothing when nothing is. */
 export function ExplorationNextActionBadge({ nextAction }: { nextAction: ExplorationNextAction | undefined }) {
   if (!nextAction) return null;
-  return <span className="inline-flex items-center rounded-full bg-info-soft px-2 py-px text-[11px] font-semibold text-info-strong">{NEXT_ACTION_LABEL[nextAction]}</span>;
+  return <span className="inline-flex items-center rounded-full bg-info-soft px-2 py-px text-[11px] font-semibold text-info-strong">{nextAction}</span>;
 }
 
 /** "Set aside", the third way out of the Next step panel, under the same lock as the other two. */

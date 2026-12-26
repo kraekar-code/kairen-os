@@ -51,9 +51,9 @@ export interface VoiceBridgeDeps {
   logger?: Pick<CouncilLogger, "log">;
 }
 
-export const NOT_HEARD_REPLY = "Je n'ai pas bien entendu la question, peux-tu la répéter ?";
-export const STILL_ANSWERING_REPLY = "Veqi répond encore à la question précédente, un instant.";
-export const VOICE_FAILURE_REPLY = "Veqi n'a pas pu répondre, la réponse a échoué.";
+export const NOT_HEARD_REPLY = "I didn't quite catch the question, can you say it again?";
+export const STILL_ANSWERING_REPLY = "Veqi is still answering the previous question, one moment.";
+export const VOICE_FAILURE_REPLY = "Veqi could not answer, the reply failed.";
 
 /** What Veqi's next answer is told when the caller cut the previous one off. */
 export function interruptionContext(heard: string, question?: string): string {
@@ -66,7 +66,7 @@ export function interruptionContext(heard: string, question?: string): string {
 
 /** The instructions of a call Veqi placed: say why first. */
 export function outboundCallInstructions(base: string, message: string): string {
-  return `${base} C'est Veqi qui appelle le propriétaire : commence par lui dire, en une ou deux phrases, pourquoi tu appelles : ${speakable(message)}. Puis réponds à ses questions en déléguant à Veqi comme d'habitude.`;
+  return `${base} Veqi is the one calling the owner: start by telling them, in one or two sentences and in the language of this message, why you are calling: ${speakable(message)}. Then answer their questions by delegating to Veqi as usual.`;
 }
 
 interface PendingAnswer {

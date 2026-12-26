@@ -2,7 +2,7 @@ import { secretMatches } from "@/lib/control-plane/recommendations-api";
 
 /**
  * Who may ask for an attachment upload token. A request carrying an
- * `Authorization` header is an API caller (the browser extension): it must
+ * `Authorization` header is an API caller: it must
  * present `Bearer $KAIREN_API_TOKEN`, and the session is never consulted.
  * A request without one falls back to the signed-in session.
  */

@@ -1,3 +1,5 @@
+import { isKnownProvider, keyVariable, type KnownProvider } from "@/lib/ai-providers";
+
 /**
  * Where the Spend page reads what the providers actually billed, across
  * every application and account (docs/control-center/configuration.md):
@@ -13,7 +15,7 @@
  * replaces that list, for more accounts or other variable names. A source
  * whose variable is empty is listed as not connected, never called.
  */
-export type SpendProvider = "anthropic" | "openai" | "elevenlabs";
+export type SpendProvider = KnownProvider;
 
 export interface SpendSource {
   /** How the account reads on the page: "Anthropic · business". */
@@ -27,10 +29,8 @@ export const DEFAULT_SPEND_SOURCES: readonly SpendSource[] = [
   { label: "Anthropic · business", provider: "anthropic", keyEnv: "ANTHROPIC_ADMIN_KEY" },
   { label: "Anthropic · personal", provider: "anthropic", keyEnv: "ANTHROPIC_ADMIN_KEY_PERSONAL" },
   { label: "OpenAI", provider: "openai", keyEnv: "OPENAI_ADMIN_KEY" },
-  { label: "ElevenLabs", provider: "elevenlabs", keyEnv: "ELEVENLABS_API_KEY" },
+  { label: "ElevenLabs", provider: "elevenlabs", keyEnv: keyVariable("elevenlabs") },
 ];
-
-const PROVIDERS: readonly SpendProvider[] = ["anthropic", "openai", "elevenlabs"];
 
 export function spendSourcesFromEnv(env: Readonly<Record<string, string | undefined>>): SpendSource[] {
   const raw = env.KAIREN_SPEND_SOURCES?.trim();
@@ -42,8 +42,8 @@ export function spendSourcesFromEnv(env: Readonly<Record<string, string | undefi
       if (!entry || typeof entry !== "object") return [];
       const { label, provider, keyEnv } = entry as Record<string, unknown>;
       if (typeof label !== "string" || !label.trim() || typeof keyEnv !== "string" || !/^[A-Z][A-Z0-9_]*$/.test(keyEnv)) return [];
-      if (!PROVIDERS.includes(provider as SpendProvider)) return [];
-      return [{ label: label.trim(), provider: provider as SpendProvider, keyEnv }];
+      if (!isKnownProvider(provider)) return [];
+      return [{ label: label.trim(), provider, keyEnv }];
     });
     return sources.length ? sources : [...DEFAULT_SPEND_SOURCES];
   } catch {

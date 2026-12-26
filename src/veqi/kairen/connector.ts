@@ -90,7 +90,7 @@ export function kairenIdentity(user: KairenUser): VerifiedIdentity {
 /**
  * Whether Kairen still admits the account as this owner: the email it was
  * linked with is in `KAIREN_ALLOWED_EMAILS`, the list Kairen's own sign-in
- * checks. A device token or a Google sign-in never outlives Kairen's access.
+ * checks.
  */
 export function kairenAdmits(account: VeqiAccount, subject: string, allowedEmails: string | undefined): boolean {
   const identity = account.identities.find((candidate) => candidate.provider === KAIREN_IDENTITY_PROVIDER && candidate.subject === subject);
@@ -240,12 +240,6 @@ export interface KairenConnectorOptions {
   /** Kairen's own origins, whose pages the connector recognises. */
   origins: Pick<ReadonlySet<string>, "has">;
   turns: KairenTurnRegistry;
-  /**
-   * Whether each answer is recorded as an `assistant` run on the project (in
-   * process: the turn's model calls are Kairen's). Off when Kairen serves the
-   * tools over MCP to Veqi's service, which runs and pays for the turn.
-   */
-  recordRuns?: boolean;
   prices?: PriceTable;
   later?: LaterTask;
   now?: () => string;
@@ -277,11 +271,8 @@ export function createKairenConnector(options: KairenConnectorOptions): VeqiConn
       activity: "Answering a question",
       startedAt: now(),
     };
-    const recordRuns = options.recordRuns ?? true;
-    if (recordRuns) {
-      await store.saveRun(run);
-      options.turns.set(turn.conversationId, { runId: run.id, projectId: project.id, ownerId, purpose: "assistant_turn" });
-    }
+    await store.saveRun(run);
+    options.turns.set(turn.conversationId, { runId: run.id, projectId: project.id, ownerId, purpose: "assistant_turn" });
 
     // Product Design's drawings count in the answer's run, with Veqi's own turns.
     let drawingUsage: TokenUsage = EMPTY_USAGE;
@@ -323,7 +314,6 @@ export function createKairenConnector(options: KairenConnectorOptions): VeqiConn
       },
       review: (answer) => creationWarning(answer, created, (number) => missionExists(ownerId, project.slug, number)),
       async finish({ usage, error }) {
-        if (!recordRuns) return;
         options.turns.delete(turn.conversationId);
         const total = usage.reduce((sum, entry) => addUsage(sum, usageOfVeqi(entry, prices)), drawingUsage);
         const recorded = total.calls > 0 ? total : undefined;
@@ -354,10 +344,9 @@ export function createKairenConnector(options: KairenConnectorOptions): VeqiConn
           },
         )
       : undefined;
-    const recordRuns = options.recordRuns ?? true;
-    if (recordRuns) options.turns.set(turn.conversationId, { ownerId, ...(launched ? { projectId: launched.id } : {}), purpose: "idea_session_turn" });
+    options.turns.set(turn.conversationId, { ownerId, ...(launched ? { projectId: launched.id } : {}), purpose: "idea_session_turn" });
     const finish = async () => {
-      if (recordRuns) options.turns.delete(turn.conversationId);
+      options.turns.delete(turn.conversationId);
     };
     const failed = (error: unknown): ToolOutcome => ({ kind: "error", message: `${error instanceof Error ? error.name : "Error"}: ${errorMessage(error)}` });
 
@@ -405,11 +394,10 @@ export function createKairenConnector(options: KairenConnectorOptions): VeqiConn
     const projects = await service.listProjects(ownerId);
     const bySlug = new Map(projects.map((project) => [project.slug, project]));
     const inContext = workspaces.map((slug) => bySlug.get(slug)).filter((project): project is Project => Boolean(project));
-    const recordRuns = options.recordRuns ?? true;
     let run: AgentRun | undefined;
-    if (recordRuns) options.turns.set(turn.conversationId, { ownerId, purpose: "veqi_focus_turn" });
+    options.turns.set(turn.conversationId, { ownerId, purpose: "veqi_focus_turn" });
     async function ensureRun(project: Project): Promise<void> {
-      if (run || !recordRuns) return;
+      if (run) return;
       const resolution = options.agents.resolve(project, "assistant");
       run = { id: newId(), projectId: project.id, role: "assistant", agentId: resolution.ok ? resolution.agent.id : "veqi", model: turn.modelId, status: "running", activity: "Answering in Veqi Focus", startedAt: now() };
       await store.saveRun(run);
@@ -483,7 +471,6 @@ export function createKairenConnector(options: KairenConnectorOptions): VeqiConn
         });
       },
       async finish({ usage, error }) {
-        if (!recordRuns) return;
         options.turns.delete(turn.conversationId);
         if (!run) return;
         const total = usage.reduce((sum, entry) => addUsage(sum, usageOfVeqi(entry, prices)), drawingUsage);

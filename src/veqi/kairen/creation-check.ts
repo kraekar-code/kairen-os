@@ -60,10 +60,11 @@ export async function creationWarning(answer: string, ledger: CreationLedger, ex
   const failure = ledger.failures.at(-1);
   if (unverified.length > 0) {
     const list = unverified.map((number) => `#${number}`).join(", ");
-    return `⚠️ Vérification : la mission ${list} n'existe pas, rien n'a été créé${failure ? ` (la création a échoué : ${failure})` : ""}. Réessaie, ou crée-la depuis « + Nouvelle mission ».`;
+    const missing = unverified.length > 1 ? `missions ${list} do not exist` : `mission ${list} does not exist`;
+    return `⚠️ Check: ${missing}, nothing was created${failure ? ` (the creation failed: ${failure})` : ""}. Try again, or create it from "+ New mission".`;
   }
   if (failure && ledger.numbers.size === 0 && !/(échou|erreur|error|failed|impossible|pas pu|n'a pas)/i.test(answer)) {
-    return `⚠️ Vérification : la création de la mission a échoué (${failure}), rien n'a été créé. Réessaie, ou crée-la depuis « + Nouvelle mission ».`;
+    return `⚠️ Check: creating the mission failed (${failure}), nothing was created. Try again, or create it from "+ New mission".`;
   }
   return undefined;
 }

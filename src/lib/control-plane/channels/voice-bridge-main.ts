@@ -1,11 +1,11 @@
 import type { Server } from "node:http";
 import { veqiMultiChannelEnabled } from "@/lib/feature-flags";
-import { readSpeechConfiguration } from "@/lib/speech/config";
+import { providerKey } from "@/lib/ai-providers";
 import { LIVE_VOICE_INSTRUCTIONS, readLiveVoiceConfiguration } from "@/lib/speech/live-voice";
 import { getVeqi, kairenChat } from "@/veqi/kairen/runtime";
 import { KAIREN_IDENTITY_PROVIDER } from "@/veqi/kairen/connector";
 import { veqiVoiceInstructions } from "../agents/veqi-personality";
-import { getControlPlane } from "../runtime";
+import { aiEnvironment, getControlPlane } from "../runtime";
 import { ChannelConversationService } from "./conversation-service";
 import { VoiceCallBridge } from "./voice-bridge";
 import { connectLiveSocket, createVoiceBridgeServer } from "./voice-bridge-server";
@@ -21,10 +21,12 @@ export const VOICE_STREAM_PATH = "/twilio/stream";
  * on the project's thread, with its own personality. Undefined, and nothing listens, while the
  * `ren-multi-channel` flag is off or calls are not configured.
  */
-export function startVoiceBridge(env: NodeJS.ProcessEnv = process.env): Server | undefined {
+export async function startVoiceBridge(env: NodeJS.ProcessEnv = process.env): Promise<Server | undefined> {
   const config = twilioVoiceConfig(env);
-  const { apiKey } = readSpeechConfiguration(env);
-  if (!veqiMultiChannelEnabled(env) || !config || !apiKey) return undefined;
+  if (!veqiMultiChannelEnabled(env) || !config) return undefined;
+  // This process's own key, else the one entered in Settings, read for each call: a key changed there needs no restart.
+  const openaiKey = async () => providerKey(env, "openai") ?? providerKey(await aiEnvironment(), "openai");
+  if (!(await openaiKey())) return undefined;
   const { service, store, logger } = getControlPlane();
   const live = readLiveVoiceConfiguration(env);
   const conversations = () => new ChannelConversationService({ service, chat: kairenChat() });
@@ -48,7 +50,11 @@ export function startVoiceBridge(env: NodeJS.ProcessEnv = process.env): Server |
         conversations,
         instructions,
         logger,
-        connectLive: (text) => connectLiveSocket({ apiKey, config: live, instructions: text, onEvent: (payload) => bridge.handleLive(payload), onClose: () => bridge.end() }),
+        connectLive: async (text) => {
+          const apiKey = await openaiKey();
+          if (!apiKey) throw new Error("No OpenAI key: set OPENAI_API_KEY, or add the key in Settings, AI connection");
+          return connectLiveSocket({ apiKey, config: live, instructions: text, onEvent: (payload) => bridge.handleLive(payload), onClose: () => bridge.end() });
+        },
       });
       return {
         onMessage: (text) => {

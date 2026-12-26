@@ -99,13 +99,13 @@ function streamFailure(options: {
   }
   if (options.stopped === "idle") {
     return new ModelCallError(
-      `Provider stream sent nothing for ${options.idleTimeoutMs}ms and was abandoned; raise COUNCIL_CALL_IDLE_TIMEOUT_MS if the provider is merely slow to start`,
+      `Provider stream sent nothing for ${options.idleTimeoutMs}ms and was abandoned; try again, or pick a faster model if this repeats`,
       { code: "timeout", provider, model, cause: options.error },
     );
   }
   if (options.stopped === "ceiling") {
     return new ModelCallError(
-      `Model call ran past the ${options.ceilingMs}ms this invocation had left; the stream was still alive, so raise the route's maxDuration or lower COUNCIL_MAX_OUTPUT_TOKENS if this repeats`,
+      `Model call ran past the ${options.ceilingMs}ms this invocation had left; the stream was still alive, so lower the effort or pick a faster model if this repeats`,
       { code: "timeout", provider, model, cause: options.error },
     );
   }

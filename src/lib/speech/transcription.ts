@@ -188,7 +188,7 @@ export class OpenAITranscriptionService implements TranscriptionService {
  * rather than a 500: dictation missing is a configuration state, not a bug.
  */
 export function transcriptionServiceFromEnv(
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv,
   fetchImpl?: FetchLike,
   record?: ServiceCallRecorder,
 ): TranscriptionService | undefined {

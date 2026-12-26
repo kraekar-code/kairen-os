@@ -76,7 +76,7 @@ export interface LibraryStore {
   listLibrary(): Promise<LibraryEntry[]>;
   /** One inspiration with its analysis; undefined when no inspiration has this id. */
   getLibraryEntry(id: string): Promise<LibraryEntry | undefined>;
-  /** The ids of the inspirations whose analysis has an embedding, the most similar to `query` first: the "sémantique" search. */
+  /** The ids of the inspirations whose analysis has an embedding, the most similar to `query` first: the "Semantic search" toggle. */
   rankBySimilarity(query: readonly number[]): Promise<string[]>;
 }
 

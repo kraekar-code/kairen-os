@@ -7,7 +7,7 @@ import type { VeqiStore } from "./store";
 import type { VeqiUsageRecorder } from "./types";
 
 /**
- * Veqi Core, assembled. A host (Kairen today, Veqi's own service later)
+ * Veqi Core, assembled. A host (Kairen)
  * supplies the store, the connectors it serves, how a model is chosen and
  * where existing users' profiles are imported from; everything else is Veqi's.
  */

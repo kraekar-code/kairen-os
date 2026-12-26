@@ -19,7 +19,7 @@ DATABASE_URL=postgres://…   # Neon / Vercel Postgres; tables are created on fi
 
 | Variable | Meaning |
 | --- | --- |
-| `KAIREN_DATABASE_URL`, `COUNCIL_DATABASE_URL`, `DATABASE_URL`, `POSTGRES_URL` | First one set selects the Postgres store. |
+| `KAIREN_DATABASE_URL`, `DATABASE_URL`, `POSTGRES_URL` | First one set selects the Postgres store. |
 | `KAIREN_STORE` | Force `postgres`, `file` or `memory`. Without a database URL the default is `file`. |
 | `KAIREN_DATA_DIR` | Directory of the file store (default `.kairen/`, git-ignored). Local development only: it does not survive Vercel invocations, and the log warns when it is used there. |
 
@@ -32,26 +32,45 @@ as data migrations (`CONTROL_DATA_MIGRATIONS` in
 `kairen_data_migrations`; a failed one keeps its error on its row there and is
 retried after 15 minutes.
 
-With only this, every agent runs in **simulation**: the whole loop works and
+### Variables that changed name
+
+The old name still works while the new one is unset. Kairen's log names each
+old one a deployment sets (`control.renamed_variable`).
+
+| Use | Instead of |
+| --- | --- |
+| `KAIREN_DATABASE_URL` | `COUNCIL_DATABASE_URL` |
+| `KAIREN_MODELS_JSON` | `COUNCIL_MODELS_JSON` |
+| `KAIREN_MODEL_PRICING_JSON` | `COUNCIL_MODEL_PRICING_JSON` |
+| `KAIREN_VEQI_VOICE`, `KAIREN_VEQI_VOICE_MODEL`, `KAIREN_VEQI_VOICE_URL` | `KAIREN_REN_VOICE`, `KAIREN_REN_VOICE_MODEL`, `KAIREN_REN_VOICE_URL` |
+
+With only the minimum above, every agent runs in **simulation**: the whole loop works and
 nothing real is built — useful to learn the product, not to ship.
 
 ## Language-model agents (Product Owner, Design, QA, Review, Release notes)
 
-```text
-ANTHROPIC_API_KEY=…
-OPENAI_API_KEY=…
-```
+Enter the keys in **Settings, AI connection**, or set them here. A variable
+always wins over a key entered on the screen, and both serve the same features:
 
-Each model becomes selectable for the Claude or OpenAI agent,
+| Variable | What it serves |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Claude models, for the missions and Veqi; the documents Veqi reads. |
+| `OPENAI_API_KEY` | OpenAI models, for the missions and Veqi; dictation, Veqi's voice and phone calls, the Idea Lab's transcripts and search. |
+| `ELEVENLABS_API_KEY` | Optional: an ElevenLabs voice for Veqi, and its characters on the Spend page. |
+| `KAIREN_COMPATIBLE_URL` | Optional: the address of another service that speaks OpenAI's API (OpenRouter, Mistral, Groq, DeepSeek, Ollama). |
+| `KAIREN_COMPATIBLE_API_KEY` | That service's key, when it has one. Read only with the address. |
+| `KAIREN_COMPATIBLE_MODELS` | Its models to offer, separated by commas, as the service names them. |
+
+Each model becomes selectable for its provider's agent,
 per role, on the project's Knowledge & settings screen (Models) and on the
 Agents screen. Details, and how to declare a model that is not built in:
 [`docs/model-configuration.md`](../model-configuration.md).
 
 With `ANTHROPIC_API_KEY` set, Claude Opus 5.5, Claude Sonnet 5.5, Claude
-Sonnet 5 and Claude Haiku 4.5 are selectable without being declared; with
+Sonnet 5, Claude Haiku 4.5 and Claude Haiku 5.5 are selectable without being declared; with
 `OPENAI_API_KEY` set, GPT-6 Astra, GPT-6 Sol and GPT-6 Luna are. A role can
 move to a lighter or stronger model without a redeploy, and the two API keys
-are all a deployment needs: `COUNCIL_MODELS_JSON` is only for other models.
+are all a deployment needs: `KAIREN_MODELS_JSON` is only for other models.
 
 Each role also has an **effort**: the model's default, low, medium or high.
 Higher effort thinks longer — more tokens and time, better on hard problems.
@@ -857,7 +876,7 @@ the number of unpriced calls:
 
 | Variable | Meaning |
 | --- | --- |
-| `KAIREN_MODEL_PRICING_JSON` | Prices by `provider:model` (a dated snapshot takes its model's price) or `provider:*`, e.g. `{"openai:gpt-5":{"inputPerMillionUsd":1.25,"outputPerMillionUsd":10,"cacheReadPerMillionUsd":0.125}}`. Overrides the built-in prices and `COUNCIL_MODEL_PRICING_JSON`, which is read too. |
+| `KAIREN_MODEL_PRICING_JSON` | Prices by `provider:model` (a dated snapshot takes its model's price) or `provider:*`, e.g. `{"openai:gpt-5":{"inputPerMillionUsd":1.25,"outputPerMillionUsd":10,"cacheReadPerMillionUsd":0.125}}`. Overrides the built-in prices. |
 
 The Explorer's web searches are billed by the provider on top of the tokens.
 Kairen adds them to the cost of the call that ran them at $10 per 1,000,
@@ -878,6 +897,57 @@ that follow. Costs are estimates from list prices, not your invoice.
 Per-project rules (merge policy, parallel development, correction rounds)
 and the model and effort of each role live on the project's Knowledge &
 settings screen, not in the environment.
+
+### Budgets
+
+| Variable | Meaning |
+| --- | --- |
+| `KAIREN_MONTHLY_BUDGET_USD` | The most Kairen's own model calls may cost in a calendar month (UTC), at list prices. Past it, Kairen refuses them (`budget_exceeded`) until the next month or a higher value. |
+| `KAIREN_PROJECT_MONTHLY_BUDGETS` | The same, per project: a JSON object keyed by slug or id, `"*"` for every project not named, e.g. `{"storefront":25,"*":10}`. |
+
+### Veqi
+
+Its model and its voice are chosen in **Veqi, Settings**. These set them for
+the whole deployment:
+
+| Variable | Meaning |
+| --- | --- |
+| `VEQI_MODEL` | The conversation model, for everyone: the choice is then hidden. A model id of Kairen's, e.g. `claude.haiku-5-5`. |
+| `VEQI_MODEL_SIMPLE`, `VEQI_MODEL_BALANCED`, `VEQI_MODEL_COMPLEX` | The model behind each effort level, by the same ids. |
+| `VEQI_DOCUMENT_MODEL` | The Claude model that reads attached PDFs and pictures, by Anthropic's id. |
+| `KAIREN_VEQI_VOICE`, `KAIREN_VEQI_VOICE_MODEL` | The OpenAI voice and live model used while Veqi's settings name none. |
+| `KAIREN_VEQI_VOICE_URL`, `KAIREN_ELEVENLABS_URL` | Another address for OpenAI's live sessions or ElevenLabs' API, for instance a regional one. |
+| `ELEVENLABS_AGENT_ID` | An ElevenLabs agent of your own. By default, Kairen creates one and keeps it on Veqi's profile. |
+| `VEQI_DATABASE_URL`, `VEQI_STORE` | Where Veqi keeps its conversations and memory: Kairen's database by default; `VEQI_STORE` forces `postgres` or `memory`. |
+
+Dictation has its own page: [Voice dictation](../voice-dictation.md).
+
+### Phone, SMS, WhatsApp and Telegram
+
+Behind the beta feature of the same name ([below](#beta-features)).
+
+| Variable | Meaning |
+| --- | --- |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Your Twilio account. The token also proves that a call to Kairen's webhooks comes from Twilio. |
+| `TWILIO_WHATSAPP_FROM` | Kairen's WhatsApp sender, `+14155238886`. Turns WhatsApp on. Webhook: `/api/channels/whatsapp`. |
+| `TWILIO_SMS_FROM` | Kairen's SMS number: the fallback of an important notification. Needs WhatsApp too. |
+| `TWILIO_VOICE_STREAM_URL` | The address of the voice bridge, `wss://…/twilio/stream`. Turns phone calls on. Webhook: `/api/channels/voice`. |
+| `TWILIO_VOICE_FROM` | Kairen's phone number: lets Veqi place calls. |
+| `TWILIO_WHATSAPP_WEBHOOK_URL`, `TWILIO_VOICE_WEBHOOK_URL` | The webhook's address as set in Twilio, only when a proxy changes it on the way. |
+| `KAIREN_VOICE_BRIDGE_PORT` | The port the voice bridge (`npm run voice-bridge`) listens on: `PORT`, else `8787`, by default. |
+| `TELEGRAM_BOT_TOKEN` | Veqi's Telegram bot. `TELEGRAM_BOT_TOKEN_<NAME>` adds another. |
+| `TELEGRAM_WEBHOOK_SECRET` | The `secret_token` given to `setWebhook`; by default, derived from the bot's token. `TELEGRAM_WEBHOOK_SECRET_<NAME>` for another bot. |
+
+The voice bridge is a process of its own: give it the app's database and
+`AUTH_SECRET`, and it uses the OpenAI key entered in Settings; an
+`OPENAI_API_KEY` of its own wins.
+
+### Mac app
+
+| Variable | Meaning |
+| --- | --- |
+| `KAIREN_DESKTOP_REPOSITORY` | The repository that builds the Mac app, owner/name. By default, the one Vercel deploys Kairen from. |
+| `KAIREN_DESKTOP_REF` | The branch it is built from, `main` by default. |
 
 ## Scheduled advance (missions move while Kairen is closed)
 
@@ -924,7 +994,7 @@ need an advance to run, hence the schedule.
 `POST /api/idea-lab/telegram` is the Idea Lab bot's webhook: share an
 Instagram reel or post to the bot, with a note if you like, and it is stored
 in `idea_lab_inspirations` (status `received`, one row per link) and the bot
-answers "reçu ✓". A message without an Instagram link gets a reply saying
+answers "received ✓". A message without an Instagram link gets a reply saying
 what to send and stores nothing. Not behind the sign-in; without all three
 variables the endpoint answers 503.
 
@@ -961,6 +1031,11 @@ transcribes it with the dictation's service (`OPENAI_API_KEY`,
 | Variable | Meaning |
 | --- | --- |
 | `IDEA_LAB_ANALYST_MODEL` | Optional: the configured model id the Analyst runs on (for example `claude.haiku-4-5`). By default, Claude Haiku 4.5 or GPT-6 Luna, whichever the API keys allow, else the first configured model. Without any model the route answers 503. |
+| `IDEA_LAB_KEY_FRAMES_MODEL` | Optional: the model that reads the text shown in a video's images. By default, the Analyst's. |
+| `IDEA_LAB_PREFERENCE_MODEL` | Optional: the model that learns from your decisions. By default, chosen like the Analyst's. |
+| `IDEA_LAB_STRATEGIST_MODEL` | Optional: the model of the weekly synthesis. By default, the most capable one the API keys allow. |
+| `IDEA_LAB_LAUNCHER_MODEL` | Optional: the model that turns a concept into a project. By default, chosen like the Strategist's. |
+| `IDEA_LAB_EMBEDDING_MODEL` | Optional: OpenAI's model behind the library's search, `text-embedding-3-small` by default. |
 
 The Analyst's themes come from `IDEA_LAB_THEMES` in
 `src/lib/idea-lab/analyst.ts`: add one there to extend the list.
@@ -1030,7 +1105,9 @@ on the web) needs `/api/projects` added next to `/api/missions`.
 These work but are less tested than the rest. Each follows its flag's file in
 `feature-flags/`; the environment variable wins over it (`true` or `false`),
 and a file holding `"beta": true` puts a **Beta** badge on the feature's
-screens.
+screens. A file may hold one value for `production` and one for `qa`:
+`KAIREN_ENVIRONMENT` says which this deployment is. By default, a Vercel
+production deployment is `production` and anything else is `qa`.
 
 | Feature | Variable | While it is off |
 | --- | --- | --- |
@@ -1056,6 +1133,13 @@ the page works.
 | `ANTHROPIC_ADMIN_KEY`, `ANTHROPIC_ADMIN_KEY_PERSONAL` | An Admin API key of an Anthropic organization (the second for another organization). The Admin API does not exist for an individual account. |
 | `OPENAI_ADMIN_KEY` | An OpenAI admin key, or a key with the scope `api.usage.read`. |
 | `ELEVENLABS_API_KEY` | The key Kairen's voice uses: it also reads the subscription's characters. |
+
+| Variable | Meaning |
+| --- | --- |
+| `KAIREN_SPEND_SOURCES` | Replaces the accounts above: a JSON array of `{"label":"…","provider":"anthropic","keyEnv":"NAME_OF_THE_VARIABLE"}` (`anthropic`, `openai` or `elevenlabs`). |
+| `KAIREN_APP_MONTHLY_BUDGETS` | The budget shown next to each application, in USD: a JSON object keyed by its name, `"total"` for all of them. It stops nothing. |
+| `KAIREN_SPEND_VIEWERS` | The e-mail addresses that may open the page, separated by commas. Empty: everyone who can sign in. |
+| `KAIREN_SERVICE_PRICES` | Unit prices of what is not billed by the token, e.g. `{"elevenlabs:conversational_ai:sessions":0.08}`. |
 
 The page groups amounts by name: give an application the same name as an
 Anthropic workspace and as an OpenAI project.

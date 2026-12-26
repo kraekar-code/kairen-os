@@ -75,7 +75,7 @@ async function preferenceRows(client: SqlClient) {
   return client.query<{ id: string; kind: string; statement: string; derived_from_concept_id: string | null }>(`SELECT id, kind, statement, derived_from_concept_id FROM idea_lab_preferences ORDER BY updated_at, id`);
 }
 
-test("a Rejeté decision with reason “trop concurrentiel” stores one dislikes preference linked to the concept", async () => {
+test("a Rejected decision with reason “trop concurrentiel” stores one dislikes preference linked to the concept", async () => {
   await withPostgres(async ({ client, store }) => {
     const ids = await seed(store);
     const { deps, requests } = preferenceDeps(store, () => ({ kind: "dislikes", statement: "Les marchés déjà très concurrentiels.", updates_preference_id: "" }));
@@ -87,7 +87,7 @@ test("a Rejeté decision with reason “trop concurrentiel” stores one dislike
     );
     // One short call that reads the decision, the reason and the concept, held to the kinds a rejection may teach.
     assert.equal(requests.length, 1);
-    assert.match(requests[0].user, /Decision: Rejeté/);
+    assert.match(requests[0].user, /Decision: Rejected/);
     assert.match(requests[0].user, /Reason: trop concurrentiel/);
     assert.match(requests[0].user, /title: Alpha/);
     assert.deepEqual((requests[0].response?.schema.properties as Record<string, { enum?: string[] }>).kind.enum, ["dislikes", "constraint"]);
@@ -114,7 +114,7 @@ test("a Go decision derives a likes preference, and a later Go updates it, linke
   });
 });
 
-test("a reason that states a constraint derives a constraint; Plus tard may derive none; a failed call keeps the decision", async () => {
+test("a reason that states a constraint derives a constraint; Later may derive none; a failed call keeps the decision", async () => {
   const store = new MemorySynthesisStore(new MemoryInspirationStore());
   const ids = await seed(store);
   const constraint = preferenceDeps(store, () => ({ kind: "constraint", statement: "Pas plus de cinq heures par semaine.", updates_preference_id: "" }));

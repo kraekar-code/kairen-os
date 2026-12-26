@@ -43,7 +43,7 @@ export function VeqiVoiceButton({
     launch.take();
     if (voice.state === "idle") void voice.start();
   }, [launch, voice]);
-  const label = voice.state === "connecting" ? "Connexion à Veqi…" : voice.state === "live" ? "Show the call with Veqi" : "Parler avec Veqi";
+  const label = voice.state === "connecting" ? "Connecting to Veqi…" : voice.state === "live" ? "Show the call with Veqi" : "Talk with Veqi";
 
   return (
     <span className="flex items-center gap-1">

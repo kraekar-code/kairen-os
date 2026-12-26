@@ -45,7 +45,7 @@ test("an MCP application joins Veqi: its tools are namespaced, graded by their a
   const account = await core.accounts.resolve({ provider: "backoffice", subject: "backoffice-user" });
   await core.accounts.updateConnection(account.id, "backoffice", { grants: { execute: false } });
 
-  const events = await collect(core.engine.ask({ account, context: { surface: "extension", page: { url: "https://backoffice.example.com/systems/billing" } }, message: "Show diagram d1" }));
+  const events = await collect(core.engine.ask({ account, context: { surface: "api", page: { url: "https://backoffice.example.com/systems/billing" } }, message: "Show diagram d1" }));
   assert.equal(events.at(-1)?.type, "done");
   assert.deepEqual(model.requests[0].tools?.map((tool) => tool.name).filter((name) => !name.startsWith("veqi_")), ["backoffice_get_diagram"], "the destructive tool is not granted");
   assert.match(model.requests[0].system, /The user is in Backoffice's workspace 'billing'/);

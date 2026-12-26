@@ -185,7 +185,7 @@ test("toggleFeatureFlag refuses a stale page, an unknown flag and a project with
 
   const plain = createHarness();
   const local = await plain.createProject({}, simulationTeam());
-  await assert.rejects(plain.service.toggleFeatureFlag(OWNER, local.slug, "footage-edit", true, "Ada"), /Connectez un dépôt/);
+  await assert.rejects(plain.service.toggleFeatureFlag(OWNER, local.slug, "footage-edit", true, "Ada"), /Connect a repository/);
 });
 
 test("with a production branch, a flag on in QA and off in production stays off in production after the next release", async () => {

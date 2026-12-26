@@ -11,9 +11,10 @@ import { makeMission } from "@/lib/control-plane/testing";
 import { BUILT_IN_PRICES, usageOfCall } from "@/lib/control-plane/usage";
 import { PROPOSE_INSTRUCTIONS_TOOL, VEQI_WEB_SEARCHES, WEB_SEARCH_TOOL } from "@/veqi/core/engine";
 import { MemoryVeqiStore } from "@/veqi/core/store";
+import { testCore } from "@/veqi/core/test-support";
 import { ChannelConversationService } from "@/lib/control-plane/channels/conversation-service";
 import { NO_VEQI_ACCOUNT, projectThreadId, VeqiAssistant } from "./assistant-adapter";
-import { KAIREN_CONTEXT_NOTE, kairenToolAccess, LIST_PROJECTS_TOOL, recognizeKairenUrl } from "./connector";
+import { KAIREN_CONTEXT_NOTE, kairenAdmits, kairenIdentity, kairenToolAccess, LIST_PROJECTS_TOOL, recognizeKairenUrl } from "./connector";
 import { createVeqiRuntime, kairenOriginsFromEnv } from "./runtime";
 
 const MODEL = { id: "anthropic.haiku", label: "Claude Haiku", provider: "anthropic" as const, model: "claude-haiku-4-5", effort: false };
@@ -199,6 +200,14 @@ test("each Kairen tool has the access level of what it does", () => {
   assert.equal(kairenToolAccess("draw_mockup"), "write");
   assert.equal(kairenToolAccess(EXECUTE_MERGE_TOOL), "execute");
   assert.equal(kairenToolAccess("execute_approve_release"), "execute");
+});
+
+test("Kairen admits an account as an owner only while that owner's email is allowed", async () => {
+  const core = testCore();
+  const account = await core.accounts.resolve(kairenIdentity({ id: "google_42", email: "owner@example.com" }));
+  assert.equal(kairenAdmits(account, "google_42", "owner@example.com"), true);
+  assert.equal(kairenAdmits(account, "google_42", "someone@example.com"), false);
+  assert.equal(kairenAdmits(account, "google_99", "owner@example.com"), false);
 });
 
 test("once Kairen no longer admits the email, Veqi stops reaching Kairen for that account", async () => {

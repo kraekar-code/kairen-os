@@ -6,7 +6,7 @@ import type { ControlService, ProjectInput } from "./service";
 import { errorMessage } from "@/lib/error-message";
 
 /**
- * « Lancer le projet » from a conversation with Veqi, once its brief is ready:
+ * "Launch the project" from a conversation with Veqi, once its brief is ready:
  * a small state machine over named steps, each run through a port so the
  * existing flows do the work (`controlServiceLaunchPorts`):
  *

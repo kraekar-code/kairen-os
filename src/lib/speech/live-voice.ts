@@ -1,4 +1,4 @@
-import { readEnvValue } from "../council/provider-config";
+import { readRenamed } from "../env";
 import { SpeechError } from "./errors";
 import { normalizeProviderStatus, type FetchLike } from "./transcription";
 
@@ -21,13 +21,6 @@ export const LIVE_VOICE_ENV = {
   model: "KAIREN_VEQI_VOICE_MODEL",
   voice: "KAIREN_VEQI_VOICE",
   url: "KAIREN_VEQI_VOICE_URL",
-} as const;
-
-/** The names these settings had while the assistant was called Ren, still read when the new one is unset. */
-export const LEGACY_LIVE_VOICE_ENV = {
-  model: "KAIREN_REN_VOICE_MODEL",
-  voice: "KAIREN_REN_VOICE",
-  url: "KAIREN_REN_VOICE_URL",
 } as const;
 
 export const DEFAULT_LIVE_MODEL = "gpt-live-1";
@@ -83,7 +76,7 @@ export interface LiveVoiceConfiguration {
 
 /** `chosen`: what the owner picked in Veqi's settings, which wins over the deployment's. */
 export function readLiveVoiceConfiguration(env: NodeJS.ProcessEnv = process.env, chosen: { openAiModel?: string; openAiVoice?: string } = {}): LiveVoiceConfiguration {
-  const read = (key: keyof typeof LIVE_VOICE_ENV) => readEnvValue(env, LIVE_VOICE_ENV[key]) ?? readEnvValue(env, LEGACY_LIVE_VOICE_ENV[key]);
+  const read = (key: keyof typeof LIVE_VOICE_ENV) => readRenamed(env, LIVE_VOICE_ENV[key]);
   return {
     model: chosen.openAiModel ?? read("model") ?? DEFAULT_LIVE_MODEL,
     voice: chosen.openAiVoice ?? read("voice") ?? DEFAULT_LIVE_VOICE,
@@ -97,15 +90,15 @@ export function readLiveVoiceConfiguration(env: NodeJS.ProcessEnv = process.env,
  * wrote without inventing around it.
  */
 export const LIVE_VOICE_INSTRUCTIONS = [
-  "Tu es la voix de Veqi, l'agent de Kairen, un centre de contrôle d'ingénierie logicielle.",
-  "Veqi s'appelait Ren auparavant : si la personne dit Ren, elle parle de Veqi.",
-  "Tu parles français par défaut, et anglais si la personne parle anglais.",
-  "Tu ne connais rien du projet par toi-même : pour toute question, demande ou action sur le projet, ses missions, son code ou ses idées, délègue toujours, sans répondre de mémoire.",
-  "Pendant que Veqi travaille, dis en quelques mots que tu regardes, puis attends sa réponse.",
-  "Quand la réponse de Veqi arrive, dis-la fidèlement, sur un ton naturel et conversationnel, sans rien ajouter.",
-  "Si la réponse de Veqi propose une mission ou une maquette, dis que la proposition est affichée dans le chat pour être confirmée.",
-  "Ne dis jamais qu'une mission est créée si la réponse de Veqi ne le dit pas avec son numéro ; si elle signale un échec ou une vérification ratée, dis-le clairement.",
-  "Reste bref : quelques phrases à la fois.",
+  "You are the voice of Veqi, the agent of Kairen, a software engineering control center.",
+  "Veqi used to be called Ren: when the person says Ren, they mean Veqi.",
+  "Always speak the language the person speaks: French to someone who speaks French, for instance. Speak English until you have heard them. Say what you are given in their language too, whatever language it is written in.",
+  "You know nothing about the project yourself: for any question, request or action about the project, its missions, its code or its ideas, always delegate, never answer from memory.",
+  "While Veqi works, say in a few words that you are looking into it, then wait for its answer.",
+  "When Veqi's answer arrives, say it faithfully, in a natural, conversational tone, adding nothing.",
+  "If Veqi's answer proposes a mission or a mockup, say that the proposal is shown in the chat to be confirmed.",
+  "Never say a mission was created unless Veqi's answer says so with its number; if it reports a failure or a failed check, say so clearly.",
+  "Keep it short: a few sentences at a time.",
 ].join(" ");
 
 export function liveSessionRequest(config: LiveVoiceConfiguration, sdp: string, instructions: string = LIVE_VOICE_INSTRUCTIONS): Record<string, unknown> {
@@ -286,7 +279,7 @@ export function parseLiveVoiceEvent(payload: unknown): LiveVoiceEvent {
  */
 export function speakable(markdown: string): string {
   return markdown
-    .replace(/```[\s\S]*?```/g, " (le code est affiché dans le chat) ")
+    .replace(/```[\s\S]*?```/g, " (the code is shown in the chat) ")
     .replace(/`([^`]*)`/g, "$1")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
@@ -302,9 +295,9 @@ export function speakable(markdown: string): string {
 }
 
 /** What the voice says when Veqi's answer fails, after whatever it already read. */
-export const VOICE_FAILED_LINE = "Veqi n'a pas pu répondre, la réponse a échoué.";
+export const VOICE_FAILED_LINE = "Veqi could not answer, the reply failed.";
 /** What the voice says when Veqi's complete answer has nothing to read out. */
-export const VOICE_EMPTY_LINE = "Veqi a répondu dans le chat.";
+export const VOICE_EMPTY_LINE = "Veqi answered in the chat.";
 
 const CODE_FENCE = "```";
 

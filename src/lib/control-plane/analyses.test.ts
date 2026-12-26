@@ -472,13 +472,13 @@ test("diagnosisProposal asks why the mission is blocked at its PR head, from the
   });
   const proposal = diagnosisProposal(mission, dossier);
   assert.deepEqual(proposal, {
-    question: `Mission #1 est bloquée (correction_limit) sur PR #543 à ${HEAD}. Pourquoi, quelle cause racine, quel plus petit pas débloque ?`,
+    question: `Mission #1 is blocked (correction_limit) on PR #543 at ${HEAD}. Why, what is the root cause, and what smallest step unblocks it?`,
     angles: [
-      "Dernier constat de revue non résolu : « The guard reads plan.missions ». Est-il réellement corrigé à la tête de la PR ?",
-      "Réponse contestée du développeur (round 2) : « I disagree: the guard already skips ordinary releases. ». Le code lui donne-t-il raison ?",
-      "Check CI en échec : verify (failure), « release-notes.test.ts: expected 2 notes, got 3 ». Quelle ligne du diff le casse ?",
-      "impactedAreas face aux fichiers du diff : 2 fichier(s), 1 hors des zones prévues (src/lib/store.ts), 1 zone(s) non touchée(s) (src/app/releases).",
-      "Convergence des rounds : 2 round(s) de correction, 2 constat(s) au dernier, dont 1 déjà au round précédent. La boucle converge-t-elle, ou tourne-t-elle sur le même point ?",
+      "Last unresolved review finding: “The guard reads plan.missions”. Is it really fixed at the PR's head?",
+      "Developer's disputed reply (round 2): “I disagree: the guard already skips ordinary releases.”. Does the code prove it right?",
+      "Failed CI check: verify (failure), “release-notes.test.ts: expected 2 notes, got 3”. Which line of the diff breaks it?",
+      "impactedAreas against the diff's files: 2 file(s), 1 outside the planned areas (src/lib/store.ts), 1 area(s) untouched (src/app/releases).",
+      "Convergence of the rounds: 2 correction round(s), 2 finding(s) in the last, 1 of them already in the round before. Is the loop converging, or circling the same point?",
     ],
   });
   // Pure: the same input gives the same proposal.
@@ -546,7 +546,7 @@ test("flag on: a diagnosis's first answer offers the analysis on the PR head, la
     const view = await s.harness.service.exploration(OWNER, s.project.slug, 1);
     const answer = view.exploration.messages[1];
     assert.equal(answer.author, "explorer");
-    assert.equal(answer.proposal?.question, `Mission #1 est bloquée (correction_limit) sur PR #543 à ${HEAD}. Pourquoi, quelle cause racine, quel plus petit pas débloque ?`);
+    assert.equal(answer.proposal?.question, `Mission #1 is blocked (correction_limit) on PR #543 at ${HEAD}. Why, what is the root cause, and what smallest step unblocks it?`);
     assert.equal(answer.proposal?.outcome, undefined);
     // Offered, never started: the launch form shows the ceiling and the estimate.
     assert.equal(s.runner.dispatches.length, 0);

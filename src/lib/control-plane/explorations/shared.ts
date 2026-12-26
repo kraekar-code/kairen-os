@@ -37,7 +37,7 @@ export interface MissionDraftInput {
   mode?: MissionMode;
 }
 
-export const NEXT_ACTIONS = ["Brouillon prêt", "Analyse proposée", "Gardée en idée", "À vous"] as const;
+export const NEXT_ACTIONS = ["Draft ready", "Analysis proposed", "Saved as idea", "Your turn"] as const;
 
 /** What an open exploration expects next. */
 export type ExplorationNextAction = (typeof NEXT_ACTIONS)[number];
@@ -45,28 +45,28 @@ export type ExplorationNextAction = (typeof NEXT_ACTIONS)[number];
 /**
  * What is expected next on an exploration, in addition to its activity;
  * derived from its fields and never stored. A closed exploration (archived or
- * turned into a mission) only ever shows 'Gardée en idée', when an Idea points
+ * turned into a mission) only ever shows 'Saved as idea', when an Idea points
  * to it; the other statuses need it open. For an open one, when several apply,
  * the most specific wins, in this order:
  *
- * 1. 'Brouillon prêt': the Explorer's mission draft is waiting for review.
- * 2. 'Analyse proposée': the latest proposal of a deep analysis has no outcome yet.
- * 3. 'Gardée en idée': an Idea points to the exploration (`keptAsIdea`).
- * 4. 'À vous': the last message is the Explorer's, so the next move is the human's.
+ * 1. 'Draft ready': the Explorer's mission draft is waiting for review.
+ * 2. 'Analysis proposed': the latest proposal of a deep analysis has no outcome yet.
+ * 3. 'Saved as idea': an Idea points to the exploration (`keptAsIdea`).
+ * 4. 'Your turn': the last message is the Explorer's, so the next move is the human's.
  *
- * (A draft and a proposal both sit under an Explorer message, so 'À vous'
+ * (A draft and a proposal both sit under an Explorer message, so 'Your turn'
  * comes last: it is the general case the others refine.)
  */
 export function explorationNextAction(
   exploration: { status: Exploration["status"]; messages: ReadonlyArray<{ author: ExplorationMessage["author"]; proposal?: { outcome?: AnalysisProposal["outcome"] } }>; draft?: unknown; hasDraft?: boolean; keptAsIdea?: boolean },
 ): ExplorationNextAction | undefined {
   // A closed (archived or converted) exploration expects nothing from anyone, but the Idea that points to it stays worth showing.
-  if (exploration.status !== "open") return exploration.keptAsIdea ? "Gardée en idée" : undefined;
-  if (exploration.draft || exploration.hasDraft) return "Brouillon prêt";
+  if (exploration.status !== "open") return exploration.keptAsIdea ? "Saved as idea" : undefined;
+  if (exploration.draft || exploration.hasDraft) return "Draft ready";
   const proposed = [...exploration.messages].reverse().find((message) => message.proposal);
-  if (proposed && !proposed.proposal?.outcome) return "Analyse proposée";
-  if (exploration.keptAsIdea) return "Gardée en idée";
-  if (exploration.messages.at(-1)?.author === "explorer") return "À vous";
+  if (proposed && !proposed.proposal?.outcome) return "Analysis proposed";
+  if (exploration.keptAsIdea) return "Saved as idea";
+  if (exploration.messages.at(-1)?.author === "explorer") return "Your turn";
   return undefined;
 }
 

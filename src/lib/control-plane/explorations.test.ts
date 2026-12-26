@@ -45,22 +45,22 @@ test("explorationNextAction derives what is expected next, with a fixed preceden
   const human = { author: "human" } as const;
   const explorer = { author: "explorer" } as const;
   const open = { status: "open", messages: [human, explorer] } as const;
-  assert.equal(explorationNextAction(open), "À vous", "the last message is the Explorer's");
+  assert.equal(explorationNextAction(open), "Your turn", "the last message is the Explorer's");
   assert.equal(explorationNextAction({ status: "open", messages: [human] }), undefined, "the Explorer owes the answer");
   assert.equal(explorationNextAction({ status: "open", messages: [] }), undefined, "no messages");
-  assert.equal(explorationNextAction({ ...open, draft: { title: "x" } }), "Brouillon prêt");
-  assert.equal(explorationNextAction({ ...open, hasDraft: true }), "Brouillon prêt", "a listing flags its draft");
+  assert.equal(explorationNextAction({ ...open, draft: { title: "x" } }), "Draft ready");
+  assert.equal(explorationNextAction({ ...open, hasDraft: true }), "Draft ready", "a listing flags its draft");
   const proposed = [human, { ...explorer, proposal: {} }];
-  assert.equal(explorationNextAction({ status: "open", messages: proposed }), "Analyse proposée");
-  assert.equal(explorationNextAction({ status: "open", messages: [human, { ...explorer, proposal: { outcome: "declined" } }] }), "À vous", "a decided proposal is no longer proposed");
-  assert.equal(explorationNextAction({ ...open, keptAsIdea: true }), "Gardée en idée");
-  assert.equal(explorationNextAction({ status: "open", messages: [human], keptAsIdea: true }), "Gardée en idée");
-  // Precedence: draft > proposal > idea > À vous.
-  assert.equal(explorationNextAction({ status: "open", messages: proposed, draft: {}, keptAsIdea: true }), "Brouillon prêt");
-  assert.equal(explorationNextAction({ status: "open", messages: proposed, keptAsIdea: true }), "Analyse proposée");
+  assert.equal(explorationNextAction({ status: "open", messages: proposed }), "Analysis proposed");
+  assert.equal(explorationNextAction({ status: "open", messages: [human, { ...explorer, proposal: { outcome: "declined" } }] }), "Your turn", "a decided proposal is no longer proposed");
+  assert.equal(explorationNextAction({ ...open, keptAsIdea: true }), "Saved as idea");
+  assert.equal(explorationNextAction({ status: "open", messages: [human], keptAsIdea: true }), "Saved as idea");
+  // Precedence: draft > proposal > idea > Your turn.
+  assert.equal(explorationNextAction({ status: "open", messages: proposed, draft: {}, keptAsIdea: true }), "Draft ready");
+  assert.equal(explorationNextAction({ status: "open", messages: proposed, keptAsIdea: true }), "Analysis proposed");
   assert.equal(explorationNextAction({ status: "archived", messages: [human, explorer], draft: {}, proposal: undefined } as never), undefined, "a closed exploration expects nothing");
-  assert.equal(explorationNextAction({ status: "archived", messages: [human, explorer], draft: {}, keptAsIdea: true }), "Gardée en idée", "an Idea keeps showing after the exploration is archived");
-  assert.equal(explorationNextAction({ status: "converted", messages: proposed, keptAsIdea: true } as never), "Gardée en idée", "and after it is converted");
+  assert.equal(explorationNextAction({ status: "archived", messages: [human, explorer], draft: {}, keptAsIdea: true }), "Saved as idea", "an Idea keeps showing after the exploration is archived");
+  assert.equal(explorationNextAction({ status: "converted", messages: proposed, keptAsIdea: true } as never), "Saved as idea", "and after it is converted");
 });
 
 /** The simulation, with the Explorer's methods replaced. */

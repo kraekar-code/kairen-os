@@ -65,7 +65,7 @@ function StateCells({ row, flag, option, columns, target }: { row: FlagStateRow;
           <FlagStateChip environment="Prod" state={row.production ?? "absent"} />
           {row.pendingRelease ? (
             <p className="text-xs text-muted-foreground">
-              Arrive en production à la prochaine release{row.plannedProduction && row.plannedProduction !== row.qa ? ` (${STATE_LABEL[row.plannedProduction]})` : ""}
+              Goes to production with the next release{row.plannedProduction && row.plannedProduction !== row.qa ? ` (${STATE_LABEL[row.plannedProduction]})` : ""}
             </p>
           ) : null}
         </div>

@@ -119,12 +119,12 @@ test("Diagnose on a correction_limit mission whose dossier exceeds 8,000 charact
   const diagnosis = exploration.diagnosis!;
   assert.ok(diagnosis.dossier.length > 8000, String(diagnosis.dossier.length));
   assert.deepEqual(diagnosis.pullRequest, { number: 1, headSha, baseBranch: "main" });
-  assert.match(diagnosis.dossier, /## Correction round 6 de la PR #1:\n> - fixed: src\/lib\/release-notes.ts/);
+  assert.match(diagnosis.dossier, /## Correction round 6 of PR #1:\n> - fixed: src\/lib\/release-notes.ts/);
   assert.ok(diagnosis.dossier.includes('- "src/lib/module0.ts" (modified, +3 −1)'), "the PR's files");
   assert.ok(diagnosis.dossier.includes("> +new in src/lib/module0.ts"), "the diff");
   assert.ok(diagnosis.dossier.includes('- check "build"'), "the failed checks");
-  assert.ok(diagnosis.dossier.includes("(3 tours antérieurs non détaillés)"));
-  assert.ok(diagnosis.dossier.includes("(6 constats déjà cités plus haut, non répétés)"), "the review's findings repeat the last round's");
+  assert.ok(diagnosis.dossier.includes("(3 earlier rounds not detailed)"));
+  assert.ok(diagnosis.dossier.includes("(6 findings already quoted above, not repeated)"), "the review's findings repeat the last round's");
   assert.ok(diagnosis.sections.some((section) => section.key === "diff"));
 });
 
@@ -174,9 +174,9 @@ test("Diagnose keeps the PR head and whatever GitHub could read when the PR desc
     const filesRead = failing === "getPullRequest";
     const descriptionRead = failing === "listPullRequestFiles";
     assert.equal(diagnosis.dossier.includes('- "src/lib/module0.ts" (modified, +3 −1)'), filesRead, `${failing}: the PR's files`);
-    assert.equal(diagnosis.dossier.includes("(fichiers de la PR #1 non lus)"), !filesRead, `${failing}: the missing file list is stated`);
-    assert.equal(/## Correction round 6 de la PR #1:/.test(diagnosis.dossier), descriptionRead, `${failing}: the correction round`);
-    assert.equal(diagnosis.dossier.includes("(description de la PR #1 non lue)"), !descriptionRead, `${failing}: the missing description is stated`);
+    assert.equal(diagnosis.dossier.includes("(files of PR #1 not read)"), !filesRead, `${failing}: the missing file list is stated`);
+    assert.equal(/## Correction round 6 of PR #1:/.test(diagnosis.dossier), descriptionRead, `${failing}: the correction round`);
+    assert.equal(diagnosis.dossier.includes("(description of PR #1 not read)"), !descriptionRead, `${failing}: the missing description is stated`);
     await harness.service.answerExploration(OWNER, project.slug, started.number);
     assert.deepEqual(refs, [headSha], `${failing}: answered at the PR head`);
   }

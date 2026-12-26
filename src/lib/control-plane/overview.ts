@@ -269,7 +269,7 @@ export function inMotion(input: InMotionInput): InMotion {
   });
   const explorations = input.explorations.map((row): InMotionExplorationRow => {
     const working = row.activity === "answering" || row.activity === "analysing";
-    const ownersMove = row.nextAction === "À vous" || row.nextAction === "Brouillon prêt" || row.nextAction === "Analyse proposée";
+    const ownersMove = row.nextAction === "Your turn" || row.nextAction === "Draft ready" || row.nextAction === "Analysis proposed";
     return {
       kind: "exploration",
       id: row.explorationId,
@@ -282,7 +282,7 @@ export function inMotion(input: InMotionInput): InMotion {
       updatedAt: row.updatedAt,
       ...(row.activity ? { activity: row.activity } : {}),
       ...(row.nextAction ? { nextAction: row.nextAction } : {}),
-      draftReady: row.nextAction === "Brouillon prêt",
+      draftReady: row.nextAction === "Draft ready",
     };
   });
   const rows: InMotionRow[] = [...missions, ...explorations].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || (a.kind === b.kind ? b.number - a.number : a.kind === "mission" ? -1 : 1));

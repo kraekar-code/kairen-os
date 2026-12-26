@@ -1,4 +1,5 @@
-import { readEnvValue } from "../council/provider-config";
+import { providerKey } from "../ai-providers";
+import { readEnvValue } from "../env";
 
 /**
  * Environment-driven configuration of the dictation provider. The API key is
@@ -13,7 +14,6 @@ import { readEnvValue } from "../council/provider-config";
  */
 
 export const SPEECH_ENV = {
-  apiKey: "OPENAI_API_KEY",
   model: "KAIREN_SPEECH_MODEL",
   maxAudioBytes: "KAIREN_SPEECH_MAX_AUDIO_BYTES",
   timeoutMs: "KAIREN_SPEECH_TIMEOUT_MS",
@@ -98,9 +98,9 @@ function readPositiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number)
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-export function readSpeechConfiguration(env: NodeJS.ProcessEnv = process.env): SpeechConfiguration {
+export function readSpeechConfiguration(env: NodeJS.ProcessEnv): SpeechConfiguration {
   return {
-    apiKey: readEnvValue(env, SPEECH_ENV.apiKey),
+    apiKey: providerKey(env, "openai"),
     model: readEnvValue(env, SPEECH_ENV.model) ?? DEFAULT_SPEECH_MODEL,
     maxAudioBytes: readPositiveInt(env, SPEECH_ENV.maxAudioBytes, DEFAULT_MAX_AUDIO_BYTES),
     timeoutMs: readPositiveInt(env, SPEECH_ENV.timeoutMs, DEFAULT_SPEECH_TIMEOUT_MS),

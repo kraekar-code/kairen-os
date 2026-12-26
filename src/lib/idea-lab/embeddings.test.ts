@@ -168,7 +168,7 @@ for (const kind of ["postgres", "memory"] as const) {
       const html = renderToStaticMarkup(
         createElement(IdeaLabLibrary, { entries, now: 0, initialSearch: "un agent pour mes emails", initialSemantic: true, initialRankedIds: result.ids, semanticSearch: async () => result }),
       );
-      assert.match(html, />sémantique</);
+      assert.match(html, />Semantic search</);
       assert.match(html, /type="checkbox"[^>]*checked=""/);
       const order = IDEAS.map((idea) => html.indexOf(idea.core));
       assert.ok(order.every((index) => index >= 0), "every inspiration is listed");
@@ -219,5 +219,5 @@ test("the semantic toggle is behind the idea-lab-launch flag", () => {
   assert.match(readFileSync("src/app/(app)/idea-lab/page.tsx", "utf8"), /semanticSearch=\{ideaLabLaunchEnabled\(\) \? semanticIdeaLabSearchAction : undefined\}/);
   assert.match(readFileSync("src/app/(app)/actions-impl/ideas.ts", "utf8"), /export async function semanticIdeaLabSearchAction\(query: string\): Promise<SemanticSearchResult> \{\n\s+await ownerId\(\);\n\s+if \(!ideaLabLaunchEnabled\(\)\) return \{ error:/);
   const off = renderToStaticMarkup(createElement(IdeaLabLibrary, { entries: [], now: 0 }));
-  assert.doesNotMatch(off, /sémantique|type="checkbox"/);
+  assert.doesNotMatch(off, /Semantic search|type="checkbox"/);
 });

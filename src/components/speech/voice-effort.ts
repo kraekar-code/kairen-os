@@ -14,27 +14,40 @@ export const VOICE_EFFORT_DEFAULT: VeqiEffort = "simple";
 export const VOICE_EFFORT_KEY = "veqi-voice-effort";
 
 export const VOICE_EFFORT_COPY: Record<VeqiEffort, string> = {
-  simple: "Rapide",
-  balanced: "Équilibré",
-  complex: "Approfondi",
+  simple: "Fast",
+  balanced: "Balanced",
+  complex: "Deep",
 };
 
-/** The phrases that ask for more thought, strongest first: the first one heard wins. */
+/** The phrases that ask for more thought, in French and in English, strongest first: the first one heard wins. */
 const VOICE_EFFORT_PHRASES: ReadonlyArray<{ phrase: string; effort: VeqiEffort }> = [
   { phrase: "réfléchis vraiment à fond", effort: "complex" },
+  { phrase: "think really hard", effort: "complex" },
+  { phrase: "think very hard", effort: "complex" },
+  { phrase: "think really deeply", effort: "complex" },
   { phrase: "réfléchis bien", effort: "balanced" },
   { phrase: "analyse en profondeur", effort: "balanced" },
+  { phrase: "think hard", effort: "balanced" },
+  { phrase: "think carefully", effort: "balanced" },
+  { phrase: "in-depth analysis", effort: "balanced" },
+  { phrase: "analyze in depth", effort: "balanced" },
+  { phrase: "analyse in depth", effort: "balanced" },
 ];
 
-/** Lower case, accents dropped and spaces collapsed: a transcript may lose an accent or double a space. */
+/** Lower case, accents dropped, spaces and hyphens collapsed: a transcript may lose an accent, double a space or write "in depth" for "in-depth". */
 function normalized(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ");
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[\s-]+/g, " ");
+}
+
+/** Whether the phrase is heard as whole words: "think hardware" does not say "think hard". */
+function says(heard: string, phrase: string): boolean {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${normalized(phrase)}(?![\\p{L}\\p{N}])`, "u").test(heard);
 }
 
 /** The effort of a spoken question: a phrase asking for more thought, else the call view's choice. */
 export function voiceEffort(question: string, selected: VeqiEffort = VOICE_EFFORT_DEFAULT): VeqiEffort {
   const heard = normalized(question);
-  return VOICE_EFFORT_PHRASES.find(({ phrase }) => heard.includes(normalized(phrase)))?.effort ?? selected;
+  return VOICE_EFFORT_PHRASES.find(({ phrase }) => says(heard, phrase))?.effort ?? selected;
 }
 
 /** The call view's last choice in this browser; "simple" when none was made or storage is unavailable. */

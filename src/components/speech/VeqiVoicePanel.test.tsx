@@ -24,12 +24,12 @@ function pressed(html: string): string[] {
   return [...html.matchAll(/<button[^>]*aria-pressed="true"[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]);
 }
 
-test("the selector offers Rapide, Équilibré and Approfondi, Rapide when nothing was chosen", () => {
+test("the selector offers Fast, Balanced and Deep, Fast when nothing was chosen", () => {
   withStorage(() => {
     const html = renderToStaticMarkup(<VoiceEffortSelector />);
     assert.match(html, /role="group" aria-label="Voice effort"/);
-    assert.deepEqual([...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]), ["Rapide", "Équilibré", "Approfondi"]);
-    assert.deepEqual(pressed(html), ["Rapide"]);
+    assert.deepEqual([...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]), ["Fast", "Balanced", "Deep"]);
+    assert.deepEqual(pressed(html), ["Fast"]);
   });
 });
 
@@ -37,15 +37,15 @@ test("a call view reopened shows the option chosen last in this browser", () => 
   withStorage((items) => {
     storeVoiceEffort("balanced");
     assert.equal(items.get(VOICE_EFFORT_KEY), "balanced");
-    assert.deepEqual(pressed(renderToStaticMarkup(<VoiceEffortSelector />)), ["Équilibré"]);
+    assert.deepEqual(pressed(renderToStaticMarkup(<VoiceEffortSelector />)), ["Balanced"]);
     storeVoiceEffort("complex");
-    assert.deepEqual(pressed(renderToStaticMarkup(<VoiceEffortSelector />)), ["Approfondi"]);
+    assert.deepEqual(pressed(renderToStaticMarkup(<VoiceEffortSelector />)), ["Deep"]);
     storeVoiceEffort("simple");
-    assert.deepEqual(pressed(renderToStaticMarkup(<VoiceEffortSelector />)), ["Rapide"]);
+    assert.deepEqual(pressed(renderToStaticMarkup(<VoiceEffortSelector />)), ["Fast"]);
   });
 });
 
-test("an unknown stored value, or no storage at all, reads as Rapide", () => {
+test("an unknown stored value, or no storage at all, reads as Fast", () => {
   withStorage((items) => {
     items.set(VOICE_EFFORT_KEY, "max");
     assert.equal(readVoiceEffort(), "simple");

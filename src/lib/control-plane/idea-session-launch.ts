@@ -6,7 +6,7 @@ import { NotFoundError, parseRepository, ValidationError } from "./service";
 import type { ControlStore } from "./store/store";
 
 /**
- * « Lancer le projet » for an idea session: the launch pipeline
+ * "Launch the project" for an idea session: the launch pipeline
  * (`project-launch.ts`) run in the background, its progress saved on the
  * session as each step starts, so the conversation shows every step's live
  * status and a retry resumes from the failed step with what is already done.

@@ -42,7 +42,7 @@ function Registry({ slug, view, actions }: { slug: string; view: FeatureFlagsVie
   if (view.status === "no-repository") {
     return (
       <Card>
-        <EmptyState title="Connectez un dépôt pour gérer ses feature flags.">Kairen reads the flags from the repository&apos;s feature-flags/*.json and feature-flags.json files.</EmptyState>
+        <EmptyState title="Connect a repository to manage its feature flags.">Kairen reads the flags from the repository&apos;s feature-flags/*.json and feature-flags.json files.</EmptyState>
       </Card>
     );
   }

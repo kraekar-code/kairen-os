@@ -53,7 +53,7 @@ export function matchesFilter(row: Pick<ExplorationRow, "status" | "nextAction">
     case "open":
       return row.status === "open";
     case "yours":
-      return row.status === "open" && row.nextAction === "À vous";
+      return row.status === "open" && row.nextAction === "Your turn";
     case "converted":
       return row.status === "converted";
     case "archived":

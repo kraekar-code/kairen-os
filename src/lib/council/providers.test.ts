@@ -486,7 +486,7 @@ test("Anthropic adapter reports max_tokens as a truncation, not a schema failure
       assert.equal(error.code, "output_truncated");
       assert.equal(error.retryable, false);
       assert.match(error.message, /output ceiling of 4096 tokens/);
-      assert.match(error.message, /COUNCIL_MAX_OUTPUT_TOKENS/);
+      assert.match(error.message, /lower the effort or ask for a shorter answer/);
       return true;
     },
   );
@@ -575,7 +575,7 @@ test("an Anthropic stream that never reaches message_stop is reported the same w
   );
 });
 
-test("a stream that goes idle is abandoned, and says which knob governs it", async () => {
+test("a stream that goes idle is abandoned, and says what to do", async () => {
   // The model is thinking, or the connection is dead; from here the two look
   // the same, and silence is the only signal there is.
   const fetchImpl: typeof fetch = async (_url, init) =>
@@ -595,7 +595,7 @@ test("a stream that goes idle is abandoned, and says which knob governs it", asy
       assert.equal(error.code, "timeout");
       assert.equal(error.retryable, false);
       assert.match(error.message, /sent nothing for 1000ms/);
-      assert.match(error.message, /COUNCIL_CALL_IDLE_TIMEOUT_MS/);
+      assert.match(error.message, /pick a faster model/);
       return true;
     },
   );

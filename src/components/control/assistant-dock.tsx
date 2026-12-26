@@ -402,8 +402,8 @@ export function AssistantDockView(props: AssistantDockViewProps) {
         ) : noTarget ? (
           <div className="flex min-h-full flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center">
             <RoleAvatar role="assistant" size={48} className="h-12 w-12 rounded-full" />
-            <p className="mt-1 text-sm font-semibold text-foreground">Pas encore de projet</p>
-            <p className="max-w-xs text-xs text-muted-foreground">No project yet. Veqi talks about a project: create one first.</p>
+            <p className="mt-1 text-sm font-semibold text-foreground">No project yet</p>
+            <p className="max-w-xs text-xs text-muted-foreground">Veqi talks about a project: create one first.</p>
           </div>
         ) : openingMessage ? (
           openingMessage

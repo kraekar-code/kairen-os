@@ -78,12 +78,12 @@ test("each row shows QA and Production chips, the deliverable linked to Releases
   assert.match(billing, /data-sub-option="recurring-only"[^>]*before:border-l/, "a connector line ties the sub-option to its flag");
   assert.ok(text(billing).includes("Sub-option — e-mails a PDF receipt on payment"));
   assert.deepEqual([...billing.matchAll(/data-flag-state="(\w+)"[^>]*>([^<]*)</g)].map((match) => match[2]), ["QA On", "Prod Off", "QA On", "Prod Off", "QA Off", "Absent"]);
-  assert.equal(text(billing).match(/Arrive en production à la prochaine release/g)?.length, 3);
+  assert.equal(text(billing).match(/Goes to production with the next release/g)?.length, 3);
   assert.deepEqual(buttons(billing), ["Turn off", "Turn off", "Turn on"]);
 
   // QA and production agree: no note.
   const veqi = html.slice(html.indexOf('data-flag="ren-attention-cards"'));
-  assert.ok(!text(veqi).includes("Arrive en production"));
+  assert.ok(!text(veqi).includes("Goes to production"));
 });
 
 test("a release flag whose production value differs from QA says it arrives at the next release, naming the planned value when it is not QA's", () => {
@@ -94,8 +94,8 @@ test("a release flag whose production value differs from QA says it arrives at t
   };
   const plain = text(renderToStaticMarkup(<ProjectFlags slug="storefront" view={view} actions={actions} />));
   assert.ok(plain.includes("Release flag of Footage editor"));
-  assert.ok(plain.includes("Arrive en production à la prochaine release "));
-  assert.ok(plain.includes("Arrive en production à la prochaine release (Off)"));
+  assert.ok(plain.includes("Goes to production with the next release "));
+  assert.ok(plain.includes("Goes to production with the next release (Off)"));
 });
 
 test("without a production branch, no Production column and a note says production follows the default branch", () => {
@@ -104,7 +104,7 @@ test("without a production branch, no Production column and a note says producti
   assert.ok(!plain.includes("Production ("));
   assert.ok(!plain.includes("Prod "));
   assert.ok(plain.includes("Production follows the default branch (main)"));
-  assert.ok(!plain.includes("Arrive en production"));
+  assert.ok(!plain.includes("Goes to production"));
   assert.ok(buttons(html).includes("Turn on"));
 });
 
@@ -132,7 +132,7 @@ test("a pending Release Manager proposal shows as a banner with its groups, the 
 
 test("without a repository, or when GitHub fails, an explanatory message and no control at all", () => {
   const none = renderToStaticMarkup(<ProjectFlags slug="storefront" actions={actions} view={{ status: "no-repository" }} />);
-  assert.ok(text(none).includes("Connectez un dépôt pour gérer ses feature flags."));
+  assert.ok(text(none).includes("Connect a repository to manage its feature flags."));
   assert.ok(!none.includes("<button"));
 
   const failed = renderToStaticMarkup(<ProjectFlags slug="storefront" actions={actions} view={{ status: "error", message: "Could not read feature-flags.json on main: 500" }} />);

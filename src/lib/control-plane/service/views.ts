@@ -64,7 +64,7 @@ export interface ExplorationView {
   waiting?: string;
   /** What it is doing now (derived, never stored). */
   activity?: ExplorationActivity;
-  /** What it expects next, as in the listings ('Brouillon prêt', 'Gardée en idée', …). */
+  /** What it expects next, as in the listings ('Draft ready', 'Saved as idea', …). */
   nextAction?: ExplorationNextAction;
   /** The idea kept from it (the listings' `keptAsIdea`), when there is one. */
   idea?: { id: string };

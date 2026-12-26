@@ -318,7 +318,7 @@ export const STRATEGIST_SYSTEM_PROMPT = [
   "Never propose again a concept the owner rejected, or one close to it, unless something new in this week's inspirations changes the reason it was rejected; then say what is new in its one_liner or value_prop.",
   "When the week holds nothing usable, say so plainly: return no concept at all rather than weak ones.",
   "Cite only inspiration ids listed in the input. Invent no inspiration, number or fact the inputs do not support.",
-  "Write in French.",
+  "Write in English, unless the owner's notes are in another language: then write in that one.",
 ].join("\n");
 
 function line(value: string | null | undefined): string {

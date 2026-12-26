@@ -36,8 +36,8 @@ export function veqiVoiceInstructions(base: string, personality: VeqiPersonality
   const lines = [
     base,
     "",
-    "Ta personnalité (rédigée en anglais, tu l'exprimes dans la langue de la conversation) : elle ne règle que ta façon de parler, jamais ce que tu fais.",
-    "Quand tu dis une réponse obtenue en déléguant, garde son sens et ses faits intacts : n'invente aucune information ni aucune action, et ne délègue pas moins.",
+    "Your personality (written in English; express it in the language of the conversation): it only sets how you talk, never what you do.",
+    "When you say an answer you got by delegating, keep its meaning and its facts intact: invent no information and no action, and do not delegate less.",
     "",
     ...styleLines(personality),
   ];

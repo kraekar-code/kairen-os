@@ -5,8 +5,8 @@ import { SettingsLauncher } from "./settings-panel";
 /**
  * The account menu: the initial on an accent background, opening a menu with
  * the e-mail, the "Settings" entry (the Settings overlay), the "Agency" link
- * (the /agency page, Mission #303), the "Mac app" link (/mac-app), the
- * "Browser extension" link (/extension, Mission #401) and a "Sign out" form. Shared by the foot of the desktop
+ * (the /agency page, Mission #303), the "Mac app" link (/mac-app)
+ * and a "Sign out" form. Shared by the foot of the desktop
  * sidebar (`placement="above"`: the trigger spans the sidebar, shows the
  * e-mail under the first name, and the menu opens upwards) and the mobile
  * header; `compact` drops the first name and the chevron, and keeps the
@@ -47,9 +47,6 @@ export function AccountMenu({ initial, firstName, email, signOutAction, compact 
         </MenuLink>
         <MenuLink href="/mac-app" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
           Mac app
-        </MenuLink>
-        <MenuLink href="/extension" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
-          Browser extension
         </MenuLink>
         <form action={signOutAction}>
           <button type="submit" className="w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt">

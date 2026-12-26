@@ -39,7 +39,7 @@ built solid, product-independent infrastructure.
 | Next.js 16 app router, Tailwind 4 design tokens | `src/app`, `globals.css` | **Reuse.** Tokens (navy, accent, success/warning) already fit a calm engineering UI. |
 | Google sign-in with an email allowlist (Auth.js v5) | `src/auth.ts`, `src/lib/auth/*`, `src/proxy.ts` | **Reuse**, widen the protected routes and the callback sanitizer beyond `/council`. |
 | Driver-agnostic SQL boundary: Neon in production, PGlite in tests | `council/sql.ts`, `neon-sql.ts`, `pglite-support.ts` | **Reuse as is.** The new store runs the same pattern. |
-| Model gateway: OpenAI + Anthropic adapters, structured output, streaming, retries, registry from `COUNCIL_MODELS_JSON` | `council/providers.ts`, `provider-config.ts` | **Reuse** for every language-model agent. Extract into `src/lib/models/` in a later phase (it still lives under `council/`). |
+| Model gateway: OpenAI + Anthropic adapters, structured output, streaming, retries, registry from `KAIREN_MODELS_JSON` | `council/providers.ts`, `provider-config.ts` | **Reuse** for every language-model agent. Extract into `src/lib/models/` in a later phase (it still lives under `council/`). |
 | Structured JSON logger | `council/logger.ts` | **Reuse.** |
 | Multilingual live dictation (`VoiceTextarea`) | `src/components/speech`, `src/lib/speech`, `/api/speech/*` | **Reuse** for "What do you want to work on?" — speech-to-text is a brief requirement and it already exists. |
 | CI (lint, tests, build) and the `node:test` harness | `.github/workflows/ci.yml`, `tsconfig.test.json` | **Reuse**, include the new modules. |
@@ -359,7 +359,7 @@ Role         what must be done — a contract with typed input and output
 Agent        who does it — an AgentDefinition in the catalog (provider + capabilities)
              Claude (Anthropic API) · OpenAI API · Claude Code (GitHub) · Codex (GitHub) · Kairen rules · Simulation
 Model        with what — chosen per project and role, from what the agent supports
-             e.g. anthropic.opus from COUNCIL_MODELS_JSON, a built-in Claude model, or the
+             e.g. anthropic.opus from KAIREN_MODELS_JSON, a built-in Claude model, or the
              model ID Claude Code is started on — plus an effort for models that take one
 ```
 

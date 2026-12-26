@@ -30,7 +30,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 export type ConceptLaunchAction = () => Promise<ActionState>;
 
-/** The project launched from the concept (its link), else "Lancer comme projet" on a Go concept when `launch` is given (flag `idea-lab-launch`), else nothing. */
+/** The project launched from the concept (its link), else "Launch as a project" on a Go concept when `launch` is given (flag `idea-lab-launch`), else nothing. */
 function ConceptLaunch({ concept, launch, projectHref }: { concept: StoredConcept; launch?: ConceptLaunchAction; projectHref?: string }) {
   const view = conceptLaunchView(concept, Boolean(launch));
   if (view === "project") {
@@ -48,15 +48,15 @@ function ConceptLaunch({ concept, launch, projectHref }: { concept: StoredConcep
       </p>
     );
   }
-  if (view === "button" && launch) return <ActionButton action={launch} label="Lancer comme projet" pendingLabel="Launching…" variant="primary" size="sm" className="[&_button]:pointer-coarse:min-h-11" />;
+  if (view === "button" && launch) return <ActionButton action={launch} label="Launch as a project" pendingLabel="Launching…" variant="primary" size="sm" className="[&_button]:pointer-coarse:min-h-11" />;
   return null;
 }
 
 /**
  * One concept card: what the Strategist proposed, its six scores, the
  * inspirations it comes from (labelled by `sourceLabels`, by id, else
- * numbered), the decision taken on it, its launch as a project, and Go, Plus
- * tard and Rejeté.
+ * numbered), the decision taken on it, its launch as a project, and Go,
+ * Later and Rejected.
  */
 export function ConceptCard({
   concept,

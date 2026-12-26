@@ -73,7 +73,7 @@ rather than squeezing them. It holds, left to right:
   name and no chevron, `aria-label="Account menu"`, `pointer-coarse:min-h-11`.
   It opens a menu (`w-52 … bg-surface-elevated … shadow-lg`, `z-30`) with the
   e-mail, "Settings" (the Settings overlay), "Agency" (`/agency`), "Mac app"
-  (`/mac-app`), "Browser extension" (`/extension`) and a "Sign out" form; the
+  (`/mac-app`) and a "Sign out" form; the
   links are `MenuLink`s, which fold the menu away when followed. The desktop
   sidebar uses the same `AccountMenu` without `compact`. The menu is a
   `DismissibleDetails` (`outside-dismiss.tsx`, PR #752): a `pointerdown` or a
@@ -359,7 +359,7 @@ account menu; `/costs` and `/activity` stay reachable by URL.
 - **Flags registry** (`/projects/[slug]/flags`, `project-flags.tsx` and
   `flags/`; see README, "Flags registry"): the only breakpoint is `sm:`
   (640px). Below it each flag or sub-option row stacks (`flex flex-col
-  gap-2`): name, QA chip, Production chip (with its "Arrive en production…"
+  gap-2`): name, QA chip, Production chip (with its "Goes to production…"
   note), then the toggle, left-aligned; the column headings are `hidden`, so
   every chip names its environment ("QA On", "Prod Off"). From `sm:` the row
   is a grid shared by the whole page, `minmax(0,1fr) 7rem 11rem

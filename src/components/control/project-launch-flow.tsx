@@ -10,7 +10,7 @@ import { RoleAvatar } from "./role-avatar";
 import { buttonClass, cx, WorkingDot } from "./ui";
 
 /**
- * « Lancer le projet » in the "New idea with Veqi" conversation: the
+ * "Launch the project" in the "New idea with Veqi" conversation: the
  * 'Launch the project' button above the composer once 'Brief ready' is
  * green, Veqi's recap to confirm, then one Veqi message per pipeline step with
  * its live status, 'Retry this step' on a failure, and the closing message

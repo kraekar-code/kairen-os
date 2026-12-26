@@ -10,9 +10,9 @@ import { errorMessage } from "@/lib/error-message";
  * model call reads the concept, the decision, its reason and the owner's
  * preferences, and derives at most one `idea_lab_preferences` row, new or
  * rewriting an existing one, linked to the concept by
- * `derived_from_concept_id`. Go teaches a like, Rejeté a dislike, and a
+ * `derived_from_concept_id`. Go teaches a like, Rejected a dislike, and a
  * reason that states a constraint (time, budget, what the owner will not
- * do) teaches a constraint; Plus tard teaches only a constraint, or nothing.
+ * do) teaches a constraint; Later teaches only a constraint, or nothing.
  * The Strategist reads every preference on its next run. The owner edits and
  * deletes them on /idea-lab/settings.
  */
@@ -75,10 +75,10 @@ export function parseDerivedPreference(value: unknown, status: DecidedStatus, pr
 
 export const PREFERENCE_SYSTEM_PROMPT = [
   "You are the memory of Idea Lab: the owner just decided on a business concept and gave a one-line reason. Derive at most one preference that will guide future concepts.",
-  "A Go decision teaches what the owner likes (kind likes); a Rejeté decision teaches what the owner dislikes (kind dislikes).",
+  "A Go decision teaches what the owner likes (kind likes); a Rejected decision teaches what the owner dislikes (kind dislikes).",
   "When the reason states a constraint (time, budget, location, a skill or a kind of work the owner will not take on), answer kind constraint instead.",
-  "A Plus tard decision teaches only a constraint the reason states; otherwise answer kind none.",
-  "Write the statement in one short sentence, in French, general enough to apply to other concepts, from what the reason says: invent nothing it does not support.",
+  "A Later decision teaches only a constraint the reason states; otherwise answer kind none.",
+  "Write the statement in one short sentence, in the language of the reason, general enough to apply to other concepts, from what the reason says: invent nothing it does not support.",
   "When one of the listed preferences already says nearly the same thing, or this decision refines or contradicts it, put its id in updates_preference_id and write the updated statement; otherwise leave updates_preference_id empty.",
 ].join("\n");
 
@@ -97,7 +97,7 @@ export interface PreferenceDeriverResult {
 
 export type PreferenceDeriver = (input: PreferenceDerivationInput) => Promise<PreferenceDeriverResult>;
 
-const DECISION_LABEL: Record<DecidedStatus, string> = { go: "Go", later: "Plus tard", rejected: "Rejeté" };
+const DECISION_LABEL: Record<DecidedStatus, string> = { go: "Go", later: "Later", rejected: "Rejected" };
 
 export function preferenceUserMessage(input: PreferenceDerivationInput): string {
   const { concept } = input;

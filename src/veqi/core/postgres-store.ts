@@ -1,5 +1,5 @@
 import type { VeqiStore } from "./store";
-import { IdentityTakenError, type LinkedIdentity, type MemoryItem, type VeqiAccessToken, type VeqiAccount, type VeqiConnection, type VeqiConversation, type VeqiMessage, type VeqiProfile } from "./types";
+import { IdentityTakenError, type LinkedIdentity, type MemoryItem, type VeqiAccount, type VeqiConnection, type VeqiConversation, type VeqiMessage, type VeqiProfile } from "./types";
 
 /** Runs one parameterised statement; structurally the same as the host's SQL clients (Neon in production, PGlite in tests). */
 export interface VeqiSqlClient {
@@ -60,13 +60,6 @@ export const VEQI_POSTGRES_SCHEMA_STATEMENTS: readonly string[] = [
     data JSONB NOT NULL,
     PRIMARY KEY (account_id, conversation_id, seq)
   )`,
-  `CREATE TABLE IF NOT EXISTS veqi_tokens (
-    id TEXT PRIMARY KEY,
-    account_id TEXT NOT NULL,
-    hash TEXT NOT NULL UNIQUE,
-    data JSONB NOT NULL
-  )`,
-  `CREATE INDEX IF NOT EXISTS veqi_tokens_account ON veqi_tokens (account_id)`,
 ];
 
 /** The name the schema is versioned under. */
@@ -254,24 +247,5 @@ export class PostgresVeqiStore implements VeqiStore {
         if (attempt >= 2 || !isUniqueViolation(error)) throw error;
       }
     }
-  }
-
-  async saveToken(token: VeqiAccessToken): Promise<void> {
-    await this.sql(`INSERT INTO veqi_tokens (id, account_id, hash, data) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data`, [
-      token.id,
-      token.accountId,
-      token.hash,
-      json(token),
-    ]);
-  }
-
-  async findTokenByHash(hash: string): Promise<VeqiAccessToken | undefined> {
-    const rows = await this.sql<{ data: unknown }>(`SELECT data FROM veqi_tokens WHERE hash = $1`, [hash]);
-    return rows[0] ? parse<VeqiAccessToken>(rows[0].data) : undefined;
-  }
-
-  async listTokens(accountId: string): Promise<VeqiAccessToken[]> {
-    const rows = await this.sql<{ data: unknown }>(`SELECT data FROM veqi_tokens WHERE account_id = $1`, [accountId]);
-    return rows.map((row) => parse<VeqiAccessToken>(row.data)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 }

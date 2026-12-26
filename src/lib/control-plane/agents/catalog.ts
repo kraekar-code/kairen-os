@@ -1,3 +1,4 @@
+import { isModelProvider, requiredVariable, type ModelProviderId } from "@/lib/ai-providers";
 import { extensionRoles } from "@/extensions/registry";
 import { AGENT_ROLES, type AgentEffort, type AgentProviderId, type AgentRole, type Project, type TeamAssignment } from "../domain/types";
 
@@ -82,6 +83,15 @@ export const AGENT_DEFINITIONS: readonly AgentDefinition[] = [
     provider: "openai",
     kind: "language_model",
     description: "OpenAI models through the Responses API: coordination (merge sequence, release plan), refinement, design, QA, review, release notes, and security and legal audits.",
+    roles: LANGUAGE_MODEL_ROLES,
+    modelChoice: "registry",
+  },
+  {
+    id: "compatible",
+    label: "OpenAI-compatible",
+    provider: "compatible",
+    kind: "language_model",
+    description: "The models of another service that speaks OpenAI's API (OpenRouter, Mistral, Groq, DeepSeek, Ollama…): the same seats as Claude and OpenAI, without web search or effort levels.",
     roles: LANGUAGE_MODEL_ROLES,
     modelChoice: "registry",
   },
@@ -230,10 +240,10 @@ export const ROLE_INFO: Record<AgentRole, RoleInfo> = {
 };
 
 export interface ModelOption {
-  /** Registry id (a built-in Claude or OpenAI model, or a `COUNCIL_MODELS_JSON` entry). */
+  /** Registry id (a built-in Claude or OpenAI model, an OpenAI-compatible service's, or a `KAIREN_MODELS_JSON` entry). */
   id: string;
   label: string;
-  provider: "anthropic" | "openai";
+  provider: ModelProviderId;
   /** The provider's model ID, when known: a built-in Claude model may be registered under another id. */
   model?: string;
   /** Whether the model takes an effort level. */
@@ -262,17 +272,18 @@ export interface AvailableAgent extends AgentDefinition {
 
 export const GITHUB_SETUP_HINT = "Connect Kairen to GitHub: install the Kairen GitHub App (KAIREN_GITHUB_APP_ID and KAIREN_GITHUB_APP_PRIVATE_KEY) or set KAIREN_GITHUB_TOKEN";
 
-/** Why OpenAI cannot take a seat while the missions run on the owner's Claude plan. */
+/** Why another provider cannot take a seat while the missions run on the owner's Claude plan. */
 export const PLAN_CLAUDE_ONLY = "Kairen's missions run on your Claude plan, which has Claude models only (Settings, AI connection)";
 
 export function describeAgents(environment: AgentEnvironment, project?: Pick<Project, "repository">): AvailableAgent[] {
   return AGENT_DEFINITIONS.map((definition) => {
     if (definition.kind === "language_model") {
       const models = environment.models.filter((model) => model.provider === definition.provider);
-      const key = definition.provider === "anthropic" ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY";
+      const key = isModelProvider(definition.provider) ? requiredVariable(definition.provider) : "its provider's key";
+      const missing = definition.provider === "compatible" ? "Add a service and its models in Settings, AI connection" : `Set ${key}, or add the key in Settings, AI connection: its built-in models then appear here`;
       return models.length > 0
         ? { ...definition, available: true, models }
-        : { ...definition, available: false, models, reason: environment.plan ? PLAN_CLAUDE_ONLY : `Set ${key}, or add the key in Settings, AI connection: its built-in models then appear here` };
+        : { ...definition, available: false, models, reason: environment.plan ? PLAN_CLAUDE_ONLY : missing };
     }
     if (definition.kind === "coding_agent") {
       if (!environment.githubAccess) return { ...definition, available: false, models: [], reason: GITHUB_SETUP_HINT };
@@ -324,6 +335,9 @@ function pick(agents: AvailableAgent[], ids: string[], role: AgentRole): Availab
   return undefined;
 }
 
+/** The language-model agents, in the order a default seat looks for one: an OpenAI-compatible service only where it is alone. */
+export const LANGUAGE_AGENTS = ["claude", "openai", "compatible"];
+
 /**
  * The first team of a new project, tuned for cost: every seat on a language
  * model starts on the lightest current model (Claude Haiku 5.5, GPT-6 Luna),
@@ -345,15 +359,15 @@ export function defaultTeam(agents: AvailableAgent[]): TeamAssignment[] {
   };
   const developer = seat("developer", ["claude-code", "codex"]);
   // Code written by a Claude agent is reviewed by OpenAI when available, and the other way round.
-  const reviewPreference = developer.agentId === "codex" ? ["claude", "openai"] : ["openai", "claude"];
+  const reviewPreference = developer.agentId === "codex" ? LANGUAGE_AGENTS : ["openai", "claude", "compatible"];
   const light = LIGHT;
   const release = pick(agents, ["claude"], "release_manager");
   const releaseOnHaiku = release && preferredModel(release, [CLAUDE_HAIKU]);
   return [
     // Ordering missions and their dependencies is structured work: low effort is enough.
-    seat("coordinator", ["claude", "openai", "kairen"], { models: light, effort: "low" }),
-    seat("product_owner", ["claude", "openai"], { models: light, effort: "high" }),
-    seat("product_design", ["openai", "claude"], { models: light, effort: "medium" }),
+    seat("coordinator", [...LANGUAGE_AGENTS, "kairen"], { models: light, effort: "low" }),
+    seat("product_owner", LANGUAGE_AGENTS, { models: light, effort: "high" }),
+    seat("product_design", ["openai", "claude", "compatible"], { models: light, effort: "medium" }),
     developer,
     seat("qa", reviewPreference, { models: light, effort: "medium" }),
     seat("code_review", reviewPreference, { models: light, effort: "medium" }),
@@ -361,13 +375,13 @@ export function defaultTeam(agents: AvailableAgent[]): TeamAssignment[] {
     // Release notes are a summary: the lightest Claude model, else Kairen's template at no cost.
     releaseOnHaiku ? { role: "release_manager", agentId: "claude", model: releaseOnHaiku.id } : seat("release_manager", ["kairen"]),
     // Same model as the Product Owner: it advises on what the Product Owner will later specify.
-    seat("explorer", ["claude", "openai"], { models: light, effort: "medium" }),
+    seat("explorer", LANGUAGE_AGENTS, { models: light, effort: "medium" }),
     // Optional, and only on a language model: no seat when the deployment has none.
-    ...(pick(agents, ["claude", "openai"], "business_coach") ? [seat("business_coach", ["claude", "openai"], { models: light, effort: "medium" })] : []),
-    ...(pick(agents, ["claude", "openai"], "assistant") ? [seat("assistant", ["claude", "openai"], { models: light, effort: "low" })] : []),
+    ...(pick(agents, LANGUAGE_AGENTS, "business_coach") ? [seat("business_coach", LANGUAGE_AGENTS, { models: light, effort: "medium" })] : []),
+    ...(pick(agents, LANGUAGE_AGENTS, "assistant") ? [seat("assistant", LANGUAGE_AGENTS, { models: light, effort: "low" })] : []),
     // Optional auditors, run on demand: a careful reading of the code is worth high effort.
-    ...(pick(agents, ["claude", "openai"], "ciso") ? [seat("ciso", ["claude", "openai"], { models: light, effort: "high" })] : []),
-    ...(pick(agents, ["claude", "openai"], "dpo") ? [seat("dpo", ["claude", "openai"], { models: light, effort: "high" })] : []),
+    ...(pick(agents, LANGUAGE_AGENTS, "ciso") ? [seat("ciso", LANGUAGE_AGENTS, { models: light, effort: "high" })] : []),
+    ...(pick(agents, LANGUAGE_AGENTS, "dpo") ? [seat("dpo", LANGUAGE_AGENTS, { models: light, effort: "high" })] : []),
     // Optional, on Claude Code only (Kairen's runner reads the repository): the Developer's default model.
     ...(TEAM_ROLES.includes("architect") && pick(agents, ["claude-code"], "architect") ? [seat("architect", ["claude-code"])] : []),
   ];
@@ -394,6 +408,7 @@ function preferredModel(agent: Pick<AvailableAgent, "models">, models: readonly 
   return undefined;
 }
 
+/** Whose model a seat runs on. An OpenAI-compatible service may serve anyone's: nothing is said of it. */
 const UNDERLYING_FAMILY: Partial<Record<AgentProviderId, string>> = { anthropic: "anthropic", claude_code: "anthropic", openai: "openai", codex: "openai" };
 
 /** Where validation is not independent from implementation. */

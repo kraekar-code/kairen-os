@@ -1,3 +1,4 @@
+import type { ModelProviderId } from "@/lib/ai-providers";
 import type { ISODateTime } from "./common";
 import type { TokenUsage } from "./runs";
 
@@ -27,7 +28,7 @@ export const AGENT_ROLES = [
 export type AgentRole = (typeof AGENT_ROLES)[number];
 
 /** Which system executes a role. A role never names a provider or a model. */
-export type AgentProviderId = "anthropic" | "openai" | "claude_code" | "codex" | "kairen" | "simulation";
+export type AgentProviderId = ModelProviderId | "claude_code" | "codex" | "kairen" | "simulation";
 
 export const AGENT_EFFORTS = ["low", "medium", "high"] as const;
 

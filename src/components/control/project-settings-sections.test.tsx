@@ -70,7 +70,7 @@ test("a failed provisioning shows its status, the failure and Retry in the Verce
   assert.match(html, /id="provisioning"/);
   assert.match(html, /data-tone="failed"[^>]*>.*Provisioning failed/);
   assert.match(html, /Vercel refused/);
-  assert.match(html, /Réessayer/);
+  assert.match(html, />Retry</);
 });
 
 test("the overview lists each connection with its status, linking to its card", () => {

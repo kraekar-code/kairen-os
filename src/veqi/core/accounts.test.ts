@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hashToken } from "./accounts";
 import { testCore } from "./test-support";
 import { MemoryVeqiStore } from "./store";
 import { VeqiConflictError, VeqiValidationError, type VeqiPersonality } from "./types";
@@ -71,29 +70,6 @@ test("grants change one level at a time, unknown levels are refused, and a conne
   assert.equal((await core.accounts.updateConnection(account.id, "app", { status: "revoked" })).status, "revoked");
   assert.equal((await core.accounts.updateConnection(account.id, "app", { status: "active" })).status, "active");
   await assert.rejects(core.accounts.updateConnection(account.id, "github", { status: "revoked" }), /No connection to 'github'/);
-});
-
-test("a device token authenticates its account until revoked or expired, and only its hash is stored", async () => {
-  let now = "2026-10-21T10:00:00.000Z";
-  const core = testCore({ now: () => now });
-  const account = await core.accounts.resolve({ provider: "app", subject: "u" });
-  const { token, record } = await core.accounts.issueToken(account.id, "Chrome extension");
-  assert.match(token, /^veqi_[A-Za-z0-9_-]{43}$/);
-  assert.equal(record.hash, hashToken(token));
-  assert.ok(!JSON.stringify(await core.store.listTokens(account.id)).includes(token));
-  assert.equal((await core.accounts.authenticate(token))?.account.id, account.id);
-  assert.equal(await core.accounts.authenticate("veqi_forged"), undefined);
-  assert.equal(await core.accounts.authenticate("not-a-veqi-token"), undefined);
-
-  now = "2027-02-01T10:00:00.000Z";
-  assert.equal(await core.accounts.authenticate(token), undefined, "expired after 90 days");
-
-  now = "2026-10-22T10:00:00.000Z";
-  const second = await core.accounts.issueToken(account.id, "Laptop");
-  await core.accounts.revokeToken(account.id, second.record.id);
-  assert.equal(await core.accounts.authenticate(second.token), undefined);
-  const other = await core.accounts.resolve({ provider: "app", subject: "someone-else" });
-  await assert.rejects(core.accounts.revokeToken(other.id, record.id), /Token not found/);
 });
 
 test("an account found through an alias links the new identity: signing in with Google after Kairen reaches the same account", async () => {

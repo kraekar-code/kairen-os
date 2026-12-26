@@ -101,13 +101,13 @@ test("reads CI as unavailable without failed checks, and flags an unknown PR clo
 
 test("marks empty sections as empty", () => {
   const text = serializeBlockerDossier(blockerDossier({ mission: mission({ blocker: undefined }), runs: [], failedChecks: [] }));
-  for (const marker of [`(${NO_FAILED_RUN})`, "(aucun tour de correction)", "(aucun blocage enregistré)", "(aucune décision ouverte)", "(aucun check en échec)", "(aucun rapport)"]) assert.ok(text.includes(marker), marker);
+  for (const marker of [`(${NO_FAILED_RUN})`, "(no correction round)", "(no blocker recorded)", "(no open decision)", "(no failed check)", "(no report)"]) assert.ok(text.includes(marker), marker);
 });
 
 test("falls back to lastCorrection for a legacy mission", () => {
   const dossier = blockerDossier({ mission: mission({ lastCorrection: { findings: ["x"], headSha: "s" } }) });
   assert.deepEqual(dossier.corrections, { source: "lastCorrection", rounds: [{ round: 1, findings: ["x"], headSha: "s" }] });
-  assert.ok(serializeBlockerDossier(dossier).includes("dernière correction seulement"));
+  assert.ok(serializeBlockerDossier(dossier).includes("last correction only"));
 });
 
 /** A correction_limit mission as it stands after many rounds: a long history, verdicts, a PR with a body, many files and a large diff. */
@@ -144,16 +144,16 @@ test("each section of a large dossier stays within its budget, and every cut say
   for (const section of sections) assert.ok(section.chars <= DOSSIER_BUDGETS[section.key], `${section.key}: ${section.chars} > ${DOSSIER_BUDGETS[section.key]}`);
   const cut = sections.filter((section) => section.omitted > 0).map((section) => section.key);
   for (const key of ["diff", "history", "checks"]) assert.ok(cut.includes(key as never), key);
-  for (const section of sections.filter((entry) => entry.omitted > 0)) assert.ok(text.includes(`(${section.omitted} éléments omis)`), section.key);
+  for (const section of sections.filter((entry) => entry.omitted > 0)) assert.ok(text.includes(`(${section.omitted} items omitted)`), section.key);
   // What the dossier holds: the spec, the last correction round of the PR, its files and its diff.
-  assert.match(text, /## Spécification\nrésumé:\n> Fit release notes/);
-  assert.match(text, /## Correction round 5 de la PR #543:\n> - fixed: src\/lib\/release-notes.ts\n\n## /);
+  assert.match(text, /## Specification\nsummary:\n> Fit release notes/);
+  assert.match(text, /## Correction round 5 of PR #543:\n> - fixed: src\/lib\/release-notes.ts\n\n## /);
   assert.ok(!text.includes("> old"), "only the last correction round of the description");
   assert.ok(text.includes('- "src/lib/module0.ts" (modified, +40 −12)'));
   assert.ok(text.includes("> --- src/lib/module0.ts (modified, +40 -12)"));
   // The last three correction rounds in full, the earlier ones counted.
-  assert.ok(text.includes("(3 tours antérieurs non détaillés)"));
-  assert.ok(text.includes("- tour 6, headSha: sha6") && !text.includes("- tour 3, headSha: sha3"));
+  assert.ok(text.includes("(3 earlier rounds not detailed)"));
+  assert.ok(text.includes("- round 6, headSha: sha6") && !text.includes("- round 3, headSha: sha3"));
 });
 
 test("a finding the correction rounds list is not repeated under the verdicts", () => {
@@ -162,7 +162,7 @@ test("a finding the correction rounds list is not repeated under the verdicts", 
   const repeated = input.mission.correctionHistory!.at(-1)!.findings;
   for (const finding of repeated.slice(0, 3)) assert.equal(text.split(`> ${finding}`).length - 1, 1, finding);
   assert.ok(text.includes("> QA only finding") && text.includes("> Review only finding"));
-  assert.ok(text.includes("(3 constats déjà cités plus haut, non répétés)"));
+  assert.ok(text.includes("(3 findings already quoted above, not repeated)"));
 });
 
 test("the diff is the first section reduced to fit a smaller window", () => {
@@ -188,7 +188,7 @@ test("when cutting the diff is not enough, every other section shrinks within it
     assert.ok(section.chars <= DOSSIER_BUDGETS[section.key], section.key);
     const before = full.sections.find((entry) => entry.key === section.key)!;
     assert.ok(section.chars <= before.chars, section.key);
-    if (section.omitted > before.omitted) assert.ok(reduced.text.includes(`(${section.omitted} éléments omis)`), section.key);
+    if (section.omitted > before.omitted) assert.ok(reduced.text.includes(`(${section.omitted} items omitted)`), section.key);
   }
   assert.ok(reduced.sections.some((section) => section.key !== "diff" && section.omitted > full.sections.find((entry) => entry.key === section.key)!.omitted), "another section was cut");
 });
@@ -197,8 +197,8 @@ test("the last correction round section is the highest one of the description", 
   assert.deepEqual(lastCorrectionRoundSection("## Correction round 3\nc\n## Correction round 2\nb"), { round: 3, text: "c" });
   assert.equal(lastCorrectionRoundSection("no section"), undefined);
   const text = serializeBlockerDossier(blockerDossier({ mission: mission(), pullRequest: { number: 1, body: "nothing", files: [] } }));
-  assert.ok(text.includes("(aucune section « ## Correction round N » dans la description)"));
-  assert.ok(serializeBlockerDossier(blockerDossier({ mission: mission() })).includes("(pull request non lue)"));
+  assert.ok(text.includes('(no "## Correction round N" section in the description)'));
+  assert.ok(serializeBlockerDossier(blockerDossier({ mission: mission() })).includes("(pull request not read)"));
 });
 
 test("is deterministic and does not mutate its input", () => {

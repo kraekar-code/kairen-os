@@ -4,6 +4,7 @@
 
 export type { ConfiguredModel, FetchLike, JsonSchema, ModelAdapter, ModelCapabilities, ModelRequest, ModelResponse, ModelUsage, ProviderId, ReasoningEffort, StreamEvent, StreamFile, StreamMessage, StreamRequest, StreamStopReason, StreamToolCall, StreamToolDefinition, StreamUsage, StructuredOutputSpec, WebSource } from "./providers/contracts";
 export { OpenAIAdapter, openaiFilePart } from "./providers/openai";
+export { CompatibleAdapter } from "./providers/compatible";
 export { AnthropicAdapter, anthropicFileBlock } from "./providers/anthropic";
 export { type BilledUsage, ModelCallError, type ModelErrorCode, normalizeHttpError } from "./providers/errors";
 export { DEFAULT_STREAM_IDLE_TIMEOUT_MS, STREAM_DEADLINE_RESERVE_MS, streamCeilingMs } from "./providers/streaming";

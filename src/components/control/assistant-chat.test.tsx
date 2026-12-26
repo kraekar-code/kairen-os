@@ -505,7 +505,7 @@ test("references: partial markdown still renders without throwing", () => {
 
 const accueil = (version: number, id = `v${version}`): AssistantMockup => ({ id, screen: "Accueil", title: "Accueil", width: 390, height: 844, version });
 
-test("a drawn screen adds a mockup card: a frame whose sandbox has no allow-same-origin, 'Ouvrir en grand' and its version label", () => {
+test("a drawn screen adds a mockup card: a frame whose sandbox has no allow-same-origin, 'Open full size' and its version label", () => {
   let messages = chatReducer(ask(), { type: "drawing", screen: "Accueil" });
   messages = chatReducer(messages, { type: "drawn", screen: "Accueil", mockup: accueil(2, "mv-2") });
   messages = chatReducer(messages, { type: "done" });
@@ -515,7 +515,7 @@ test("a drawn screen adds a mockup card: a frame whose sandbox has no allow-same
   assert.match(frame, /src="\/mockups\/mv-2"/);
   assert.match(frame, /sandbox=""/);
   assert.ok(!frame.includes("allow-same-origin"), frame);
-  assert.match(html, /<a href="\/mockups\/mv-2" target="_blank"[^>]*>Ouvrir en grand ↗<\/a>/);
+  assert.match(html, /<a href="\/mockups\/mv-2" target="_blank"[^>]*>Open full size ↗<\/a>/);
   assert.match(html, />Accueil v2</);
   assert.equal(mockupVersionLabel(accueil(2)), "Accueil v2");
   assert.ok(!html.includes("Veqi dessine…"));
@@ -550,7 +550,7 @@ test("each card of a screen offers the versions drawn up to it, the card's own s
   assert.deepEqual(history.get("v2")?.map((mockup) => mockup.id), ["v1", "v2"]);
   const html = thread(messages);
   assert.equal((html.match(/data-mockup-card=/g) ?? []).length, 2);
-  assert.equal((html.match(/role="group" aria-label="Versions de/g) ?? []).length, 1, "a single version needs no switch");
+  assert.equal((html.match(/role="group" aria-label="Versions of/g) ?? []).length, 1, "a single version needs no switch");
   assert.match(html, /<button type="button" aria-pressed="false"[^>]*>v1<\/button><button type="button" aria-pressed="true"[^>]*>v2<\/button>/);
   const card = renderToStaticMarkup(<MockupCard mockup={accueil(2)} versions={[accueil(1), accueil(2)]} />);
   assert.match(card, /src="\/mockups\/v2"/);

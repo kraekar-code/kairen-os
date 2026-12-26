@@ -142,8 +142,8 @@ export function parseEffort(value: unknown): VeqiEffort | undefined {
   return typeof value === "string" && (VEQI_EFFORTS as readonly string[]).includes(value) ? (value as VeqiEffort) : undefined;
 }
 
-/** Where a conversation happens: the Kairen web app, the browser extension, a messaging channel, the API. */
-export type VeqiSurface = "kairen-web" | "extension" | "api" | "voice" | (string & {});
+/** Where a conversation happens: the Kairen web app, a messaging channel, the API. */
+export type VeqiSurface = "kairen-web" | "api" | "voice" | (string & {});
 
 export interface VeqiConversation {
   id: string;
@@ -217,18 +217,6 @@ export interface VeqiMessage {
   content: string;
   cards?: VeqiCard[];
   createdAt: string;
-}
-
-/** A token a device (the browser extension) or an application holds for the account. Only its SHA-256 is stored. */
-export interface VeqiAccessToken {
-  id: string;
-  accountId: string;
-  label: string;
-  hash: string;
-  createdAt: string;
-  expiresAt: string;
-  lastUsedAt?: string;
-  revokedAt?: string;
 }
 
 export class VeqiNotFoundError extends Error {

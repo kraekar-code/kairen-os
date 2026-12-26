@@ -14,7 +14,7 @@ import { errorMessage } from "@/lib/error-message";
  * The mission page's "Provide instruction" panel (provide-instruction-api.ts):
  * the owner's instruction, and the file they attached, answer the mission's
  * block; the project advances after the response so Claude Code's new run
- * starts. The browser extension calls it too, with `Bearer $KAIREN_API_TOKEN`
+ * starts. An API caller may use it too, with `Bearer $KAIREN_API_TOKEN`
  * (`instructionOwner`).
  */
 

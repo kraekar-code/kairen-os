@@ -14,8 +14,7 @@ import { isAttachmentPathname, MAX_ATTACHMENT_BYTES, UPLOAD_CONTENT_TYPES } from
  * token, only for a name under `missions/`, an allowed type and size. The
  * mission keeps a file only after the request action re-checks it.
  * An API caller (bearer token or the signed-in session) may instead send a
- * small image as the body, stored here (`direct-upload.ts`): the extension's
- * tab screenshot.
+ * small image as the body, stored here (`direct-upload.ts`).
  */
 
 export async function POST(request: Request) {

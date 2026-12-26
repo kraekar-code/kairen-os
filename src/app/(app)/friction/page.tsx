@@ -21,8 +21,8 @@ export default async function FrictionPage() {
         now={requestNow()}
         leadActions={(reviewId, index) => (
           <>
-            <ActionButton action={exploreFrictionLeadAction.bind(null, reviewId, index)} label="Ouvrir une exploration" pendingLabel="Ouverture…" size="sm" />
-            <ActionButton action={keepFrictionLeadAction.bind(null, reviewId, index)} label="Garder en idée" pendingLabel="Enregistrement…" variant="ghost" size="sm" />
+            <ActionButton action={exploreFrictionLeadAction.bind(null, reviewId, index)} label="Open an exploration" pendingLabel="Opening…" size="sm" />
+            <ActionButton action={keepFrictionLeadAction.bind(null, reviewId, index)} label="Save as idea" pendingLabel="Saving…" variant="ghost" size="sm" />
           </>
         )}
         launch={<ActionButton action={runFrictionReviewAction} label={view.latest ? "Run the review again" : "Run the review"} pendingLabel="Reviewing…" variant="primary" size="sm" />}

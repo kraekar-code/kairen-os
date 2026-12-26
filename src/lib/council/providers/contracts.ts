@@ -1,6 +1,8 @@
+import type { ModelProviderId } from "@/lib/ai-providers";
+
 /** What a model call asks and answers, whoever the provider is. */
 
-export type ProviderId = "openai" | "anthropic";
+export type ProviderId = ModelProviderId;
 
 export type ReasoningEffort = "low" | "medium" | "high";
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ColumnTrend, MeterBar, TimeAxis } from "@/components/control/charts";
 import { Card, CardHeader, PageHeader, Stat, cx } from "@/components/control/ui";
-import { getControlPlane } from "@/lib/control-plane/runtime";
+import { aiEnvironment, getControlPlane } from "@/lib/control-plane/runtime";
 import { readSources } from "@/lib/spend/providers";
 import { spendReport, spendWindowStart, type AppSpend } from "@/lib/spend/report";
 import { appBudgetsFromEnv, canViewSpend, spendSourcesFromEnv } from "@/lib/spend/sources";
@@ -68,7 +68,7 @@ export default async function SpendPage() {
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
   const { store } = getControlPlane();
   const [sources, journal, dashboard] = await Promise.all([
-    readSources(spendSourcesFromEnv(process.env), getControlPlane().connection.env(), since, now),
+    readSources(spendSourcesFromEnv(process.env), await aiEnvironment(), since, now),
     store.listModelCalls({ since: monthStart }),
     loadDashboard(user.id),
   ]);

@@ -1,5 +1,7 @@
-import { configurationNotes, COUNCIL_PROVIDER_ENV, describeProviderConfiguration, readDeclaredModels, readEnvValue } from "../provider-config";
+import { compatibleEndpoint, MODEL_PROVIDERS, providerKey, providerReady, requiredVariable } from "@/lib/ai-providers";
+import { readDeclaredModels } from "../provider-config";
 import { AnthropicAdapter } from "./anthropic";
+import { CompatibleAdapter } from "./compatible";
 import type { ConfiguredModel, FetchLike, ModelAdapter, ModelRequest, ModelResponse, ModelUsage, ProviderId, ReasoningEffort, StreamEvent, StreamRequest, StreamUsage, WebSource } from "./contracts";
 import { ModelCallError, type ModelErrorCode, normalizeUnknownError, parseModelOutput } from "./errors";
 import { OpenAIAdapter } from "./openai";
@@ -36,47 +38,17 @@ export class ModelRegistry {
 }
 
 /**
- * Builds the registry from the environment. `COUNCIL_MODELS_JSON` declares
- * N models when set; otherwise the historical one-model-per-provider pairs
- * apply unchanged. In both cases an entry whose provider has no API key is
- * left out and explained in `configurationNotes`, and nothing throws.
+ * The registry of the models the environment declares (`readDeclaredModels`).
+ * A model whose provider cannot be called is left out; `configurationNotes` says
+ * so, along with every problem in the declaration, and nothing throws.
  */
 export function modelRegistryFromEnv(env: NodeJS.ProcessEnv = process.env): ModelRegistry {
-  const declared = readDeclaredModels(env);
-  const statuses = describeProviderConfiguration(env, declared);
-  const notes = [...declared.notes, ...configurationNotes(statuses)];
-
-  if (declared.declared) {
-    const models = declared.entries.filter((entry) => readEnvValue(env, COUNCIL_PROVIDER_ENV[entry.provider].apiKey));
-    return new ModelRegistry(models, notes);
-  }
-
-  const models: ConfiguredModel[] = [];
-  const openaiModel = readEnvValue(env, "COUNCIL_OPENAI_MODEL");
-  if (readEnvValue(env, "OPENAI_API_KEY") && openaiModel) {
-    models.push({
-      id: "openai.primary",
-      label: readEnvValue(env, "COUNCIL_OPENAI_LABEL") ?? "OpenAI primary",
-      provider: "openai",
-      model: openaiModel,
-      family: readEnvValue(env, "COUNCIL_OPENAI_FAMILY") ?? `openai:${openaiModel}`,
-      capabilities: { structuredOutput: true, reasoningEffort: true, temperature: true },
-    });
-  }
-
-  const anthropicModel = readEnvValue(env, "COUNCIL_ANTHROPIC_MODEL");
-  if (readEnvValue(env, "ANTHROPIC_API_KEY") && anthropicModel) {
-    models.push({
-      id: "anthropic.primary",
-      label: readEnvValue(env, "COUNCIL_ANTHROPIC_LABEL") ?? "Anthropic primary",
-      provider: "anthropic",
-      model: anthropicModel,
-      family: readEnvValue(env, "COUNCIL_ANTHROPIC_FAMILY") ?? `anthropic:${anthropicModel}`,
-      capabilities: { structuredOutput: true, reasoningEffort: true, temperature: true },
-    });
-  }
-
-  return new ModelRegistry(models, notes);
+  const { models, notes } = readDeclaredModels(env);
+  const uncallable = models.filter((model) => !providerReady(env, model.provider));
+  return new ModelRegistry(
+    models.filter((model) => !uncallable.includes(model)),
+    [...notes, ...uncallable.map((model) => `${model.id}: ignored because ${requiredVariable(model.provider)} is not set`)],
+  );
 }
 
 export interface RetryPolicy {
@@ -445,13 +417,16 @@ export function createModelGatewayFromEnv(options: {
   return new ModelGateway(options.registry ?? modelRegistryFromEnv(env), modelAdaptersFromEnv(env, options.fetchImpl), options.retryPolicy);
 }
 
-/** One adapter for each provider whose API key is set. */
-export function modelAdaptersFromEnv(env: NodeJS.ProcessEnv, fetchImpl: FetchLike = fetch): ModelAdapter[] {
-  const adapters: ModelAdapter[] = [];
+const ADAPTERS: Record<Exclude<ProviderId, "compatible">, new (apiKey: string, fetchImpl: FetchLike) => ModelAdapter> = { anthropic: AnthropicAdapter, openai: OpenAIAdapter };
 
-  const openaiKey = readEnvValue(env, "OPENAI_API_KEY");
-  const anthropicKey = readEnvValue(env, "ANTHROPIC_API_KEY");
-  if (openaiKey) adapters.push(new OpenAIAdapter(openaiKey, fetchImpl));
-  if (anthropicKey) adapters.push(new AnthropicAdapter(anthropicKey, fetchImpl));
-  return adapters;
+/** One adapter for each provider the environment can call. */
+export function modelAdaptersFromEnv(env: NodeJS.ProcessEnv, fetchImpl: FetchLike = fetch): ModelAdapter[] {
+  return MODEL_PROVIDERS.flatMap((provider): ModelAdapter[] => {
+    if (provider === "compatible") {
+      const endpoint = compatibleEndpoint(env);
+      return endpoint ? [new CompatibleAdapter(endpoint, fetchImpl)] : [];
+    }
+    const apiKey = providerKey(env, provider);
+    return apiKey ? [new ADAPTERS[provider](apiKey, fetchImpl)] : [];
+  });
 }

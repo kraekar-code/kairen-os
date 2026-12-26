@@ -16,5 +16,5 @@ export default auth((request) => {
 });
 
 export const config = {
-  matcher: ["/", "/projects/:path*", "/missions", "/pull-requests", "/agents", "/activity", "/costs", "/idea-lab", "/idea-lab/:path*","/m", "/m/:path*", "/desktop/connect", "/mac-app", "/extension", "/settings/:path*", "/veqi", "/veqi/:path*"],
+  matcher: ["/", "/projects/:path*", "/missions", "/pull-requests", "/agents", "/activity", "/costs", "/idea-lab", "/idea-lab/:path*","/m", "/m/:path*", "/desktop/connect", "/mac-app", "/settings/:path*", "/veqi", "/veqi/:path*"],
 };

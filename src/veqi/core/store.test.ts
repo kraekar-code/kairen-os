@@ -36,8 +36,8 @@ async function contract(store: VeqiStore): Promise<void> {
   assert.equal(await store.deleteMemory("acc-x", "m1"), false, "another account cannot delete it");
   assert.equal(await store.deleteMemory("acc-1", "m1"), true);
 
-  await store.saveConversation({ id: "c1", accountId: "acc-1", surface: "extension", title: "Hi", createdAt: at, updatedAt: at });
-  await store.saveConversation({ id: "c2", accountId: "acc-1", surface: "extension", title: "Later", createdAt: at, updatedAt: "2026-10-21T11:00:00.000Z" });
+  await store.saveConversation({ id: "c1", accountId: "acc-1", surface: "api", title: "Hi", createdAt: at, updatedAt: at });
+  await store.saveConversation({ id: "c2", accountId: "acc-1", surface: "api", title: "Later", createdAt: at, updatedAt: "2026-10-21T11:00:00.000Z" });
   assert.deepEqual((await store.listConversations("acc-1", 10)).map((c) => c.id), ["c2", "c1"]);
   assert.equal(await store.getConversation("acc-x", "c1"), undefined);
   for (const content of ["one", "two", "three"]) await store.appendMessage("acc-1", { conversationId: "c1", role: "user", content, createdAt: at });
@@ -53,13 +53,8 @@ async function contract(store: VeqiStore): Promise<void> {
   assert.equal(await store.getConversation("acc-1", "c1"), undefined);
   assert.deepEqual((await store.listConversations("acc-1", 10)).map((c) => c.id), ["c2"]);
   assert.deepEqual(await store.listMessages("acc-1", "c1", 10), []);
-  await store.saveConversation({ id: "c1", accountId: "acc-1", surface: "extension", title: "Hi", createdAt: at, updatedAt: at });
+  await store.saveConversation({ id: "c1", accountId: "acc-1", surface: "api", title: "Hi", createdAt: at, updatedAt: at });
   assert.equal((await store.appendMessage("acc-1", { conversationId: "c1", role: "user", content: "again", createdAt: at })).seq, 1, "a recreated conversation starts its messages over");
-
-  await store.saveToken({ id: "t1", accountId: "acc-1", label: "Ext", hash: "h1", createdAt: at, expiresAt: "2027-01-01T00:00:00.000Z" });
-  assert.equal((await store.findTokenByHash("h1"))?.id, "t1");
-  await store.saveToken({ id: "t1", accountId: "acc-1", label: "Ext", hash: "h1", createdAt: at, expiresAt: "2027-01-01T00:00:00.000Z", revokedAt: at });
-  assert.equal((await store.listTokens("acc-1"))[0].revokedAt, at);
 }
 
 test("the memory store keeps Veqi's contract", async () => {

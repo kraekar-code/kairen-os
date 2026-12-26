@@ -53,7 +53,7 @@ test("voice: the session carries the generated instructions and keeps client del
   const instructions = veqiVoiceInstructions(LIVE_VOICE_INSTRUCTIONS, GENTLE);
   assert.ok(instructions.startsWith(LIVE_VOICE_INSTRUCTIONS));
   assert.match(instructions, /The Visionary/);
-  assert.match(instructions, /n'invente aucune information/);
+  assert.match(instructions, /invent no information/);
   const request = liveSessionRequest(config, "offer", instructions) as { session: Record<string, unknown>; transport: unknown };
   assert.equal(request.session.instructions, instructions);
   assert.deepEqual(request.session.delegation, { type: "client" });

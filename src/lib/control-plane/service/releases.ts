@@ -268,7 +268,7 @@ export abstract class ReleaseService extends MissionService {
    */
   async toggleFeatureFlag(ownerId: string, slug: string, flag: string, enabled: boolean, by: string, expectedRepository?: string, environment?: FlagEnvironment, option?: string): Promise<Project> {
     const project = await this.project(ownerId, slug);
-    if (!project.repository) throw new ValidationError("Connectez un dépôt pour gérer ses feature flags.", "flag");
+    if (!project.repository) throw new ValidationError("Connect a repository to manage its feature flags.", "flag");
     if (expectedRepository !== undefined && expectedRepository !== featureFlagsRepositoryKey(project.repository)) throw new ValidationError("The project's repository was changed since this page was loaded: reload the page and try again", "flag");
     const github = this.orchestrator.github(project);
     if (!github) throw new ValidationError(GITHUB_SETUP_HINT, "flag");
@@ -372,7 +372,7 @@ export abstract class ReleaseService extends MissionService {
   }
 
   private async findMissingFlags(ownerId: string, slug: string, project: Project): Promise<{ project: Project; found: number }> {
-    if (!project.repository) throw new ValidationError("Connectez un dépôt pour gérer ses feature flags.", "flags");
+    if (!project.repository) throw new ValidationError("Connect a repository to manage its feature flags.", "flags");
     const resolution = this.agents.resolve(project, "release_manager");
     if (!resolution.ok) throw new ValidationError(`No agent can analyze the flags: ${resolution.reason}`, "flags");
     if (resolution.agent.provider === "kairen" || !resolution.provider.proposeFlagAdditions) {

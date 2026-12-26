@@ -8,7 +8,7 @@ import { createMissionResponse, missionsApiConfig, readMissionsResponse } from "
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { errorMessage } from "@/lib/error-message";
 
-/** The signed-in owner, for a call without `Authorization` (the browser extension logged in to Kairen). */
+/** The signed-in owner, for a call without `Authorization`. */
 async function sessionOwner(): Promise<string | undefined> {
   try {
     return (await requireAuthenticatedIdentity()).id;

@@ -8,13 +8,19 @@ import { ActionResult, useFormActionState } from "./forms";
 import { buttonClass } from "./ui";
 
 export interface VeqiModelProvider {
-  /** The agent that answers ("claude", "openai"). */
+  /** The agent that answers ("claude", "openai", "compatible"). */
   id: string;
   label: string;
   models: { id: string; label: string }[];
-  /** The key to add before Veqi can answer on it; absent once there is one. */
+  /** What to add before Veqi can answer on it ("an Anthropic API key"); absent once it is there. */
   missing?: string;
 }
+
+const TAGLINES: Record<string, string> = {
+  claude: "Claude models, on an Anthropic API key.",
+  openai: "GPT models, on an OpenAI API key. The same key gives Veqi a voice.",
+  compatible: "The models of another service. No web search.",
+};
 
 /** The model Veqi's conversations run on. A provider without a key stays visible, with the key it needs. */
 export function VeqiModelEditor({ action, providers, current, revision, pinned }: { action: (state: ActionState, form: FormData) => Promise<ActionState>; providers: VeqiModelProvider[]; current?: { provider: string; model?: string }; revision: number; pinned?: string }) {
@@ -31,21 +37,21 @@ export function VeqiModelEditor({ action, providers, current, revision, pinned }
   return (
     <form action={formAction} onSubmit={onSubmit} className="space-y-4 border-t border-surface-border px-5 py-4" data-field="veqi-model">
       <input type="hidden" name="revision" value={revision} />
-      <div role="radiogroup" aria-label="Conversation provider" className="grid gap-2 sm:grid-cols-2">
+      <div role="radiogroup" aria-label="Conversation provider" className="grid gap-2 sm:grid-cols-3">
         {providers.map((option) => (
           <ChoiceCard
             key={option.id}
             selected={option.id === picked}
             onSelect={() => setPicked(option.id)}
             label={option.label}
-            tagline={option.id === "claude" ? "Claude models, on an Anthropic API key." : "GPT models, on an OpenAI API key. The same key gives Veqi a voice."}
-            {...(option.missing ? { note: `Needs an ${option.missing} API key` } : {})}
+            tagline={TAGLINES[option.id] ?? ""}
+            {...(option.missing ? { note: `Needs ${option.missing}` } : {})}
           />
         ))}
       </div>
       {provider?.missing ? (
         <p className="text-sm text-muted-foreground">
-          Add your {provider.missing} API key in{" "}
+          Add {provider.missing} in{" "}
           <Link href="/settings/connection" className="font-medium text-accent-strong hover:underline">
             AI connection
           </Link>{" "}

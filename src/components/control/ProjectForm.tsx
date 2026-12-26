@@ -331,19 +331,19 @@ export function ProjectImagesSettings({
 }
 
 export const PROVISIONING_STEP_LABEL: Record<ProvisioningStep, string> = {
-  vercel_project: "Projet Vercel",
-  database: "Base de données",
-  env_vars: "Variables d'environnement",
-  urls: "URLs preview et production",
+  vercel_project: "Vercel project",
+  database: "Database",
+  env_vars: "Environment variables",
+  urls: "Preview and production URLs",
 };
 
 const PROVISIONING_STATUS_BADGE: Record<ProvisioningStepStatus, { label: string; className: string }> = {
-  todo: { label: "À faire", className: "bg-surface-alt text-muted-foreground" },
-  done: { label: "Fait", className: "bg-success-soft text-success-strong" },
-  failed: { label: "Échec", className: "bg-danger-soft text-danger-strong" },
+  todo: { label: "To do", className: "bg-surface-alt text-muted-foreground" },
+  done: { label: "Done", className: "bg-success-soft text-success-strong" },
+  failed: { label: "Failed", className: "bg-danger-soft text-danger-strong" },
 };
 
-export const VERCEL_NOT_CONFIGURED_LABEL = "Vercel n'est pas configuré";
+export const VERCEL_NOT_CONFIGURED_LABEL = "Vercel is not configured";
 
 /**
  * Provisioning the project's hosting (Vercel, its database, DATABASE_URL, the
@@ -358,19 +358,19 @@ export function ProvisioningSettings({ status, hasRepository, provisionAction }:
   return (
     <Card id="provisioning">
       <CardHeader
-        title="Vercel et base de données"
+        title="Vercel and database"
         description={
           status.configured
             ? hasRepository
-              ? "Le projet Vercel lié au repo, sa base Postgres si la stack en a une, DATABASE_URL en production et preview, puis les URLs."
-              : "Reliez un repo GitHub au projet pour le provisionner sur Vercel."
+              ? "The Vercel project linked to the repository, its Postgres database if the stack has one, DATABASE_URL in production and preview, then the URLs."
+              : "Connect a GitHub repository to the project to provision it on Vercel."
             : undefined
         }
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <StatusToneBadge tone={summary.tone}>{summary.label}</StatusToneBadge>
             {status.configured && hasRepository && !finished ? (
-              <ActionButton action={provisionAction} label={started ? "Réessayer" : "Provisionner"} pendingLabel="Provisioning…" size="sm" />
+              <ActionButton action={provisionAction} label={started ? "Retry" : "Provision"} pendingLabel="Provisioning…" size="sm" />
             ) : null}
           </div>
         }
@@ -393,7 +393,7 @@ export function ProvisioningSettings({ status, hasRepository, provisionAction }:
         </ul>
       ) : (
         <p role="status" className="px-5 pb-4 text-sm text-muted-foreground">
-          {VERCEL_NOT_CONFIGURED_LABEL} : ajoutez KAIREN_VERCEL_TOKEN aux variables d&apos;environnement de ce déploiement.
+          {VERCEL_NOT_CONFIGURED_LABEL}: add KAIREN_VERCEL_TOKEN to this deployment&apos;s environment variables.
         </p>
       )}
       {status.configured && (status.previewUrl || status.productionUrl) ? (

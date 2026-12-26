@@ -297,7 +297,7 @@ export interface IdeaSession {
   status: IdeaSessionStatus;
   /** The live brief Veqi fills as the conversation goes (`project-brief.ts`); absent until its first section. */
   brief?: ProjectBrief;
-  /** « Lancer le projet »: the launch pipeline's progress, kept between runs so a retry resumes it (`idea-session-launch.ts`); absent until confirmed. */
+  /** "Launch the project": the launch pipeline's progress, kept between runs so a retry resumes it (`idea-session-launch.ts`); absent until confirmed. */
   launch?: IdeaSessionLaunch;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
@@ -319,7 +319,7 @@ export interface IdeaSessionLaunch {
 }
 
 /**
- * One drawing of a named screen in a conversation with Veqi (`Accueil v1`,
+ * One drawing of a named screen in a conversation with Veqi (`Home v1`,
  * `v2`…): every `draw_mockup` result is kept as the next version of its
  * screen, linked to the version before it, and stays readable. Screens are
  * matched by `screenKey`, so `Accueil` and `accueil ` are the same screen.
@@ -343,7 +343,7 @@ export interface MockupVersion {
   html: string;
   width: number;
   height: number;
-  /** Whether the owner kept this version (« Retenir cet écran »); at most one per screen. */
+  /** Whether the owner kept this version ("Keep this screen"); at most one per screen. */
   retained: boolean;
   createdAt: ISODateTime;
 }

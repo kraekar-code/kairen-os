@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from "node:crypto";
 import { validateVeqiPersonality, VeqiPersonalityError } from "./personality";
 import type { VeqiStore } from "./store";
 import {
@@ -13,7 +12,6 @@ import {
   VeqiConflictError,
   VeqiNotFoundError,
   VeqiValidationError,
-  type VeqiAccessToken,
   type VeqiAccount,
   type VeqiConnection,
   type VeqiGrants,
@@ -42,17 +40,6 @@ export interface VerifiedIdentity {
    * signing in either way reaches the same account.
    */
   aliases?: ReadonlyArray<{ provider: string; subject: string }>;
-}
-
-/** A device token's lifetime. */
-export const TOKEN_TTL_DAYS = 90;
-const TOKEN_PREFIX = "veqi_";
-/** `lastUsedAt` is written at most this often, not on every request. */
-const TOKEN_TOUCH_MS = 60 * 60 * 1000;
-const TOKEN_LABEL_CHARS = 80;
-
-export function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
 }
 
 export interface AccountServiceOptions {
@@ -238,53 +225,6 @@ export class AccountService {
     }
     await this.store.saveConnection(next);
     return next;
-  }
-
-  // ----- device tokens ------------------------------------------------------------------
-
-  /** A new token for a device; the secret is returned once and only its hash is kept. */
-  async issueToken(accountId: string, label: string): Promise<{ token: string; record: VeqiAccessToken }> {
-    await this.account(accountId);
-    const token = `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
-    const created = this.now();
-    const record: VeqiAccessToken = {
-      id: this.newId(),
-      accountId,
-      label: label.trim().slice(0, TOKEN_LABEL_CHARS) || "Device",
-      hash: hashToken(token),
-      createdAt: created,
-      expiresAt: new Date(Date.parse(created) + TOKEN_TTL_DAYS * 86_400_000).toISOString(),
-    };
-    await this.store.saveToken(record);
-    return { token, record };
-  }
-
-  /** The account a bearer token stands for, or undefined when it is unknown, revoked or expired. */
-  async authenticate(token: string): Promise<{ account: VeqiAccount; token: VeqiAccessToken } | undefined> {
-    if (!token.startsWith(TOKEN_PREFIX)) return undefined;
-    const record = await this.store.findTokenByHash(hashToken(token));
-    const now = this.now();
-    if (!record || record.revokedAt || record.expiresAt <= now) return undefined;
-    const account = await this.store.getAccount(record.accountId);
-    if (!account) return undefined;
-    if (!record.lastUsedAt || Date.parse(now) - Date.parse(record.lastUsedAt) > TOKEN_TOUCH_MS) {
-      record.lastUsedAt = now;
-      await this.store.saveToken(record);
-    }
-    return { account, token: record };
-  }
-
-  tokens(accountId: string): Promise<VeqiAccessToken[]> {
-    return this.store.listTokens(accountId);
-  }
-
-  async revokeToken(accountId: string, tokenId: string): Promise<VeqiAccessToken> {
-    const record = (await this.store.listTokens(accountId)).find((token) => token.id === tokenId);
-    if (!record) throw new VeqiNotFoundError("Token not found");
-    if (record.revokedAt) return record;
-    const revoked = { ...record, revokedAt: this.now() };
-    await this.store.saveToken(revoked);
-    return revoked;
   }
 }
 

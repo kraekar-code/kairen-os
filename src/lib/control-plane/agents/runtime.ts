@@ -1,5 +1,5 @@
 import type { AgentProviderId, AgentRole, Project, TeamAssignment } from "../domain/types";
-import { DEFAULT_DEVELOPER_MODEL, describeAgents, resolveModel, roleDisplayName, teamWithDefaults, type AgentEnvironment, type AvailableAgent } from "./catalog";
+import { DEFAULT_DEVELOPER_MODEL, describeAgents, LANGUAGE_AGENTS, resolveModel, roleDisplayName, teamWithDefaults, type AgentEnvironment, type AvailableAgent } from "./catalog";
 import { ROLE_METHOD, type AgentProvider } from "./contracts";
 
 /**
@@ -57,7 +57,7 @@ export class AgentRuntime {
   private liveSeat(assignment: TeamAssignment, agents: AvailableAgent[]): TeamAssignment {
     const usable = (id: string) => agents.some((agent) => agent.id === id && agent.available);
     if (!this.environment.plan || usable(assignment.agentId)) return assignment;
-    const other = ["claude", "openai"].find(usable);
+    const other = LANGUAGE_AGENTS.find(usable);
     return other ? { ...assignment, agentId: other, model: undefined } : assignment;
   }
 

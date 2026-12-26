@@ -4,16 +4,16 @@ import type { DecidedStatus, StoredConcept, SynthesisStore } from "./synthesis-s
 
 /**
  * The /idea-lab/concepts review: the owner decides on each concept with Go,
- * Plus tard or Rejeté, and a one-line reason, without which nothing is saved.
+ * Later or Rejected, and a one-line reason, without which nothing is saved.
  */
 
 export const DECISIONS: ReadonlyArray<{ status: DecidedStatus; label: string }> = [
   { status: "go", label: "Go" },
-  { status: "later", label: "Plus tard" },
-  { status: "rejected", label: "Rejeté" },
+  { status: "later", label: "Later" },
+  { status: "rejected", label: "Rejected" },
 ];
 
-export const CONCEPT_STATUS_LABEL: Record<ConceptStatus, string> = { new: "New", go: "Go", later: "Plus tard", rejected: "Rejeté" };
+export const CONCEPT_STATUS_LABEL: Record<ConceptStatus, string> = { new: "New", go: "Go", later: "Later", rejected: "Rejected" };
 
 export const CONCEPT_TYPE_LABEL: Record<ConceptType, string> = { saas: "SaaS", service: "Service", tool: "Tool", content: "Content" };
 
@@ -28,7 +28,7 @@ export const SCORE_LABEL: Record<keyof ConceptScores, string> = {
 
 /**
  * What a concept card shows for its launch as a Kairen project: the link to
- * the project once launched (`projectHref`), "Lancer comme projet" on a Go
+ * the project once launched (`projectHref`), "Launch as a project" on a Go
  * concept not launched yet when launching is on (flag `idea-lab-launch`), or
  * nothing.
  */
@@ -54,7 +54,7 @@ function isDecidedStatus(value: string): value is DecidedStatus {
  * decision, an empty or overlong reason, or an unknown concept.
  */
 export async function decideConcept(store: Pick<SynthesisStore, "decideConcept">, conceptId: string, status: string, reason: string, now: Date = new Date()): Promise<DecisionResult> {
-  if (!isDecidedStatus(status)) return { ok: false, error: "Choose Go, Plus tard or Rejeté." };
+  if (!isDecidedStatus(status)) return { ok: false, error: "Choose Go, Later or Rejected." };
   const line = reason.replace(/\s+/g, " ").trim();
   if (!line) return { ok: false, error: MISSING_REASON };
   if (line.length > MAX_REASON_LENGTH) return { ok: false, error: `Keep the reason to one line (at most ${MAX_REASON_LENGTH} characters).` };

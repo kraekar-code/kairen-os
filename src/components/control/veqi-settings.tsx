@@ -6,8 +6,8 @@ import { errorMessage } from "@/lib/error-message";
 
 /**
  * Veqi's settings (/veqi): what Veqi may do in each connected application,
- * what it remembers, and the devices signed in to it. Every change goes
- * through Veqi's own API (`/api/veqi/v1`), as any other surface would.
+ * and what it remembers. Every change goes through Veqi's own API
+ * (`/api/veqi/v1`), as any other surface would.
  */
 
 export interface VeqiSettingsConnection {
@@ -22,15 +22,6 @@ export interface VeqiSettingsMemory {
   content: string;
   scope: { kind: "personal" } | { kind: "app"; connector: string; workspace: string };
   createdAt: string;
-}
-
-export interface VeqiSettingsToken {
-  id: string;
-  label: string;
-  createdAt: string;
-  expiresAt: string;
-  lastUsedAt?: string;
-  revokedAt?: string;
 }
 
 const LEVELS: ReadonlyArray<{ level: keyof VeqiSettingsConnection["grants"]; label: string; hint: string }> = [
@@ -56,11 +47,10 @@ function scopeLabel(scope: VeqiSettingsMemory["scope"]): string {
   return scope.kind === "personal" ? "Everywhere" : `${scope.connector === "kairen" ? "Kairen" : scope.connector} · ${scope.workspace}`;
 }
 
-export function VeqiSettings(props: { connections: VeqiSettingsConnection[]; memory: VeqiSettingsMemory[]; memoryEnabled: boolean; tokens: VeqiSettingsToken[] }) {
+export function VeqiSettings(props: { connections: VeqiSettingsConnection[]; memory: VeqiSettingsMemory[]; memoryEnabled: boolean }) {
   const [connections, setConnections] = useState(props.connections);
   const [memory, setMemory] = useState(props.memory);
   const [memoryEnabled, setMemoryEnabled] = useState(props.memoryEnabled);
-  const [tokens, setTokens] = useState(props.tokens);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -201,41 +191,6 @@ export function VeqiSettings(props: { connections: VeqiSettingsConnection[]; mem
             Remember
           </button>
         </form>
-      </Card>
-
-      <Card labelledBy="veqi-devices">
-        <CardHeader id="veqi-devices" title="Signed-in devices" description="The browser extension and other devices signed in to your Veqi account." />
-        {tokens.length === 0 ? (
-          <EmptyState title="No device is signed in">Connect the browser extension from its side panel to use Veqi on any website.</EmptyState>
-        ) : (
-          <ul className="divide-y divide-surface-border">
-            {tokens.map((token) => (
-              <li key={token.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">{token.label}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {token.revokedAt ? "Signed out" : `Last used ${token.lastUsedAt ? new Date(token.lastUsedAt).toLocaleDateString() : "never"} · expires ${new Date(token.expiresAt).toLocaleDateString()}`}
-                  </p>
-                </div>
-                {token.revokedAt ? null : (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className={buttonClass("danger", "sm")}
-                    onClick={() =>
-                      run(async () => {
-                        const result = await send<{ token: VeqiSettingsToken }>(`tokens/${encodeURIComponent(token.id)}`, "DELETE");
-                        if (result) setTokens((all) => all.map((item) => (item.id === token.id ? result.token : item)));
-                      })
-                    }
-                  >
-                    Sign out
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
       </Card>
     </div>
   );

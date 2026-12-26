@@ -250,9 +250,9 @@ export async function provisionProjectAction(slug: string): Promise<ActionState>
   const owner = await ownerId();
   try {
     const { result } = await getControlPlane().service.provisionProject(owner, slug);
-    if (result.status === "not_configured") return { error: "Vercel n'est pas configuré" };
+    if (result.status === "not_configured") return { error: "Vercel is not configured" };
     refresh();
-    return result.status === "done" ? { ok: true, message: "Provisioning terminé" } : { error: result.message };
+    return result.status === "done" ? { ok: true, message: "Provisioning finished" } : { error: result.message };
   } catch (error) {
     return failure(error);
   }

@@ -8,7 +8,7 @@ import { errorMessage } from "@/lib/error-message";
 /**
  * Idea Lab's Monday digest (`/api/cron/idea-lab-digest`): one Telegram
  * message to the owner about the synthesis of the period that ended on
- * Sunday 20:00 Europe/Paris, "N nouveaux concepts" with a link to the
+ * Sunday 20:00 Europe/Paris, "N new concepts" with a link to the
  * Concepts screen, or a word that the week held nothing usable. Sent from
  * Monday 08:00 (Paris), twelve hours after the period ends, and at most once
  * per synthesis: the run claims the synthesis's `notified_at` before it
@@ -41,8 +41,8 @@ export interface DigestRun {
 
 /** The digest's text for a synthesis with `concepts` concepts; zero says the week held nothing usable. */
 export function digestMessage(concepts: number, conceptsUrl: string): string {
-  if (!concepts) return "Rien d'exploitable cette semaine : la synthèse ne propose aucun concept.";
-  return `${concepts} ${concepts === 1 ? "nouveau concept" : "nouveaux concepts"} cette semaine : ${conceptsUrl}`;
+  if (!concepts) return "Nothing usable this week: the synthesis proposes no concept.";
+  return `${concepts} ${concepts === 1 ? "new concept" : "new concepts"} this week: ${conceptsUrl}`;
 }
 
 /** Announces the last period's synthesis on Telegram, unless it is too early, there is nothing to announce or it went out already. */

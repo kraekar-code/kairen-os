@@ -109,7 +109,7 @@ test("an open code block is never cut, and is named once it closes", () => {
   assert.deepEqual(stillOpen, { chunks: [], spokenChars: 16 });
   const closed = nextSpeakableSentences(`${open}\`\`\`\nEnsuite`, first.spokenChars, false);
   assert.equal(closed.chunks.length, 1);
-  assert.equal(closed.chunks[0].trim(), "(le code est affiché dans le chat)");
+  assert.equal(closed.chunks[0].trim(), "(the code is shown in the chat)");
   // Up to the closing fence's line break; "Ensuite" waits for its end.
   assert.equal(closed.spokenChars, open.length + 4);
 });
@@ -118,7 +118,7 @@ test("with done, everything left is read, and an unclosed block is still only na
   assert.deepEqual(nextSpeakableSentences("Bonjour. Je regarde", 8, true), { chunks: [" Je regarde"], spokenChars: 19 });
   assert.deepEqual(nextSpeakableSentences("Fini.", 5, true), { chunks: [], spokenChars: 5 });
   const unclosed = nextSpeakableSentences("Code :\n```\nx = 1", 7, true);
-  assert.deepEqual(unclosed.chunks.map((chunk) => chunk.trim()), ["(le code est affiché dans le chat)"]);
+  assert.deepEqual(unclosed.chunks.map((chunk) => chunk.trim()), ["(the code is shown in the chat)"]);
 });
 
 /** What the hook appends to the voice for one turn, as the answer streams in one character at a time. */
@@ -164,7 +164,7 @@ test("a failed answer ends with the failure line, after what was already read", 
     sent.map((chunk) => chunk.content),
     ["Je regarde.", VOICE_FAILED_LINE],
   );
-  assert.equal(VOICE_FAILED_LINE, "Veqi n'a pas pu répondre, la réponse a échoué.");
+  assert.equal(VOICE_FAILED_LINE, "Veqi could not answer, the reply failed.");
 });
 
 test("a complete answer with nothing to say is announced as written in the chat", () => {

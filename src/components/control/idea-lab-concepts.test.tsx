@@ -61,38 +61,38 @@ test("each concept card shows title, one-liner, problem, target, value propositi
   assert.match(html, /href="\/idea-lab\/insp-a"[^>]*>Un agent qui trie les emails</);
   assert.match(html, /href="\/idea-lab\/insp-b"[^>]*>Inspiration 2</);
   // The decided one shows its decision and reason.
-  assert.match(html, />Rejeté</);
+  assert.match(html, />Rejected</);
   assert.match(html, /trop concurrentiel/);
-  // Go, Plus tard and Rejeté under a reason field, on every card.
+  // Go, Later and Rejected under a reason field, on every card.
   assert.equal(html.match(/name="reason"/g)?.length, 2);
   assert.equal(html.match(/value="go"[^>]*name="status">Go</g)?.length, 2);
-  assert.equal(html.match(/value="later"[^>]*name="status">Plus tard</g)?.length, 2);
-  assert.equal(html.match(/value="rejected"[^>]*name="status">Rejeté</g)?.length, 2);
+  assert.equal(html.match(/value="later"[^>]*name="status">Later</g)?.length, 2);
+  assert.equal(html.match(/value="rejected"[^>]*name="status">Rejected</g)?.length, 2);
 });
 
-test("with launching on, only a Go concept not launched yet shows 'Lancer comme projet'; a launched one links to its project instead", () => {
+test("with launching on, only a Go concept not launched yet shows 'Launch as a project'; a launched one links to its project instead", () => {
   const concepts = [
     stored("c-new", "Nouveau"),
     stored("c-go", "Lançable", { status: "go", decidedAt: "2026-10-12T08:00:00.000Z", decisionReason: "oui" }),
-    stored("c-later", "Plus tard", { status: "later", decidedAt: "2026-10-12T08:00:00.000Z", decisionReason: "pas maintenant" }),
-    stored("c-rejected", "Rejeté", { status: "rejected", decidedAt: "2026-10-12T08:00:00.000Z", decisionReason: "non" }),
+    stored("c-later", "Later", { status: "later", decidedAt: "2026-10-12T08:00:00.000Z", decisionReason: "pas maintenant" }),
+    stored("c-rejected", "Rejected", { status: "rejected", decidedAt: "2026-10-12T08:00:00.000Z", decisionReason: "non" }),
     stored("c-launched", "Lancé", { status: "go", decidedAt: "2026-10-12T08:00:00.000Z", decisionReason: "oui", projectId: "p1" }),
   ];
   const launched: string[] = [];
   const html = renderToStaticMarkup(
     <IdeaLabConcepts concepts={concepts} sourceLabels={{}} decide={() => noop} launch={(id) => async () => (launched.push(id), { ok: true })} projectHrefs={{ p1: "/projects/lance" }} now={0} />,
   );
-  assert.equal(html.match(/Lancer comme projet/g)?.length, 1);
+  assert.equal(html.match(/Launch as a project/g)?.length, 1);
   const card = (id: string) => html.slice(html.indexOf(`id="concept-${id}"`), html.indexOf("</article>", html.indexOf(`id="concept-${id}"`)));
-  assert.match(card("c-go"), /Lancer comme projet/);
-  assert.doesNotMatch(card("c-launched"), /Lancer comme projet/);
+  assert.match(card("c-go"), /Launch as a project/);
+  assert.doesNotMatch(card("c-launched"), /Launch as a project/);
   assert.match(card("c-launched"), /href="\/projects\/lance"[^>]*>Open project/);
   assert.deepEqual(launched, []);
 });
 
-test("with launching off (no launch action), no card shows 'Lancer comme projet'", () => {
+test("with launching off (no launch action), no card shows 'Launch as a project'", () => {
   const html = renderToStaticMarkup(<IdeaLabConcepts concepts={[stored("c-go", "Lançable", { status: "go" })]} sourceLabels={{}} decide={() => noop} now={0} />);
-  assert.doesNotMatch(html, /Lancer comme projet/);
+  assert.doesNotMatch(html, /Launch as a project/);
 });
 
 test("without a concept, the screen says so", () => {

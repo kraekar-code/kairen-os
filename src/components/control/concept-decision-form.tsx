@@ -16,7 +16,7 @@ export async function submitConceptDecision(action: ConceptDecisionAction, previ
   return action(previous, form);
 }
 
-/** Go, Plus tard and Rejeté on one concept, under the one-line reason each of them requires. */
+/** Go, Later and Rejected on one concept, under the one-line reason each of them requires. */
 export function ConceptDecisionForm({ action }: { action: ConceptDecisionAction }) {
   const flash = useFlash();
   const [reason, setReason] = useState("");

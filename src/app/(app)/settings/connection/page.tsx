@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { removeAiKeyAction, saveAiKeyAction, setAiModeAction } from "@/app/(app)/actions";
-import { AiKeyRow, AiModeForm, PlanSteps, type AiKeyView } from "@/components/control/ai-connection";
+import { removeAiKeyAction, removeCompatibleAction, saveAiKeyAction, saveCompatibleAction, setAiModeAction } from "@/app/(app)/actions";
+import { AiKeyRow, AiModeForm, CompatibleService, PlanSteps, type AiKeyView } from "@/components/control/ai-connection";
 import { ButtonLink, Card, CardHeader, PageHeader, WorkingDot } from "@/components/control/ui";
-import { AI_KEY_VARIABLES, AI_PROVIDER_LABELS } from "@/lib/control-plane/ai-connection";
-import type { AiProvider } from "@/lib/control-plane/domain/ai";
+import { keyVariable, providerLabel, type KnownProvider } from "@/lib/ai-providers";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { currentUser } from "../../data";
 
 export const metadata: Metadata = { title: "AI connection — Kairen" };
 export const dynamic = "force-dynamic";
+/** Testing a service's models takes up to 45 seconds. */
+export const maxDuration = 120;
 
-const KEY_PAGES: Record<AiProvider, string> = {
+const KEY_PAGES: Record<KnownProvider, string> = {
   anthropic: "https://platform.claude.com/settings/keys",
   openai: "https://platform.openai.com/api-keys",
   elevenlabs: "https://elevenlabs.io/app/settings/api-keys",
@@ -46,11 +47,12 @@ export default async function AiConnectionPage() {
   await connection.refresh(true);
   const { mode, canStore } = connection;
 
-  const row = (provider: AiProvider, use: string) => {
+  const row = (provider: KnownProvider, use: string) => {
     const hint = connection.hint(provider);
-    const view: AiKeyView = { provider, label: AI_PROVIDER_LABELS[provider], use, variable: AI_KEY_VARIABLES[provider], source: connection.source(provider), url: KEY_PAGES[provider], ...(hint ? { hint } : {}) };
+    const view: AiKeyView = { provider, label: providerLabel(provider), use, variable: keyVariable(provider), source: connection.source(provider), url: KEY_PAGES[provider], ...(hint ? { hint } : {}) };
     return <AiKeyRow key={`${provider}-${view.source}-${hint ?? ""}`} view={view} canStore={canStore} save={saveAiKeyAction.bind(null, provider)} remove={removeAiKeyAction.bind(null, provider)} />;
   };
+  const compatible = connection.compatible();
   const readiness = (
     <Suspense
       fallback={
@@ -74,7 +76,7 @@ export default async function AiConnectionPage() {
           mode={mode}
           keys={
             <div className="divide-y divide-surface-border">
-              {row("anthropic", "Claude models, for the missions and for Veqi. One of these two keys is enough.")}
+              {row("anthropic", "Claude models, for the missions and for Veqi. One provider is enough.")}
               {row("openai", "OpenAI models, for the missions and for Veqi. Also Veqi's voice and dictation.")}
             </div>
           }
@@ -85,7 +87,7 @@ export default async function AiConnectionPage() {
         <CardHeader
           id="veqi-connection"
           title="Veqi"
-          description="Veqi answers live, so it always needs its own API key. One OpenAI key covers conversation, voice and dictation"
+          description="Veqi answers live, so it always needs an API key. One OpenAI key covers conversation, voice and dictation"
           action={
             <ButtonLink href="/veqi/settings#model" variant="secondary" size="sm">
               Choose model and voice
@@ -104,6 +106,15 @@ export default async function AiConnectionPage() {
           )}
           {row("elevenlabs", "Optional: an ElevenLabs voice for Veqi.")}
         </div>
+      </Card>
+      <Card labelledBy="compatible-connection">
+        <CardHeader
+          id="compatible-connection"
+          title="Another service"
+          description={`OpenRouter, Mistral, Groq, DeepSeek, Ollama… any service that speaks OpenAI's API. ${mode === "plan" ? "It only serves Veqi while your missions run on your Claude plan" : "Its models can take the same seats as Claude and OpenAI"}`}
+        />
+        <CompatibleService key={`${compatible.source}-${compatible.url ?? ""}-${compatible.models.join()}-${compatible.hint ?? ""}`} view={compatible} canStore={canStore} save={saveCompatibleAction} remove={removeCompatibleAction} />
+        <p className="border-t border-surface-border px-5 py-3 text-xs text-muted-foreground">Voice, dictation and the Developer do not use it: they need OpenAI, ElevenLabs or Claude Code. Web search is not available on its models.</p>
       </Card>
     </div>
   );

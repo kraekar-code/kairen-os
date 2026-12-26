@@ -95,7 +95,7 @@ test("the idea-lab-launch flag gates the digest: while it is off the digest rout
   assert.equal(resolved, 0);
 });
 
-test("for a synthesis with 4 concepts the digest sends one message with 4 nouveaux concepts and the Concepts link, and a second call sends nothing", async () => {
+test("for a synthesis with 4 concepts the digest sends one message with 4 new concepts and the Concepts link, and a second call sends nothing", async () => {
   await withStore(async (store) => {
     const saved = await synthesis(store, "completed", 4);
     const telegram = telegramMock();
@@ -105,7 +105,7 @@ test("for a synthesis with 4 concepts the digest sends one message with 4 nouvea
     assert.equal(telegram.sent.length, 1);
     assert.equal(telegram.sent[0].url, `https://api.telegram.org/bot${TOKEN}/sendMessage`);
     assert.equal(telegram.sent[0].body.chat_id, OWNER);
-    assert.match(telegram.sent[0].body.text, /4 nouveaux concepts/);
+    assert.match(telegram.sent[0].body.text, /4 new concepts/);
     assert.ok(telegram.sent[0].body.text.includes(CONCEPTS_URL));
     assert.ok((await store.getSynthesis(PERIOD_START))?.notifiedAt);
 
@@ -123,7 +123,7 @@ test("for an empty synthesis the digest says the week held nothing usable, witho
     const response = await ideaLabDigestResponse(() => deps(store, telegram.fetchImpl), SECRET, AUTHORIZATION);
     assert.equal(response.status, 200);
     assert.equal(telegram.sent.length, 1);
-    assert.match(telegram.sent[0].body.text, /Rien d'exploitable cette semaine/);
+    assert.match(telegram.sent[0].body.text, /Nothing usable this week/);
     assert.doesNotMatch(telegram.sent[0].body.text, /nouveaux? concepts?/);
   });
 });
@@ -150,6 +150,6 @@ test("when Telegram refuses the message the digest answers 500 and the next run 
     assert.equal((await store.getSynthesis(PERIOD_START))?.notifiedAt, null);
     const telegram = telegramMock();
     assert.equal((await (await ideaLabDigestResponse(() => deps(store, telegram.fetchImpl), SECRET, AUTHORIZATION)).json()).status, "sent");
-    assert.match(telegram.sent[0].body.text, /^1 nouveau concept /);
+    assert.match(telegram.sent[0].body.text, /^1 new concept /);
   });
 });

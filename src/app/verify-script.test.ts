@@ -13,12 +13,11 @@ const PACKAGE = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")
 const AGENTS = readFileSync(path.join(ROOT, "AGENTS.md"), "utf8");
 const CLAUDE = readFileSync(path.join(ROOT, "CLAUDE.md"), "utf8");
 
-test("verify chains lint, typecheck, tests, the extension checks and build with && so it stops at the first failure", () => {
+test("verify chains lint, typecheck, tests and build with && so it stops at the first failure", () => {
   assert.equal(
     PACKAGE.scripts.verify,
-    "npm run lint && npm run typecheck && npm test && npm run extension:verify && npm run build",
+    "npm run lint && npm run typecheck && npm test && npm run build",
   );
-  assert.equal(PACKAGE.scripts["extension:verify"], "npm --prefix extension run verify");
 });
 
 test("verify reuses the existing scripts, and typecheck generates Next's route types before tsc", () => {

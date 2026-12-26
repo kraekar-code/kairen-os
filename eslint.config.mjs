@@ -20,13 +20,8 @@ const eslintConfig = defineConfig([
     ".test-dist/**",
     // Compiled scripts (`npm run prices:openai`).
     ".scripts-dist/**",
-    // Veqi's bundled service (`npm run veqi:build`).
-    "dist-veqi/**",
     // The macOS app (Tauri, Rust): its own checks run in .github/workflows/desktop.yml.
     "desktop/**",
-    // Browser extension build output (`npm run build` in extension/).
-    "extension/dist/**",
-    "extension/.test-dist/**",
     // Standalone Vite prototypes, each with its own package.json.
     "labs/**",
     "oss/**",

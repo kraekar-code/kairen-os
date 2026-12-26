@@ -3,7 +3,7 @@ import { VeqiNotFoundError, VeqiValidationError, type VeqiCard, type VeqiConvers
 
 /**
  * Conversations live in Veqi, per account, whatever surface they happen on:
- * the Kairen app, the browser extension, a channel. A surface that already
+ * the Kairen app, the API, a channel. A surface that already
  * keeps its own copy (Kairen's web chat keeps it in the browser) sends its id
  * and its window; the conversation is created under that id on first sight,
  * so the history it had before Veqi carries over.

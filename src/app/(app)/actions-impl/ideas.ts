@@ -160,7 +160,7 @@ export async function validateIdeaStackAction(sessionId: string): Promise<Action
 }
 
 /**
- * « Lancer le projet », confirmed, or "Retry this step": claims the run
+ * "Launch the project", confirmed, or "Retry this step": claims the run
  * (`repository`, `owner/name`, only on the first one), then runs the launch
  * pipeline after the response; the conversation polls its saved progress.
  */
@@ -183,7 +183,7 @@ export async function launchIdeaProjectAction(sessionId: string, repository: str
   return { ok: true };
 }
 
-/** Go, Plus tard or Rejeté on an Idea Lab concept (the button's `status`), with the one-line `reason` it requires. */
+/** Go, Later or Rejected on an Idea Lab concept (the button's `status`), with the one-line `reason` it requires. */
 export async function decideConceptAction(conceptId: string, _previous: ActionState, form: FormData): Promise<ActionState> {
   await ownerId();
   try {
@@ -197,7 +197,7 @@ export async function decideConceptAction(conceptId: string, _previous: ActionSt
   }
 }
 
-/** "Lancer comme projet" on a Go concept (flag `idea-lab-launch`): the Launcher's brief, then one Kairen project, linked to the concept; a concept launched already gives its project back. */
+/** "Launch as a project" on a Go concept (flag `idea-lab-launch`): the Launcher's brief, then one Kairen project, linked to the concept; a concept launched already gives its project back. */
 export async function launchConceptAction(conceptId: string): Promise<ActionState> {
   const owner = await ownerId();
   if (!ideaLabLaunchEnabled()) return { error: "Launching a concept as a project is not available yet." };
@@ -268,7 +268,7 @@ export async function importIdeaLabHistoryAction(_previous: ActionState, form: F
   }
 }
 
-/** The /idea-lab library's "sémantique" search: the inspiration ids, most similar to the query first. */
+/** The /idea-lab library's "Semantic search" toggle: the inspiration ids, most similar to the query first. */
 export async function semanticIdeaLabSearchAction(query: string): Promise<SemanticSearchResult> {
   await ownerId();
   if (!ideaLabLaunchEnabled()) return { error: "Semantic search is not available yet." };

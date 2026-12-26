@@ -16,10 +16,10 @@ const row = (number: number, overrides: Partial<ExplorationRow> = {}): Explorati
 });
 
 const ROWS = [
-  row(1, { nextAction: "À vous", title: "Étendre l'API" }),
-  row(2, { nextAction: "Brouillon prêt" }),
+  row(1, { nextAction: "Your turn", title: "Étendre l'API" }),
+  row(2, { nextAction: "Draft ready" }),
   row(3, { status: "converted", title: "Pricing page" }),
-  row(4, { status: "archived", nextAction: "Gardée en idée" }),
+  row(4, { status: "archived", nextAction: "Saved as idea" }),
 ];
 
 const numbers = (rows: ExplorationRow[]) => rows.map((item) => item.number);

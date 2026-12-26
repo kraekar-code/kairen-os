@@ -134,14 +134,16 @@ and a `secondary` link to `/settings/connection`.
 
 ## AI connection
 
-`/settings/connection` (`AiModeForm`, `AiKeyRow`, `PlanSteps`), eyebrow
-"Settings", title "AI connection", has two cards. **Missions**: two
+`/settings/connection` (`AiModeForm`, `AiKeyRow`, `PlanSteps`, `CompatibleService`), eyebrow
+"Settings", title "AI connection", has three cards. **Missions**: two
 `ChoiceCard`s, "API keys" and "Claude plan". Picking the other one shows its
 content at once and the screen's only `primary` button ("Use my Claude plan" /
 "Use API keys"); nothing changes before it. API keys: one row per key. Claude
 plan: three numbered steps, an `info-soft` note ("Never paste this token into
 Kairen."), then the runner's check. **Veqi**: its keys, and a link to its model
-and voice.
+and voice. **Another service**: one form for a service that speaks OpenAI's API
+(address, key, models) with a `secondary` "Test and save"; read-only when the
+deployment sets it.
 
 `ChoiceCard` is one option among two or a few: name, one line, and in
 `warning-strong` what it lacks ("Needs an OpenAI API key"). An option that
@@ -282,7 +284,7 @@ before its submit button, in the same row.
 | New mission (`forms.tsx`) | `ml-auto flex items-center gap-3`, after the `hidden text-[11px] text-muted sm:inline` "⌘/Ctrl + Enter" hint | "Send to Kairen" (`primary`) | "Dictate your request" |
 | Exploration question (`QuestionForm`, `explore.tsx`) | `flex flex-wrap items-center gap-3` | the form's `submitLabel` (`primary`) | "Dictate your question" |
 | Exploration draft request (`DraftForm`, `explore.tsx`) | `flex flex-wrap items-center gap-3` | `submitLabel`, default "Create the mission" (`primary`) | "Dictate what to build" |
-| Idea → mission (`idea-detail.tsx`) | `flex items-center gap-2` | "Créer la mission" (`primary sm`) | "Dictate the request" |
+| Idea → mission (`idea-detail.tsx`) | `flex items-center gap-2` | "Create mission" (`primary sm`) | "Dictate the request" |
 | Assistant chat (`assistant-chat.tsx`) | `flex shrink-0 items-center gap-1 pb-0.5` beside the field, after `VeqiVoiceButton` when there is a conversation | the round "Send" button | "Dictate your message" |
 | Pocket capture (`capture.tsx`) | `flex items-center gap-2` | "Explore" and the other capture actions | "Dictate your capture" |
 | Provide instruction (`provide-instruction.tsx`) | `flex shrink-0 items-center gap-2` | "Send to Claude Code" (`primary sm`) | "Dictate your instruction" |
@@ -333,7 +335,7 @@ listens and a `motion-safe:animate-spin` ring while it waits.
   `WorkingDot` while working ("Thinking…", "Deep analysis…"), and
   `bg-danger-soft text-danger-strong` for "Failed".
 - `ExplorationNextActionBadge` (`explore.tsx`): what the exploration expects
-  next, shown through `NEXT_ACTION_LABEL` ("Your turn", "Draft ready",
+  next ("Your turn", "Draft ready",
   "Analysis proposed", "Saved as idea"), nothing when nothing is. Same pill
   shape, `bg-info-soft text-info-strong`. Shown in the Explorations list and
   in the Status cell of an exploration row in the Overview's In motion table.
@@ -406,7 +408,7 @@ Explorations list's toolbar, search field and row classes.
   next to the search field, the PushToggle's checkbox label (`flex
   items-center gap-2 text-xs font-medium text-foreground
   pointer-coarse:min-h-11`, checkbox `h-4 w-4 accent-accent`) reading
-  "sémantique". On, the search no longer narrows by text: once typing pauses
+  "Semantic search". On, the search no longer narrows by text: once typing pauses
   the inspirations are ranked by similarity of meaning to the query, most
   similar first, those without an embedding after them; the theme filter
   still narrows. "Ranking…" or the failure reason shows under the toolbar in
@@ -433,7 +435,7 @@ header with a small `ButtonLink`) renders `IdeaLabConcepts`
 
 - Header: title (`text-sm font-semibold`), one-liner, the type as an
   `bg-info-soft text-info-strong` pill and a `ConceptStatusBadge`: New
-  `bg-accent-soft`, Go `bg-success-soft`, Plus tard `bg-warning-soft`, Rejeté
+  `bg-accent-soft`, Go `bg-success-soft`, Later `bg-warning-soft`, Rejected
   `bg-danger-soft`, each with its `-strong` text.
 - Body: a `dl` (two columns from `lg:`) with Problem, Target, Value
   proposition, MVP, Monetization and Competitors; the six scores as
@@ -441,15 +443,15 @@ header with a small `ButtonLink`) renders `IdeaLabConcepts`
   `/idea-lab/[id]`, labelled by their core idea.
 - Footer (`bg-surface-alt`): the decision taken and its reason, then
   `ConceptDecisionForm` (`concept-decision-form.tsx`): a one-line "Reason"
-  input and Go (primary), Plus tard (secondary), Rejeté (danger) small
+  input and Go (primary), Later (secondary), Rejected (danger) small
   buttons, `pointer-coarse:min-h-11`. Without a reason the form shows the
   error through `ActionResult` and saves nothing.
 - Launch (flag `idea-lab-launch`), in the footer above the decision form: a Go
-  concept not launched yet shows a small primary `ActionButton` "Lancer comme
-  projet" (`pointer-coarse:min-h-11`); a launched one shows instead the
+  concept not launched yet shows a small primary `ActionButton` "Launch as a
+  project" (`pointer-coarse:min-h-11`); a launched one shows instead the
   `text-xs text-muted-foreground` line "Launched as a project: Open project →",
   the link `font-medium text-accent-strong hover:underline` to
-  `/projects/<slug>`. New, Plus tard and Rejeté concepts show neither.
+  `/projects/<slug>`. New, Later and Rejected concepts show neither.
 - Empty: "No concept yet".
 
 ### Idea Lab settings
@@ -1283,17 +1285,17 @@ Trends and period (`agent-detail.tsx`, `charts.tsx`, `control-center.tsx`):
   00:00 UTC, weekly ones at the next Monday 00:00 UTC (`release-cadence.ts`).
 
 - `ProvisioningSettings` (Mission #325, in `ProjectForm.tsx`), project settings
-  after "Logo & favicon": `Card id="provisioning"`, `CardHeader` "Vercel et
-  base de données". Without `KAIREN_VERCEL_TOKEN` it holds only a `role="status"`
-  `text-sm text-muted-foreground` line "Vercel n'est pas configuré : …" and no
-  button. Configured, the steps (Projet Vercel, Base de données, Variables
-  d'environnement, URLs preview et production) are rows in `divide-y
+  after "Logo & favicon": `Card id="provisioning"`, `CardHeader` "Vercel and
+  database". Without `KAIREN_VERCEL_TOKEN` it holds only a `role="status"`
+  `text-sm text-muted-foreground` line "Vercel is not configured: …" and no
+  button. Configured, the steps (Vercel project, Database, Environment
+  variables, Preview and production URLs) are rows in `divide-y
   divide-surface-border`, each `flex items-start justify-between gap-3 px-5
-  py-3.5` with a pill: À faire `bg-surface-alt text-muted-foreground`, Fait
-  `bg-success-soft text-success-strong`, Échec `bg-danger-soft
+  py-3.5` with a pill: To do `bg-surface-alt text-muted-foreground`, Done
+  `bg-success-soft text-success-strong`, Failed `bg-danger-soft
   text-danger-strong`; a failed step shows its message in `text-xs
   text-danger-strong` under its name. The header's small `ActionButton` reads
-  "Provisionner" before any run and "Réessayer" after (pending
+  "Provision" before any run and "Retry" after (pending
   "Provisioning…"); it is hidden once every step is done or without a
   repository. Recorded URLs follow in a `border-t` `dl`.
 
@@ -1360,7 +1362,7 @@ Trends and period (`agent-detail.tsx`, `charts.tsx`, `control-center.tsx`):
 
 ### Main dashboard (`dashboard.tsx`, `/`)
 
-The cross-project "usine à missions" (Mission #285), one `space-y-5` column
+The cross-project "mission factory" (Mission #285), one `space-y-5` column
 and nothing else:
 
 1. `PageHeader`: eyebrow "Welcome to", title "Kairen", description "Your AI
@@ -1368,7 +1370,7 @@ and nothing else:
    mission" (`primary`) and "Explore" (`secondary`, `/explorations`).
    Below the stats, before the factory, the way in (M7): `VeqiIdeasCard`
    (`veqi-ideas-card.tsx`), a `Card` with `CardHeader` "New idea with Veqi"
-   and its `primary` `sm` button "Nouvelle idée avec Veqi"
+   and its `primary` `sm` button "Start a new idea"
    (`/ideas/new-with-veqi`). Under it, one row per launched session (status
    `lancée`, most recent first): a `flex items-start gap-3 rounded-xl px-3
    py-2.5 hover:bg-surface-alt` link to the session, Veqi's 28 px portrait,
@@ -1752,7 +1754,7 @@ group" `buttonClass("secondary", "md")`, full width below `sm:` (`w-full
 sm:w-auto sm:self-center`); it opens an inline name field (`rounded-lg border
 border-surface-border-strong bg-surface`, placeholder "Billing & Invoicing")
 with Create `primary sm` / Cancel `ghost sm`. Without a repository, an
-`EmptyState` card ("Connectez un dépôt pour gérer ses feature flags."); when
+`EmptyState` card ("Connect a repository to manage its feature flags."); when
 GitHub could not be read, a `CardHeader` "Feature flags unavailable" and a
 `role="alert"` `text-sm text-danger-strong` message. Neither shows any
 control. No flag declared: an `EmptyState` card, the Create button stays.
@@ -1851,7 +1853,7 @@ radius and no CSS variable:
   Production value also shows Absent). Colors in the table above: success
   for On, neutral `surface-alt` for Off, warning for Absent, never a filled
   `success`/`warning` background. Under the Production chip (`flex flex-col
-  items-start gap-1`), "Arrive en production à la prochaine release"
+  items-start gap-1`), "Goes to production with the next release"
   `text-xs text-muted-foreground` when the next release changes what
   production runs, followed by the planned value in parentheses when it
   differs from QA.
@@ -2428,9 +2430,9 @@ project overview lists it as a shortcut: title "Assistant", tone
   `MockupFrame` (`mockup-frame.tsx`: `sandbox=""`, never `allow-same-origin`;
   the frame loads `/mockups/{versionId}`, served under
   `MOCKUP_RESPONSE_HEADERS`). Caption: the version label "Accueil v2" (`text-xs
-  font-semibold text-foreground`) and "Ouvrir en grand ↗" (new tab). With
+  font-semibold text-foreground`) and "Open full size ↗" (new tab). With
   several versions of the screen drawn in the thread up to it, a `role="group"`
-  "Versions de {screen}" row `mt-2 flex flex-wrap gap-1` of `v1`, `v2`…
+  "Versions of {screen}" row `mt-2 flex flex-wrap gap-1` of `v1`, `v2`…
   buttons (`rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums`,
   `aria-pressed`; pressed `bg-accent-soft text-accent-strong`, others
   `text-muted-foreground hover:bg-surface-alt`) switches the frame to that
@@ -2519,10 +2521,11 @@ opens) fills the panel; under it:
   (`role="group"` "Voice effort", `rounded-lg border border-surface-border
   bg-surface-alt p-0.5`; buttons `rounded-md px-2.5 py-1 text-xs font-medium
   pointer-coarse:min-h-11` with `aria-pressed`, the active one
-  `bg-accent-soft text-accent-strong ring-1 ring-accent/40`): "Rapide"
-  (default), "Équilibré", "Approfondi", kept in the browser
-  (`veqi-voice-effort`); "réfléchis bien" or "analyse en profondeur" in the
-  question asks for Équilibré, "réfléchis vraiment à fond" for Approfondi;
+  `bg-accent-soft text-accent-strong ring-1 ring-accent/40`): "Fast"
+  (default), "Balanced", "Deep", kept in the browser
+  (`veqi-voice-effort`); "réfléchis bien", "analyse en profondeur", "think
+  hard", "think carefully" or "in-depth analysis" in the question asks for
+  Balanced, "réfléchis vraiment à fond" or "think really hard" for Deep;
 - three 56 px round buttons with a label under each: **Mute** (pressed:
   accent tint, label "Unmute"), **Keyboard** (hides the call view, the call
   goes on; the composer's wave button brings it back) and **End call**
@@ -2751,7 +2754,7 @@ Inline elements:
 ### Live Brief (`project-brief-panel.tsx`, `/ideas/new-with-veqi`)
 
 - Placement: the page's right column (`lg:w-96 lg:border-l`), the Brief
-  scrolling on top and "Idées en cours" below it (`lg:max-h-56`); below `lg:`
+  scrolling on top and "Ideas in progress" below it (`lg:max-h-56`); below `lg:`
   the column stacks under the conversation (`max-h-72 overflow-y-auto`).
 - Header: "Brief" (`text-[11px] font-semibold uppercase tracking-widest
   text-muted-foreground`) and the **`BriefReadyIndicator`** pill "Brief ready":
@@ -2762,13 +2765,13 @@ Inline elements:
   model, MVP scope, Out of scope, Selected screens, Long-term plan (an `<ol>`),
   Open questions; each a row `border-b border-surface-border px-4 py-3` with
   its uppercase label, an "Edited by you" chip once edited by hand, and a
-  ghost "Edit" button. An empty section shows exactly "À discuter" (`text-sm
+  ghost "Edit" button. An empty section shows exactly "To discuss" (`text-sm
   italic text-muted-foreground`). Editing opens a textarea (one entry per line
   for lists) with "Save" / "Saving…" and "Cancel".
-- Stack, the last row: "À discuter" until Veqi proposes one, then one entry per
+- Stack, the last row: "To discuss" until Veqi proposes one, then one entry per
   choice (`Framework:` muted, the name `font-medium text-foreground`, its
-  justification below in `text-xs text-muted-foreground`), a primary "Valider
-  la stack" ("Validating…") with the muted hint "To change a choice, ask Veqi
+  justification below in `text-xs text-muted-foreground`), a primary "Validate
+  stack" ("Validating…") with the muted hint "To change a choice, ask Veqi
   in the conversation.", and once validated a "Validated" chip
   (`bg-success-soft text-success-strong`) instead. "Brief ready" also waits
   for a validated stack ("Validated stack" in its missing list).
@@ -2821,12 +2824,12 @@ Inline elements:
   once the idea has a mission it is a `Link` "Mission #N" with
   `buttonClass("secondary", "sm")` to `/projects/<slug>/missions/N`; else, for
   a `saved` idea, a `<div className="space-y-3">` with the trigger button
-  "Créer une mission" (`buttonClass("secondary", "sm")`, `aria-expanded`,
+  "Create a mission" (`buttonClass("secondary", "sm")`, `aria-expanded`,
   `aria-controls`, disabled while the form is open); other statuses render
   nothing. Cancelling closes the form and returns focus to the trigger.
 - **`CreateMissionForm`**: `<form className="space-y-3 rounded-xl border
   border-surface-border bg-surface p-4">`. Field: `<div className="space-y-1">`
-  with label "Demande" (`text-xs font-medium text-foreground`) and a 6-row
+  with label "Request" (`text-xs font-medium text-foreground`) and a 6-row
   `<textarea name="request">` prefilled with the idea’s title, a blank line and
   its summary (`ideaRequest`): `w-full rounded-lg border
   border-surface-border-strong bg-surface px-3 py-2 text-base text-foreground
@@ -2835,8 +2838,8 @@ Inline elements:
   "guided").
 - **States**: error `<p role="alert" className="text-xs
   text-danger-strong">` under the mode select; buttons in `flex items-center
-  gap-2`: submit `buttonClass("primary", "sm")` "Créer la mission" ("Création…"
-  and disabled while pending) and `buttonClass("secondary", "sm")` "Annuler"
+  gap-2`: submit `buttonClass("primary", "sm")` "Create mission" ("Creating…"
+  and disabled while pending) and `buttonClass("secondary", "sm")` "Cancel"
   (disabled while pending). Success flashes "Mission created" and opens the
   mission.
 
@@ -2873,8 +2876,8 @@ improve."). `FrictionReviewPanel` is `space-y-6` with two `Card`s (`ui.tsx`):
     leading-5 text-foreground`;
   - the **lead actions**, when `leadActions` is passed, in `mt-3 flex flex-wrap
     items-center gap-2`. The page passes two `ActionButton`s, `size="sm"`:
-    "Ouvrir une exploration" ("Ouverture…", default `secondary` variant,
-    `exploreFrictionLeadAction`) and "Garder en idée" ("Enregistrement…",
+    "Open an exploration" ("Opening…", default `secondary` variant,
+    `exploreFrictionLeadAction`) and "Save as idea" ("Saving…",
     `variant="ghost"`, `keepFrictionLeadAction`).
   - Empty: `EmptyState` "No friction review yet", with "Launch it to get 3 to
     5 leads, each with the signals it rests on." when there is enough data, or
@@ -2979,7 +2982,7 @@ read CSS variables), so they do not follow `tokens.json` or the dark theme.
   After a success they return to `/m?done=<message>`.
 - **Quick capture** (`m/capture/page.tsx`, `capture.tsx`): same header as the
   item screen with `<h1>` "Capture". Without a project: the empty `<p>` of the
-  list with "Aucun projet". `CaptureForm` is `space-y-4`:
+  list with "No projects". `CaptureForm` is `space-y-4`:
   - text: `<label class="block text-base font-semibold text-foreground">` "What
     is on your mind?" and a `VoiceTextarea` (6 rows, dictation label "Dictate
     your capture") `w-full resize-y rounded-xl border
@@ -2992,9 +2995,9 @@ read CSS variables), so they do not follow `tokens.json` or the dark theme.
   - two buttons in `flex gap-2`, each `inline-flex min-h-11 flex-1 items-center
     justify-center rounded-xl px-4 text-sm font-medium
     focus-visible:outline-2 focus-visible:outline-offset-2
-    focus-visible:outline-accent disabled:cursor-not-allowed`: "Explorer"
+    focus-visible:outline-accent disabled:cursor-not-allowed`: "Explore"
     (`border border-surface-border-strong bg-surface text-foreground
-    hover:bg-surface-alt disabled:text-muted`) and "Lancer une mission"
+    hover:bg-surface-alt disabled:text-muted`) and "Launch a mission"
     (`bg-accent text-accent-foreground hover:bg-accent-emphasis
     disabled:bg-disabled-fill`); both are disabled while sending;
   - the result is `ActionResult`: error `<p role="alert" class="text-xs
@@ -3119,7 +3122,7 @@ sidebar".
   the menu are `MenuLink`s, which remove the `open` attribute when followed.
 - The account menu at the sidebar's foot (`mt-3 border-t border-surface-border
   pt-3`, `AccountMenu placement="above"`) holds the e-mail, Settings, Agency,
-  Mac app, Browser extension and Sign out; its entries are `block w-full
+  Mac app and Sign out; its entries are `block w-full
   rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground
   hover:bg-surface-alt pointer-coarse:min-h-11`.
 

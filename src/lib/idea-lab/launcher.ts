@@ -7,7 +7,7 @@ import type { StoredConcept, SynthesisStore } from "./synthesis-store";
 
 /**
  * The Launcher agent (Mission #254): on a concept the owner said Go to, the
- * "Lancer comme projet" button asks the most capable configured model for a
+ * "Launch as a project" button asks the most capable configured model for a
  * project brief (objectives, a detailed MVP, the 10 first tasks), then
  * creates a Kairen project from it through the control service's usual
  * creation path, with no repository, and links the concept to it. The brief's
@@ -97,7 +97,7 @@ export const LAUNCHER_SYSTEM_PROMPT = [
   `Write exactly ${LAUNCH_TASK_COUNT} tasks. Each is small enough for one person in a day or two and says how to tell it is done.`,
   "The owner launches alone, with little time: keep the MVP to the smallest version worth selling.",
   "Invent no number, customer or fact the card does not support.",
-  "Write in French.",
+  "Write in the language of the concept card.",
 ].join("\n");
 
 /** The user message: the concept card and its source inspirations. */

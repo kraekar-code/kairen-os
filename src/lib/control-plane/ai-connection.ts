@@ -1,5 +1,7 @@
 import { deriveKey, openSecret, sealSecret } from "@/lib/secret-box";
-import { AI_PROVIDERS, type AiConnectionRecord, type AiMode, type AiProvider } from "./domain/ai";
+import { AI_PROVIDERS, COMPATIBLE_MODELS_VARIABLE, COMPATIBLE_URL_VARIABLE, compatibleEndpoint, isKnownProvider, keyVariable, providerKey, providerLabel, type AiProvider, type CompatibleEndpoint, type KnownProvider } from "@/lib/ai-providers";
+import { readEnvValue } from "@/lib/env";
+import type { AiConnectionRecord, AiMode, StoredKey } from "./domain/ai";
 
 /**
  * How this deployment reaches its models (Settings, AI connection): who pays
@@ -11,8 +13,6 @@ import { AI_PROVIDERS, type AiConnectionRecord, type AiMode, type AiProvider } f
  * environment alone. The Claude plan's own token is never asked for or
  * stored: it lives in the runner repository's Actions secrets.
  */
-
-export const AI_KEY_VARIABLES: Record<AiProvider, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", elevenlabs: "ELEVENLABS_API_KEY" };
 
 /** Where a provider's key comes from; `unreadable`: stored under another AUTH_SECRET, to be entered again. */
 export type AiKeySource = "environment" | "stored" | "unreadable" | "none";
@@ -53,14 +53,35 @@ export class AiConnection {
     return this.effective;
   }
 
-  source(provider: AiProvider): AiKeySource {
-    if (this.base[AI_KEY_VARIABLES[provider]]?.trim()) return "environment";
+  source(provider: KnownProvider): AiKeySource {
+    if (providerKey(this.base, provider)) return "environment";
     if (!this.record?.keys[provider]) return "none";
     return this.opened[provider] ? "stored" : "unreadable";
   }
 
-  hint(provider: AiProvider): string | undefined {
+  hint(provider: KnownProvider): string | undefined {
     return this.source(provider) === "stored" ? this.record?.keys[provider]?.hint : undefined;
+  }
+
+  /**
+   * The OpenAI-compatible service. An address in the environment wins as a
+   * whole, its key and models with it: a key never goes to the address of the
+   * other place. `unreadable`: its stored key can no longer be opened.
+   */
+  compatible(): { source: AiKeySource; url?: string; models: string[]; keyed: boolean; hint?: string } {
+    if (readEnvValue(this.base, COMPATIBLE_URL_VARIABLE)) {
+      const endpoint = compatibleEndpoint(this.base);
+      return { source: "environment", ...(endpoint ? { url: endpoint.url } : {}), models: endpoint?.models ?? [], keyed: Boolean(endpoint?.apiKey) };
+    }
+    const stored = this.record?.compatible;
+    if (!stored) return { source: "none", models: [], keyed: false };
+    return { source: stored.key && !this.opened.compatible ? "unreadable" : "stored", url: stored.url, models: stored.models, keyed: Boolean(stored.key), ...(stored.key ? { hint: stored.key.hint } : {}) };
+  }
+
+  /** The stored key of the OpenAI-compatible service, for a new version of the same service only: it must not follow a change of address. */
+  compatibleKey(url: string): string | undefined {
+    const stored = this.record?.compatible;
+    return stored && new URL(stored.url).origin === new URL(url).origin ? this.opened.compatible : undefined;
   }
 
   /** Whether a key can be entered: it needs AUTH_SECRET to be sealed. */
@@ -91,14 +112,21 @@ export class AiConnection {
     await this.save((record) => ({ ...record, mode }));
   }
 
-  async setKey(provider: AiProvider, value: string): Promise<void> {
-    const key = this.sealingKey();
-    if (!key) throw new AiConnectionError("Kairen cannot keep a key without AUTH_SECRET: set it, or set the key as an environment variable");
-    const plain = value.trim();
-    await this.save((record) => ({ ...record, keys: { ...record.keys, [provider]: { sealed: sealSecret(plain, key, provider), hint: plain.slice(-4), updatedAt: this.clock().toISOString() } } }));
+  async setKey(provider: KnownProvider, value: string): Promise<void> {
+    const sealed = this.seal(provider, value);
+    await this.save((record) => ({ ...record, keys: { ...record.keys, [provider]: sealed } }));
   }
 
-  async removeKey(provider: AiProvider): Promise<void> {
+  async setCompatible({ url, models, apiKey }: CompatibleEndpoint): Promise<void> {
+    const key = apiKey ? this.seal("compatible", apiKey) : undefined;
+    await this.save((record) => ({ ...record, compatible: { url, models, ...(key ? { key } : {}) } }));
+  }
+
+  async removeCompatible(): Promise<void> {
+    await this.save(({ compatible: _removed, ...record }) => record);
+  }
+
+  async removeKey(provider: KnownProvider): Promise<void> {
     await this.save((record) => {
       const { [provider]: _removed, ...keys } = record.keys;
       return { ...record, keys };
@@ -115,6 +143,13 @@ export class AiConnection {
     this.readAt = this.clock().getTime();
   }
 
+  private seal(provider: AiProvider, value: string): StoredKey {
+    const key = this.sealingKey();
+    if (!key) throw new AiConnectionError("Kairen cannot keep a key without AUTH_SECRET: set it, or set the key as an environment variable");
+    const plain = value.trim();
+    return { sealed: sealSecret(plain, key, provider), hint: plain.slice(-4), updatedAt: this.clock().toISOString() };
+  }
+
   private sealingKey(): Buffer | undefined {
     const secret = this.base.AUTH_SECRET?.trim();
     return secret ? deriveKey(secret, KEY_INFO) : undefined;
@@ -126,7 +161,7 @@ export class AiConnection {
     const key = this.sealingKey();
     const env = { ...this.base };
     for (const provider of AI_PROVIDERS) {
-      const stored = record?.keys[provider];
+      const stored = provider === "compatible" ? record?.compatible?.key : record?.keys[provider];
       if (!stored || !key) continue;
       try {
         this.opened[provider] = openSecret(stored.sealed, key, provider);
@@ -134,7 +169,12 @@ export class AiConnection {
         // Sealed under another AUTH_SECRET: `source` says so, and the key is entered again.
         continue;
       }
-      if (!env[AI_KEY_VARIABLES[provider]]?.trim()) env[AI_KEY_VARIABLES[provider]] = this.opened[provider];
+      if (isKnownProvider(provider) && !providerKey(env, provider)) env[keyVariable(provider)] = this.opened[provider];
+    }
+    if (record?.compatible && !readEnvValue(env, COMPATIBLE_URL_VARIABLE)) {
+      env[COMPATIBLE_URL_VARIABLE] = record.compatible.url;
+      env[COMPATIBLE_MODELS_VARIABLE] = record.compatible.models.join(",");
+      env[keyVariable("compatible")] = this.opened.compatible;
     }
     this.effective = record ? env : this.base;
     for (const listener of this.listeners) listener();
@@ -142,18 +182,16 @@ export class AiConnection {
 }
 
 /** The request that costs nothing and says whether a key is accepted. */
-const KEY_CHECKS: Record<AiProvider, (key: string) => { url: string; headers: Record<string, string> }> = {
+const KEY_CHECKS: Record<KnownProvider, (key: string) => { url: string; headers: Record<string, string> }> = {
   anthropic: (key) => ({ url: "https://api.anthropic.com/v1/models?limit=1", headers: { "x-api-key": key, "anthropic-version": "2023-06-01" } }),
   openai: (key) => ({ url: "https://api.openai.com/v1/models", headers: { Authorization: `Bearer ${key}` } }),
   elevenlabs: (key) => ({ url: "https://api.elevenlabs.io/v1/voices?page_size=1", headers: { "xi-api-key": key } }),
 };
 
-export const AI_PROVIDER_LABELS: Record<AiProvider, string> = { anthropic: "Anthropic", openai: "OpenAI", elevenlabs: "ElevenLabs" };
-
 /** Why the key cannot be used, or undefined when its provider accepts it. */
-export async function checkAiKey(provider: AiProvider, value: string, fetchImpl: typeof fetch = fetch): Promise<string | undefined> {
+export async function checkAiKey(provider: KnownProvider, value: string, fetchImpl: typeof fetch = fetch): Promise<string | undefined> {
   const key = value.trim();
-  const label = AI_PROVIDER_LABELS[provider];
+  const label = providerLabel(provider);
   if (!key) return `Paste your ${label} API key`;
   if (!/^[\x21-\x7e]{8,400}$/.test(key)) return `This does not look like an ${label} API key`;
   // `claude setup-token` makes one of these: it belongs in GitHub's secrets, and Kairen must not hold it.
