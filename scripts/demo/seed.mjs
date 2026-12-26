@@ -10,8 +10,9 @@
  * KAIREN_STORE=file and KAIREN_DATA_DIR=<data folder>.
  *
  * For the film: DEMO_BUSY=1 fills the last ten hours with branches, and
- * DEMO_STAGE=<refining|in_progress|testing|review|ready_to_merge|released>
- * takes Billquilt's Mission #48 to that step.
+ * DEMO_STAGE=<refining|in_progress|testing|review|ready_to_merge|ready_for_release|released>
+ * adds a fifth app, Pawbook, from the conversation it was born in to its first
+ * three missions, all at that step.
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -40,8 +41,9 @@ const AGENT = {
   product_owner: ["claude", "claude.opus-5-5"],
   product_design: ["claude", "claude.opus-5-5"],
   developer: ["claude-code", "claude-opus-5-5"],
-  qa: ["claude", "claude.sonnet-5-5"],
-  code_review: ["claude", "claude.opus-5-5"],
+  // Another maker's model checks the work: it catches more.
+  qa: ["openai", "openai.gpt-6-sol"],
+  code_review: ["openai", "openai.gpt-6-sol"],
   merge: ["kairen", undefined],
   release_manager: ["kairen", undefined],
   explorer: ["claude", "claude.opus-5-5"],
@@ -71,6 +73,11 @@ const PROJECTS = [
     description: "Shift planning SaaS for shops.",
     logo: mark("#8B6CF0", "#4F35B8", '<circle cx="32" cy="32" r="17"/><path d="M32 22v10l7 5"/>'),
   },
+  ...(process.env.DEMO_STAGE ? [{
+    slug: "pawbook", name: "Pawbook", version: "0.1.0", stack: ["Next.js", "Postgres", "Stripe"],
+    description: "Booking app for dog groomers.",
+    logo: mark("#F2799A", "#B8326B", '<path d="M32 33c-7 0-12 6-12 11 0 4 3 6 6 6 2 0 4-1 6-1s4 1 6 1c3 0 6-2 6-6 0-5-5-11-12-11Z"/><path d="M17 29v2M26 18v3M38 18v3M47 29v2"/>'),
+  }] : []),
 ];
 
 const FLOW = ["inbox", "refining", "ready", "in_progress", "testing", "review", "ready_to_merge", "merged", "ready_for_release", "released"];
@@ -159,29 +166,21 @@ function mission(project, number, title, { status, age, type = "feature", priori
   return entry;
 }
 
-const [bill, gym, desk, clock] = PROJECTS.map((project, index) => ({
+const [bill, gym, desk, clock, paw] = PROJECTS.map((project, index) => ({
   id: `project-${project.slug}`, ownerId: OWNER, slug: project.slug, name: project.name, description: project.description, brief: project.description, knowledge: "",
   repository: { owner: "acme", name: project.slug, defaultBranch: "main" }, environments: { production: `https://${project.slug}.example` }, techStack: project.stack,
   logoUrl: project.logo, faviconUrl: project.logo, currentVersion: project.version, status: "active", team: [],
   settings: { mergePolicy: index === 0 ? "manual" : "auto", maxParallelDevelopment: 3, maxCorrectionRounds: 2, missionCostLimitUsd: 12 },
-  lastSyncedAt: ago(1), createdAt: ago((90 - index * 14) * 24 * 60), updatedAt: ago(index * 2 + 1), revision: 40,
+  lastSyncedAt: ago(1), createdAt: ago(index === 4 ? 75 : (90 - index * 14) * 24 * 60), updatedAt: ago(index * 2 + 1), revision: 40,
 }));
 
 // ----- Billquilt: the project the screenshots open ----------------------------------------------
 
-const STAGE = process.env.DEMO_STAGE ?? "in_progress";
-const AT_WORK = {
-  refining: { role: "product_owner", since: 1, activity: "Writing the specification", says: "is refining the request" },
-  in_progress: { role: "developer", since: 11, activity: "Implementing the mission", says: "started building in GitHub Actions" },
-  testing: { role: "qa", since: 1, activity: "Checking the acceptance criteria", says: "is testing PR #248" },
-  review: { role: "code_review", since: 1, activity: "Reviewing the pull request", says: "is reviewing PR #248" },
-};
 const billing = mission(bill, 48, "Stripe subscriptions with a free trial", {
-  status: STAGE, age: 64, priority: "high", cost: 3.2, track: "autopilot",
+  status: "in_progress", age: 64, priority: "high", cost: 3.2, track: "autopilot",
   summary: "Sell a monthly and a yearly plan through Stripe Checkout, with a 14-day free trial.",
   criteria: ["A new account starts a 14-day trial without a card.", "Paying in Stripe Checkout turns the plan on within 10 seconds.", "A failed payment shows a banner and keeps the account open for 7 days."],
-  areas: ["Billing page", "Stripe webhooks", "Accounts"], files: STAGE === "in_progress" ? [] : ["src/lib/billing/checkout.ts", "src/lib/billing/checkout.test.ts", "src/app/api/stripe/webhook/route.ts"],
-  working: AT_WORK[STAGE],
+  areas: ["Billing page", "Stripe webhooks", "Accounts"], working: { role: "developer", since: 11, activity: "Implementing the mission", says: "started building in GitHub Actions" },
 });
 mission(bill, 47, "Google and Microsoft sign-in", {
   status: "review", age: 150, priority: "high", cost: 4.1,
@@ -228,6 +227,23 @@ mission(clock, 64, "Admin dashboard with live metrics", { status: "ready_to_merg
 mission(clock, 65, "Single sign-on for company accounts", { status: "in_progress", age: 71, cost: 3.1, summary: "Let a company sign its employees in through its own identity provider.", criteria: ["A person outside the company's domain is refused."], areas: ["Accounts"], working: { role: "developer", since: 18, activity: "Implementing the mission", says: "started building in GitHub Actions" } });
 [["Audit log for admins", 1100], ["Calendar feed for each employee", 2100], ["Fix the session lost on Safari", 3300], ["Copy last week's schedule", 5200], ["Time off requests", 6900]].forEach(([title, age], index) => mission(clock, 63 - index, title, { status: "released", age, type: index === 2 ? "bug" : "feature", cost: 1.5 + index * 0.45, summary: `${title}.`, criteria: ["Visible in the app."], areas: ["Schedule"], files: ["app/routes/schedule.tsx"] }));
 
+// ----- Pawbook: the app the film follows ------------------------------------------------------
+
+if (paw) {
+  const stage = process.env.DEMO_STAGE;
+  const atWork = (number) => ({
+    refining: { role: "product_owner", since: 1, activity: "Writing the specification", says: "is refining the request" },
+    in_progress: { role: "developer", since: 11, activity: "Implementing the mission", says: "started building in GitHub Actions" },
+    testing: { role: "qa", since: 1, activity: "Checking the acceptance criteria", says: `is testing PR #${200 + number}` },
+    review: { role: "code_review", since: 1, activity: "Reviewing the pull request", says: `is reviewing PR #${200 + number}` },
+  })[stage];
+  [
+    ["Online booking", "A dog owner picks a service and a free slot in under a minute.", ["Only free slots can be booked.", "Two people cannot take the same slot.", "The groomer sees the booking at once."], ["Booking page", "Calendar"], 2.4],
+    ["Text reminders", "Send a text the day before, so nobody forgets the appointment.", ["A reminder leaves 24 hours before the appointment.", "Replying C cancels it and frees the slot.", "A cancelled appointment sends nothing."], ["Reminders"], 1.6],
+    ["Payments with Stripe", "Take a deposit when booking, and the rest at the salon.", ["A booking is confirmed once its deposit is paid.", "Cancelling 24 hours before refunds the deposit.", "A failed card keeps the slot for 10 minutes."], ["Checkout", "Stripe webhooks"], 2.1],
+  ].forEach(([title, summary, criteria, areas, cost], index) => mission(paw, index + 1, title, { status: stage, age: 60, priority: "high", track: "autopilot", cost, summary, criteria, areas, files: ["src/lib/bookings.ts", "src/lib/bookings.test.ts", "src/app/book/page.tsx"], working: atWork(index + 1) }));
+}
+
 // Older deliveries, so the week and the costs have a past.
 const PAST = [
   [clock, 58, ["Roles for managers", "Print the schedule", "Two factor sign-in", "Faster first load", "Shift notes"]],
@@ -260,6 +276,7 @@ const releases = [
   release(clock, "3.2.0", "planned", []),
   release(clock, "3.1.0", "released", released(clock), { releasedAt: ago(600), approvedBy: OWNER, notes: "An audit log and a calendar feed for each employee." }),
 ];
+if (paw) releases.push(release(paw, "1.0.0", process.env.DEMO_STAGE === "released" ? "released" : "planned", missions.filter((entry) => entry.projectId === paw.id && FLOW.indexOf(entry.status) >= FLOW.indexOf("ready_for_release")).map((entry) => entry.id), process.env.DEMO_STAGE === "released" ? { releasedAt: ago(1), approvedBy: OWNER, notes: "Online booking, text reminders and payments." } : { notes: "Online booking, text reminders and payments." }));
 for (const entry of missions) {
   const holder = releases.find((candidate) => candidate.missionIds.includes(entry.id));
   if (holder) entry.releaseId = holder.id;
@@ -285,8 +302,50 @@ const explorations = [
   { id: `${gym.id}-e7`, projectId: gym.id, number: 7, title: "Tablet layout or web app first?", status: "open", createdBy: OWNER, createdAt: ago(400), updatedAt: ago(220), revision: 2, messages: [conversation("human", 400, "Tablet layout or web app first?"), conversation("explorer", 220, "Tablet first: the screens already adapt, and a third of coaches use one.")] },
 ];
 
-const runnerProgress = STAGE !== "in_progress" ? [] : [{
-  missionId: billing.id, dispatchId: "demo-dispatch", startedAt: ago(11), updatedAt: ago(0), lines: 412, model: "claude-opus-5-5",
+// Pawbook's beginning, and what its agents found in its code since.
+const ideaSessions = [];
+const backlogItems = [];
+if (paw) {
+  const section = (value) => ({ ...(Array.isArray(value) ? { items: value } : { text: value }), updatedAt: ago(80) });
+  ideaSessions.push({
+    id: "idea-pawbook", ownerId: OWNER, title: "A booking app for dog groomers", status: "active", createdAt: ago(90), updatedAt: ago(80),
+    messages: [
+      { id: "idea-1", author: "human", content: "I have a new idea. A booking app for dog groomers.", createdAt: ago(90) },
+      { id: "idea-2", author: "ren", content: "Love it. Booking first, then reminders and payments.", createdAt: ago(89) },
+    ],
+    brief: {
+      proposals: [],
+      sections: {
+        vision: section("Every dog groomer runs their salon from a phone."), problem: section("Bookings come by phone and by message, and one in five is forgotten."),
+        target: section("Independent groomers, one to three people."), valueProposition: section("Open to bookings day and night, with no missed appointment."),
+        businessModel: section("$29 a month for each salon."), mvpScope: section(["Online booking", "Text reminders", "Payments with Stripe"]),
+        outOfScope: section(["Selling products"]), selectedScreens: section(["Booking page", "Groomer's day"]), longTermPlan: section(["Several salons", "Loyalty card", "Mobile app"]),
+      },
+    },
+  });
+  const plan = missions.filter((entry) => entry.projectId === paw.id).map((entry) => ({ title: entry.title, request: entry.request.slice(entry.title.length + 2), acceptanceCriteria: entry.spec?.acceptanceCriteria ?? ["Visible in the app."], dependsOn: [] }));
+  explorations.push({
+    id: `${paw.id}-e1`, projectId: paw.id, number: 1, title: "Pawbook's first version", status: "open", createdBy: OWNER, createdAt: ago(75), updatedAt: ago(70), revision: 2,
+    messages: [conversation("human", 75, "Plan the first version."), conversation("explorer", 70, "Three missions are enough, and none waits for another: they can be built in parallel.")],
+    plan: { summary: "A booking app for dog groomers: book online, get a reminder, pay a deposit.", items: plan, at: ago(70) },
+  });
+  [
+    ["Limit booking attempts per visitor", "Anyone can hold every free slot with a script.", "P1", 1.2, 420, "ciso", "Booking API", "OWASP API4:2023"],
+    ["Load the calendar 3 times faster", "The page reads every booking of the year to show one week.", "P2", 0.9, 120],
+    ["Suggest the next appointment", "Dogs come back every six weeks: offer the slot before they leave.", "P2", 1.8, 260],
+    ["Delete old phone numbers", "Numbers stay after a customer leaves the salon.", "P2", 0.8, 40, "dpo", "Customers", "GDPR art. 5"],
+    ["Remove the calendar's duplicated code", "Two files compute free slots, and they already disagree on Sundays.", "P3", 0.7, 30],
+  ].forEach(([title, summary, priority, cost, value, role, area, reference], index) => backlogItems.push({
+    id: `${paw.id}-b${index + 1}`, projectId: paw.id, title, summary, size: "small", files: ["src/lib/bookings.ts"], estimatedCostUsd: cost, defaultEstimate: false, monthlyValueUsd: value,
+    valueRationale: summary, priority, roi: Math.round(value / cost), status: "active", createdAt: ago(3), updatedAt: ago(3),
+    ...(role ? { audit: { role, auditId: `audit-${role}`, priority, severity: priority === "P1" ? "high" : "medium", confidence: "high", area, reference, recommendation: summary, acceptanceCriteria: ["The rule is covered by a test."] } } : {}),
+  }));
+}
+
+// The run GitHub answers with (github.mjs) is everyone's: one dispatch id is enough.
+const building = [billing, ...missions.filter((entry) => entry.projectId === paw?.id && entry.status === "in_progress")];
+const runnerProgress = building.map((entry) => ({
+  missionId: entry.id, dispatchId: "demo-dispatch", startedAt: ago(11), updatedAt: ago(0), lines: 412, model: "claude-opus-5-5",
   plan: [
     { id: "1", text: "Read the accounts and their tests", status: "completed" },
     { id: "2", text: "Create the plans and Stripe Checkout", status: "completed" },
@@ -303,12 +362,12 @@ const runnerProgress = STAGE !== "in_progress" ? [] : [{
   ],
   note: { text: "Checkout done and tested. Now turning the plan on when Stripe confirms the payment.", at: ago(1) },
   counts: { tools: 58, commands: 14, failedCommands: 1, files: ["src/lib/billing/checkout.ts", "src/lib/billing/checkout.test.ts", "src/app/api/stripe/webhook/route.ts"] }, creating: {},
-}];
-if (STAGE === "in_progress") billing.dispatch = { ...billing.dispatch, runner: { repository: "acme/kairen", workflow: "kairen-developer.yml", ref: "main", dispatchId: "demo-dispatch", branch: billing.branch, progressTokenHash: "demo" } };
+}));
+for (const entry of building) entry.dispatch = { ...entry.dispatch, runner: { repository: "acme/kairen", workflow: "kairen-developer.yml", ref: "main", dispatchId: "demo-dispatch", branch: entry.branch, progressTokenHash: "demo" } };
 
 // A busy day for the film: short branches that overlap, most of them merged.
 if (process.env.DEMO_BUSY) {
-  [bill, desk, gym, clock].forEach((project, row) => {
+  [bill, desk, gym, clock, ...(paw ? [paw] : [])].forEach((project, row) => {
     for (let index = 0; index < 13; index += 1) {
       const wobble = (index * 7 + row * 5) % 11;
       const from = 600 - index * 43 - wobble * 3 - row * 6;
@@ -323,14 +382,15 @@ if (process.env.DEMO_BUSY) {
   });
 }
 
-const bySlug = (list) => Object.fromEntries([bill, gym, desk, clock].map((project) => [project.id, Math.max(0, ...list.filter((entry) => entry.projectId === project.id).map((entry) => entry.number))]));
+const projects = [bill, gym, desk, clock, ...(paw ? [paw] : [])];
+const bySlug = (list) => Object.fromEntries(projects.map((project) => [project.id, Math.max(0, ...list.filter((entry) => entry.projectId === project.id).map((entry) => entry.number))]));
 mkdirSync(path.dirname(file), { recursive: true });
 writeFileSync(file, JSON.stringify({
   ownerTeams: [{ ownerId: OWNER, team: Object.keys(AGENT).map(seat), updatedAt: ago(5000), revision: 1 }],
-  expandedProjects: [{ ownerId: OWNER, projectId: bill.id }],
-  projects: [bill, gym, desk, clock],
+  expandedProjects: [{ ownerId: OWNER, projectId: (paw ?? bill).id }],
+  projects,
   missionSeq: bySlug(missions), missions, runs, decisions, releases, runnerProgress, branchEvents,
   activities: activities.sort((a, b) => a.at.localeCompare(b.at)),
-  explorationSeq: bySlug(explorations), explorations,
+  explorationSeq: bySlug(explorations), explorations, ideaSessions, backlogItems, backlogJobs: [],
 }, null, 1));
 console.log(`${missions.length} missions in ${PROJECTS.length} invented projects: ${file}`);

@@ -51,30 +51,38 @@ const SCREENS = {
   "phone-mission": { path: `${MAIN}/missions/48`, size: PHONE },
   "phone-factory": { path: "/", size: PHONE, act: (page) => scrollTo(page, "AI Factory") },
   "phone-live": { path: `${MAIN}/missions/48`, size: PHONE, act: (page) => scrollTo(page, "Stripe subscriptions with a free trial") },
+  "phone-pawbook": { path: "/projects/pawbook/missions/1", size: PHONE, act: (page) => scrollTo(page, "Online booking") },
   "phone-attention": { path: MAIN, size: PHONE, act: (page) => scrollTo(page, "Needs your attention") },
   "phone-explore": { path: `${MAIN}/explore/12`, size: PHONE, act: (page) => scrollTo(page, "Which plans should Billquilt sell?") },
   "phone-veqi": { path: "/?veqi=focus:demo-0001", size: PHONE, wait: 2500 },
 };
 
 const PART = { width: 620, height: 1100 };
+/** The app the film follows, there when the seed had a DEMO_STAGE. */
+const APP = "/projects/pawbook";
 const FILM = {
   "film-face": { path: "/?veqi=focus:demo-0001", size: { width: 1700, height: 1750 }, scale: 3, call: true, act: filmFace },
   "film-rows": { path: "/", size: PART, scale: 3, act: (page) => shootParts(page, "row", page.locator("section,div,li,a").filter({ hasText: /^#\d+/ })) },
   "film-attention": { path: MAIN, size: { width: 480, height: 1100 }, scale: 3, act: (page) => shootParts(page, "attention", page.locator("section").filter({ has: page.getByRole("heading", { name: "Needs your attention" }) })) },
-  "film-proposal": { path: "/?veqi=focus:demo-0001", size: { width: 480, height: 1100 }, scale: 5, wait: 2500, act: (page) => shootParts(page, "proposal", page.getByText("Proposed mission").locator("..")) },
+  "film-idea": { path: "/ideas/new-with-veqi?session=idea-pawbook", size: { width: 1100, height: 1500 }, scale: 3, wait: 2500, act: (page) => shootParts(page, "brief", page.locator("[data-brief-section]")) },
+  "film-plan": { path: `${APP}/explore/1`, size: { width: 480, height: 1500 }, scale: 4, wait: 2500, act: async (page) => { await shootParts(page, "plan", page.locator("#plan li")); await shootParts(page, "create", page.getByRole("button", { name: "Create 3 missions" })); } },
 };
 
 Object.assign(FILM, {
   "film-map": { path: "/", scale: 5, wait: 2500, dark: true, act: filmMap },
   // Taken once per DEMO_STAGE of the seed, into a folder of its own.
-  "film-mission": { path: `${MAIN}/missions/48`, scale: 4.5, wait: 6000, dark: true, act: (page) => scrollTo(page, "Stripe subscriptions with a free trial") },
+  "film-mission": { path: `${APP}/missions/1`, scale: 4.5, wait: 6000, dark: true, act: (page) => scrollTo(page, "Online booking") },
+  "film-lane-1": { path: `${APP}/missions/1`, scale: 4, wait: 4000, act: (page) => shootLane(page, 1) },
+  "film-lane-2": { path: `${APP}/missions/2`, scale: 4, wait: 4000, act: (page) => shootLane(page, 2) },
+  "film-lane-3": { path: `${APP}/missions/3`, scale: 4, wait: 4000, act: (page) => shootLane(page, 3) },
 });
 
 // The pages the camera moves over, sharp enough for its closest shots in 4K.
 for (const [name, path, heading] of [
   ["dashboard", "/"], ["factory", "/", "AI Factory"], ["workflows", "/workflows"], ["agents", "/agents"], ["costs", "/costs"], ["project", MAIN], ["missions", `${MAIN}/missions`],
   ["explore", `${MAIN}/explore/12`, "Which plans should Billquilt sell?"], ["merge", `${MAIN}/merge-queue`], ["releases", `${MAIN}/releases`], ["flags", `${MAIN}/flags`],
-]) FILM[`film-page-${name}`] = { path, scale: 5, wait: 6000, dark: true, ...(heading ? { act: (page) => scrollTo(page, heading) } : {}) };
+  ["backlog", `${APP}/backlog`], ["publish", `${APP}/releases`],
+]) FILM[`film-page-${name}`] = { path, scale: 5, ...(name === "backlog" ? { size: { width: 1440, height: 1500 } } : {}), wait: 6000, dark: true, ...(heading ? { act: (page) => scrollTo(page, heading) } : {}) };
 
 const MAP_FRAMES = 150;
 /**
@@ -108,6 +116,9 @@ async function filmMap(page) {
   }
 }
 
+/** A mission's six steps, from the picture of its page. */
+const shootLane = (page, number) => shootParts(page, `lane-${number}`, page.getByRole("tablist", { name: "Stages" }));
+
 /** One picture per element the locator finds. */
 async function shootParts(page, name, parts) {
   await page.addStyleTag({ content: "*{animation:none!important;transition:none!important}" });
@@ -117,8 +128,8 @@ async function shootParts(page, name, parts) {
   for (let index = 0; index < Math.min(count, 8); index += 1) await parts.nth(index).screenshot({ path: path.join(out, `film-${name}-${index}-${theme}.png`) });
 }
 
-const FACE_FRAMES = 300;
-/** In the page: time stops for the animation, and moves 1/30 s each time `__step` is called. Veqi is silent for the first 4.5 s, then speaks. */
+const FACE_FRAMES = 590;
+/** In the page: time stops for the animation, and moves 1/30 s each time `__step` is called. `voice` is how loud Veqi speaks in each picture; without it, a made-up phrase after 4.5 s. */
 function stopTime(voice) {
   const realFrame = window.requestAnimationFrame.bind(window);
   const realNow = performance.now.bind(performance);
@@ -133,7 +144,7 @@ function stopTime(voice) {
     const t = (now - start) / 1000 - 4.5;
     const syllables = Math.max(0, Math.sin(t * 15)) * 0.6 + Math.max(0, Math.sin(t * 9.3 + 1)) * 0.4;
     const phrase = Math.sin(t * 2.1) > -0.75 ? 1 : 0;
-    samples.fill(voice ? (voice[Math.round(t * 30)] ?? 0) : t > 0 ? 0.012 + 0.19 * syllables * phrase : 0);
+    samples.fill(voice ? (voice[Math.round((t + 4.5) * 30)] ?? 0) : t > 0 ? 0.012 + 0.19 * syllables * phrase : 0);
   };
   window.__stop = () => (start = now = realNow());
   window.__step = () => {
