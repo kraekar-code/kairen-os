@@ -4,14 +4,16 @@
  *   AUTH_SECRET=<the server's> node scripts/demo/shoot.mjs <http://localhost:port> <output folder> [screen …]
  *
  * Named only, the `film-…` screens shoot the material of a film:
- * Veqi's face and the branch map frame by frame, whole pages in the dark
- * theme, and pieces of the interface at 3x.
+ * Veqi's face and the branch map frame by frame, whole pages, and pieces of
+ * the interface up close. The film's pages come in the dark theme, or in the
+ * one THEME names. With VOICE=<file>, a JSON list of loudnesses, one per
+ * picture, the face speaks along with them.
  *
  * Playwright must be installed. Veqi's conversations and its call are played
  * by the browser below, not by a model: the interface is the real one, the
  * words are invented, and no key or paid call is involved.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { encode } from "next-auth/jwt";
@@ -56,23 +58,23 @@ const SCREENS = {
 
 const PART = { width: 620, height: 1100 };
 const FILM = {
-  "film-face": { path: "/?veqi=focus:demo-0001", size: { width: 1700, height: 1750 }, call: true, act: filmFace },
+  "film-face": { path: "/?veqi=focus:demo-0001", size: { width: 1700, height: 1750 }, scale: 3, call: true, act: filmFace },
   "film-rows": { path: "/", size: PART, scale: 3, act: (page) => shootParts(page, "row", page.locator("section,div,li,a").filter({ hasText: /^#\d+/ })) },
   "film-attention": { path: MAIN, size: { width: 480, height: 1100 }, scale: 3, act: (page) => shootParts(page, "attention", page.locator("section").filter({ has: page.getByRole("heading", { name: "Needs your attention" }) })) },
-  "film-proposal": { path: "/?veqi=focus:demo-0001", size: { width: 480, height: 1100 }, scale: 3, wait: 2500, act: (page) => shootParts(page, "proposal", page.getByText("Proposed mission").locator("..")) },
+  "film-proposal": { path: "/?veqi=focus:demo-0001", size: { width: 480, height: 1100 }, scale: 5, wait: 2500, act: (page) => shootParts(page, "proposal", page.getByText("Proposed mission").locator("..")) },
 };
 
 Object.assign(FILM, {
-  "film-map": { path: "/", scale: 2, wait: 2500, dark: true, act: filmMap },
+  "film-map": { path: "/", scale: 5, wait: 2500, dark: true, act: filmMap },
   // Taken once per DEMO_STAGE of the seed, into a folder of its own.
-  "film-mission": { path: `${MAIN}/missions/48`, scale: 2.5, dark: true, act: (page) => scrollTo(page, "Stripe subscriptions with a free trial") },
+  "film-mission": { path: `${MAIN}/missions/48`, scale: 4.5, wait: 6000, dark: true, act: (page) => scrollTo(page, "Stripe subscriptions with a free trial") },
 });
 
-// The pages the camera moves over, sharper than the screenshots.
+// The pages the camera moves over, sharp enough for its closest shots in 4K.
 for (const [name, path, heading] of [
   ["dashboard", "/"], ["factory", "/", "AI Factory"], ["workflows", "/workflows"], ["agents", "/agents"], ["costs", "/costs"], ["project", MAIN], ["missions", `${MAIN}/missions`],
   ["explore", `${MAIN}/explore/12`, "Which plans should Billquilt sell?"], ["merge", `${MAIN}/merge-queue`], ["releases", `${MAIN}/releases`], ["flags", `${MAIN}/flags`],
-]) FILM[`film-page-${name}`] = { path, scale: 2.5, dark: true, ...(heading ? { act: (page) => scrollTo(page, heading) } : {}) };
+]) FILM[`film-page-${name}`] = { path, scale: 5, wait: 6000, dark: true, ...(heading ? { act: (page) => scrollTo(page, heading) } : {}) };
 
 const MAP_FRAMES = 150;
 /**
@@ -117,7 +119,7 @@ async function shootParts(page, name, parts) {
 
 const FACE_FRAMES = 300;
 /** In the page: time stops for the animation, and moves 1/30 s each time `__step` is called. Veqi is silent for the first 4.5 s, then speaks. */
-function stopTime() {
+function stopTime(voice) {
   const realFrame = window.requestAnimationFrame.bind(window);
   const realNow = performance.now.bind(performance);
   const waiting = [];
@@ -131,7 +133,7 @@ function stopTime() {
     const t = (now - start) / 1000 - 4.5;
     const syllables = Math.max(0, Math.sin(t * 15)) * 0.6 + Math.max(0, Math.sin(t * 9.3 + 1)) * 0.4;
     const phrase = Math.sin(t * 2.1) > -0.75 ? 1 : 0;
-    samples.fill(t > 0 ? 0.012 + 0.19 * syllables * phrase : 0);
+    samples.fill(voice ? (voice[Math.round(t * 30)] ?? 0) : t > 0 ? 0.012 + 0.19 * syllables * phrase : 0);
   };
   window.__stop = () => (start = now = realNow());
   window.__step = () => {
@@ -222,18 +224,19 @@ const browser = await chromium.launch({ args: ["--use-fake-ui-for-media-stream",
 
 async function shoot(name, theme) {
   const screen = SCREENS[name] ?? FILM[name];
-  const context = await browser.newContext({ viewport: screen.size ?? DESK, deviceScaleFactor: screen.scale ?? 2, colorScheme: theme, timezoneId, permissions: ["microphone"], ...(screen.size === PHONE ? { isMobile: true, hasTouch: true } : {}) });
+  const context = await browser.newContext({ viewport: screen.size ?? DESK, deviceScaleFactor: screen.scale ?? (screen.size === PHONE ? 3 : 2), colorScheme: theme, timezoneId, permissions: ["microphone"], ...(screen.size === PHONE ? { isMobile: true, hasTouch: true } : {}) });
   await context.addCookies([{ name: cookie, value: token, url: origin }]);
   await context.route("**/api/veqi/focus/conversations", (route) => route.fulfill({ json: { conversations: CONVERSATIONS } }));
   await context.route("**/api/veqi/focus/conversations/**", (route) => route.fulfill({ json: { conversation: CONVERSATIONS[0], messages: THREAD } }));
   if (screen.call) await context.addInitScript(playCall);
-  if (name === "film-face") await context.addInitScript(stopTime);
+  if (name === "film-face") await context.addInitScript(stopTime, process.env.VOICE ? JSON.parse(readFileSync(process.env.VOICE, "utf8")) : undefined);
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(origin + screen.path, { waitUntil: "load" });
   await page.waitForTimeout(screen.wait ?? 1200);
-  if (FILM[name]) await page.addStyleTag({ content: 'a[href="/office"]{display:none!important}' });
+  // Not in the film: the beta HQ, and Veqi's floating button, which lies over the page.
+  if (FILM[name]) await page.addStyleTag({ content: 'a[href="/office"],button.fixed.bottom-20.right-6{display:none!important}' });
   if (screen.act) await screen.act(page);
   await page.screenshot({ path: path.join(out, `${name}-${theme}.png`) });
   if (process.env.FULL) await page.screenshot({ path: path.join(out, `${name}-${theme}-full.png`), fullPage: true });
@@ -241,7 +244,7 @@ async function shoot(name, theme) {
   await context.close();
 }
 
-const jobs = (only.length ? only : Object.keys(SCREENS)).flatMap((name) => (name === "film-face" || FILM[name]?.dark ? ["dark"] : ["light", "dark"]).map((theme) => [name, theme]));
+const jobs = (only.length ? only : Object.keys(SCREENS)).flatMap((name) => (process.env.THEME ? [process.env.THEME] : name === "film-face" || FILM[name]?.dark ? ["dark"] : ["light", "dark"]).map((theme) => [name, theme]));
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) await shoot(...job);
 }));
