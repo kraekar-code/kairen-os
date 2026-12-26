@@ -104,7 +104,7 @@ class FakeNode {
 }
 
 const cssVariables: Record<string, string> = {};
-const html = { style: { setProperty: (name: string, value: string) => (cssVariables[name] = value) }, dataset: {} as Record<string, string | undefined> };
+const html = { style: { setProperty: (name: string, value: string) => (cssVariables[name] = value) }, dataset: {} as Record<string, string | undefined>, removeAttribute() {} };
 const doc: Record<string, unknown> = {
   nodeType: 9,
   createElement: (name: string) => new FakeNode(name, doc),

@@ -117,7 +117,7 @@ const doc = {
   addEventListener() {},
   removeEventListener() {},
   // next/image (the avatar) reads the deployment id here.
-  documentElement: { dataset: {} },
+  documentElement: { dataset: {}, removeAttribute() {} },
   activeElement: null,
 };
 

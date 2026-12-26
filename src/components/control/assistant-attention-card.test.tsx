@@ -110,7 +110,7 @@ const doc = {
   addEventListener() {},
   removeEventListener() {},
   // next/image (the avatar, imported with the chat) reads the deployment id here.
-  documentElement: { dataset: {} },
+  documentElement: { dataset: {}, removeAttribute() {} },
   activeElement: null,
 };
 

@@ -220,7 +220,7 @@ const doc = {
   createTextNode: (text: string) => new FakeNode("#text", doc, text),
   addEventListener() {},
   removeEventListener() {},
-  documentElement: { dataset: {} },
+  documentElement: { dataset: {}, removeAttribute() {} },
   activeElement: null,
 };
 
