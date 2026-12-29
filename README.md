@@ -59,6 +59,22 @@ projects stand and prepares the next mission while you talk.
 
 ![A spoken conversation with Veqi, which proposes a mission.](docs/images/veqi.webp)
 
+### Work from Claude
+
+Kairen is also a connector for Claude, on the web, on your phone or in Claude
+Code. Think an idea through in a conversation, then hand it over without
+leaving it:
+
+> **You:** List my Kairen projects. What is waiting for me?<br>
+> **You:** Start an exploration on this idea.<br>
+> **You:** Good, create a mission with what we agreed.
+
+It creates missions, starts explorations, keeps ideas and passes on your
+answers to the agents. It never merges, releases or deletes, and you can
+disconnect it at any time. On a Kairen that is online, open **Connected apps**
+in the account menu, or read
+[how it works](docs/control-center/configuration.md#kairen-in-claude).
+
 ### Decide what is yours to decide
 
 <picture>
@@ -113,7 +129,7 @@ Something stuck? See [Troubleshooting](docs/troubleshooting.md).
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) · [AI connection](docs/ai-connection.md) · [Hosting for others](docs/hosting-for-others.md) · [Troubleshooting](docs/troubleshooting.md)
+- [Getting started](docs/getting-started.md) · [AI connection](docs/ai-connection.md) · [Kairen in Claude](docs/control-center/configuration.md#kairen-in-claude) · [Hosting for others](docs/hosting-for-others.md) · [Troubleshooting](docs/troubleshooting.md)
 - [Configuration](docs/control-center/configuration.md): every setting, the GitHub App, the runner and its security model, [beta features](docs/control-center/configuration.md#beta-features)
 - [Architecture](docs/control-center/architecture.md): domain model, agents, mission state machine
 - [Veqi](docs/veqi/architecture.md), [voice dictation](docs/voice-dictation.md), [customers](docs/control-center/customers.md), [authentication](docs/authentication.md), [models](docs/model-configuration.md)
