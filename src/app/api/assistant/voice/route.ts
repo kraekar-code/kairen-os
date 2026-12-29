@@ -3,6 +3,7 @@ import { recordServiceCall } from "@/lib/control-plane/service-calls";
 import { requireAuthenticatedIdentity } from "@/lib/auth/server";
 import { veqiVoiceInstructions } from "@/lib/control-plane/agents/veqi-personality";
 import { readSpeechConfiguration } from "@/lib/speech/config";
+import { readElevenLabsConfiguration } from "@/lib/speech/elevenlabs";
 import { SpeechError } from "@/lib/speech/errors";
 import { toSpeechHttpError } from "@/lib/speech/http";
 import { createLiveSession, LIVE_VOICE_INSTRUCTIONS, readLiveVoiceConfiguration } from "@/lib/speech/live-voice";
@@ -21,13 +22,15 @@ export const maxDuration = 20;
 /** An SDP offer is a few kilobytes; anything far larger is not one. */
 const MAX_SDP_CHARS = 64_000;
 
-/** Which voice speaks for Veqi, from Veqi's settings: the browser reads it before starting a conversation. */
+/** Which voice speaks for Veqi, from Veqi's settings, and whether its key is there: the browser reads it before starting a conversation. */
 export async function GET() {
   try {
     const identity = await requireAuthenticatedIdentity();
     const voice = (await veqiProfile(identity).catch(() => undefined))?.voice;
     const provider = voice?.provider === "elevenlabs" ? "elevenlabs" : "openai";
-    return Response.json({ provider }, { headers: { "cache-control": "no-store" } });
+    const env = await aiEnvironment(identity.id);
+    const ready = Boolean((provider === "elevenlabs" ? readElevenLabsConfiguration(env) : readSpeechConfiguration(env)).apiKey);
+    return Response.json({ provider, ready }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     const { status, body } = toSpeechHttpError(error);
     return Response.json(body, { status, headers: { "cache-control": "no-store" } });

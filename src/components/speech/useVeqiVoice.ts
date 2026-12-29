@@ -48,11 +48,12 @@ export type VeqiVoiceState = "idle" | "connecting" | "live" | "failed";
 const ICE_TIMEOUT_MS = 10_000;
 
 type VoiceProvider = "openai" | "elevenlabs";
+const VOICE_PROVIDER_NAMES: Record<VoiceProvider, string> = { openai: "OpenAI", elevenlabs: "ElevenLabs" };
 
 /** The voice Veqi's settings pick has no API key: the written chat still works. */
 class MissingVoiceKey extends Error {
   constructor(provider: VoiceProvider) {
-    super(`Talking with Veqi needs an ${provider === "elevenlabs" ? "ElevenLabs" : "OpenAI"} API key: add it in Settings, AI connection. Until then, write to Veqi.`);
+    super(`Talking with Veqi needs an ${VOICE_PROVIDER_NAMES[provider]} API key: add it in Settings, AI connection. Until then, write to Veqi.`);
   }
 }
 
@@ -121,6 +122,26 @@ export type VoiceSend = (text: string, options?: VoiceSendOptions) => void;
 /** Sends a spoken question at its effort: a phrase asking for more thought, else the call view's choice. */
 export function delegateQuestion(ask: VoiceSend, question: string, selected: VeqiEffort = readVoiceEffort()): void {
   ask(question, { effort: voiceEffort(question, selected) });
+}
+
+/** The provider whose API key Veqi's voice lacks, by name; undefined when it has one, or when that could not be read. */
+export function missingVoiceKey(payload: unknown): string | undefined {
+  const { provider, ready } = (payload ?? {}) as { provider?: unknown; ready?: unknown };
+  return ready === false ? VOICE_PROVIDER_NAMES[provider === "elevenlabs" ? "elevenlabs" : "openai"] : undefined;
+}
+
+/** Asked once as the screen opens, so a missing key shows before the owner tries to talk. */
+export function useMissingVoiceKey(): string | undefined {
+  const [missing, setMissing] = useState<string>();
+  useEffect(() => {
+    const request = new AbortController();
+    fetch(LIVE_VOICE_ENDPOINT, { cache: "no-store", signal: request.signal })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((payload) => setMissing(missingVoiceKey(payload)))
+      .catch(() => undefined);
+    return () => request.abort();
+  }, []);
+  return missing;
 }
 
 export interface VeqiVoiceOptions {

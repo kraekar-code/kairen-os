@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { missingVoiceKey } from "@/components/speech/useVeqiVoice";
 
 const avatar = readFileSync(join(process.cwd(), "src/components/control/veqi-focus-avatar.tsx"), "utf8");
 const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
@@ -54,7 +55,7 @@ test("Veqi Focus canvas is taller than wide so the forehead and chin are not cro
 test("Veqi Focus avatar is 160% of its former size alone and 120% beside the thread, with a width transition", () => {
   const alone = avatar.match(/AVATAR_ALONE_SIZE = "([^"]*)"/)?.[1] ?? "";
   const beside = avatar.match(/AVATAR_BESIDE_THREAD_SIZE = "([^"]*)"/)?.[1] ?? "";
-  assert.match(alone, /^w-\[14\.4rem\] sm:w-\[min\(100%,22\.4rem,40dvh\)\]$/); // 80% of w-72 and 28rem
+  assert.match(alone, /^w-\[max\(4rem,min\(100%,14\.4rem,.*\)\)\] sm:w-\[max\(4rem,min\(100%,22\.4rem,.*\)\)\]$/); // 80% of w-72 and 28rem, at most
   assert.match(beside, /^w-\[min\(100%,31\.2rem,calc\(\(100cqh-11rem\)\/2\.34\)\)\]$/); // 80% of 39rem, at most
   assert.match(avatar, /size === "md" \? AVATAR_ALONE_SIZE : AVATAR_BESIDE_THREAD_SIZE/);
   assert.match(avatar, /transition-\[width\] duration-500/);
@@ -69,6 +70,23 @@ test("beside the thread, the avatar and its talk button fit their column, so the
   assert.ok(reserved >= 1 + 1 + 1.5 + 2.75 + 0.5 + 1.25 + 1.5);
   const focus = readFileSync(join(process.cwd(), "src/components/control/veqi-focus.tsx"), "utf8");
   assert.match(focus, /data-veqi-focus-display-area="" className="hidden [^"]*\[container-type:size\]/); // what cqh measures
+});
+
+test("alone, the talk button shows without scrolling: the avatar is held to the height of the thread area", () => {
+  const alone = avatar.match(/AVATAR_ALONE_SIZE = "([^"]*)"/)?.[1] ?? "";
+  const limits = [...alone.matchAll(/100cqh-(\d+)rem\)\/([\d.]+)/g)].map((match) => match.slice(1).map(Number));
+  assert.equal(limits.length, 2, "on a phone and from sm");
+  // As beside the thread, plus the area's own py-4.
+  for (const [reserved, ratio] of limits) assert.ok(reserved >= 9.5 + 2 && ratio >= 2.34);
+  const focus = readFileSync(join(process.cwd(), "src/components/control/veqi-focus.tsx"), "utf8");
+  assert.match(focus, /empty && "\[container-type:size\]"/); // what cqh measures
+});
+
+test("Veqi Focus says a voice key is missing before the owner tries to talk", () => {
+  assert.equal(missingVoiceKey({ provider: "openai", ready: false }), "OpenAI");
+  assert.equal(missingVoiceKey({ provider: "elevenlabs", ready: false }), "ElevenLabs");
+  for (const payload of [{ provider: "openai", ready: true }, { provider: "openai" }, undefined]) assert.equal(missingVoiceKey(payload), undefined);
+  assert.match(avatar, /href="\/settings\/connection"[^>]*>\s*<MicrophoneIcon \/>\s*Add a key to talk/);
 });
 
 test("Veqi Focus styles keep no mask rule over the face", () => {
@@ -88,10 +106,10 @@ test("Veqi Focus centres the face and the talk button on the display area, with 
   // alone (390 and 1280 px) in the thread area, beside the thread (from lg, 1280 px) in its half column.
   const focus = readFileSync(join(process.cwd(), "src/components/control/veqi-focus.tsx"), "utf8");
   assert.match(focus, /data-veqi-focus-display-area="" className="hidden w-\[50%\] max-w-\[42rem\] shrink-0 items-center justify-center [^"]*lg:flex">\s*<VeqiFocusAvatar [^>]*\/>/);
-  assert.match(focus, /data-veqi-focus-display-area="" className="flex min-h-full items-center justify-center px-4 py-8">\s*<VeqiFocusAvatar [^>]*size="md" \/>/);
+  assert.match(focus, /data-veqi-focus-display-area="" className="flex min-h-full items-center justify-center px-4 py-4">\s*<VeqiFocusAvatar [^>]*size="md" \/>/);
   // The alone width (14.4rem = 230 px) fits a 390 px window's content box (390 - 2 x 16 px).
   assert.ok(14.4 * 16 <= 390 - 2 * 16);
-  assert.match(avatar, /<Wave bars=\{leftWave\} mirrored \/>\s*<button[\s\S]*<\/button>\s*<Wave bars=\{rightWave\} \/>/);
+  assert.match(avatar, /<Wave bars=\{leftWave\} mirrored \/>\s*\{missingKey[^?]*\? \(\s*<Link[\s\S]*<\/Link>\s*\) : \(\s*<button[\s\S]*<\/button>\s*\)\}\s*<Wave bars=\{rightWave\} \/>/);
   assert.match(avatar, /flex h-10 items-center gap-1", mirrored && "flex-row-reverse"/); // same bars, mirrored
 });
 

@@ -2680,7 +2680,11 @@ included).
   Listening, Thinking, Speaking, Muted, Connecting…) and the pill **Talk to
   Veqi** between two waveforms. A click on Veqi or on the pill starts the
   spoken conversation, another ends it ("End conversation"); "Mute
-  microphone" shows during a call. What the owner says is transcribed live
+  microphone" shows during a call. In an empty conversation the thread area is a
+  size container and the avatar takes the height left by the pill and its
+  status row, so the pill shows without scrolling. When the chosen voice has
+  no API key, the pill is a link, **Add a key to talk**
+  (`/settings/connection`), over "Talking with Veqi uses an OpenAI API key." What the owner says is transcribed live
   as a dashed bubble ("Listening…") until it is sent. Reduced motion or no
   WebGL 2: a still accent sphere. The face is drawn by `VeqiFocusAvatar`
   (`veqi-focus-avatar.tsx`) in characters on a canvas that overflows its

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useVeqiVoice, type VoiceSendOptions } from "@/components/speech/useVeqiVoice";
+import { useMissingVoiceKey, useVeqiVoice, type VoiceSendOptions } from "@/components/speech/useVeqiVoice";
 import { FOCUS_MAX_PROJECTS, type FocusAttachment, type FocusConversationSummary, type FocusMessage } from "@/lib/control-plane/veqi-focus-wire";
 import { VEQI_EFFORTS, type VeqiEffort } from "@/veqi/core/types";
 import type { ActionState } from "./action-state";
@@ -385,6 +385,7 @@ export function VeqiFocus({
   };
 
   const voice = useVeqiVoice({ messages: (active?.messages ?? []) as readonly Pick<ChatMessage, "role" | "content" | "status">[], busy: Boolean(active?.streaming), onSend: send });
+  const missingKey = useMissingVoiceKey();
   const toggleVoice = useCallback(() => {
     if (voice.state === "live" || voice.state === "connecting") voice.stop();
     else void voice.start();
@@ -589,7 +590,7 @@ export function VeqiFocus({
           {/* From lg, Veqi stays beside the thread: the spoken conversation is read as it goes. */}
           {!empty ? (
             <div data-veqi-focus-display-area="" className="hidden w-[50%] max-w-[42rem] shrink-0 items-center justify-center [container-type:size] border-r border-surface-border/40 px-6 pb-6 lg:flex">
-              <VeqiFocusAvatar voice={voice} busy={busy} onToggleVoice={toggleVoice} />
+              <VeqiFocusAvatar voice={voice} busy={busy} onToggleVoice={toggleVoice} missingKey={missingKey} />
             </div>
           ) : null}
           <div
@@ -598,7 +599,7 @@ export function VeqiFocus({
               const element = event.currentTarget;
               following.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
             }}
-            className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+            className={cx("min-h-0 min-w-0 flex-1 overflow-y-auto", empty && "[container-type:size]")}
           >
             {active?.notice ? (
               <p role="status" className="mx-auto mt-4 w-fit max-w-3xl rounded-xl border border-warning-soft bg-warning-soft px-3 py-2 text-xs text-warning-strong">
@@ -611,8 +612,8 @@ export function VeqiFocus({
                 Opening the conversation…
               </p>
             ) : empty ? (
-              <div data-veqi-focus-display-area="" className="flex min-h-full items-center justify-center px-4 py-8">
-                <VeqiFocusAvatar voice={voice} busy={busy} onToggleVoice={toggleVoice} size="md" />
+              <div data-veqi-focus-display-area="" className="flex min-h-full items-center justify-center px-4 py-4">
+                <VeqiFocusAvatar voice={voice} busy={busy} onToggleVoice={toggleVoice} missingKey={missingKey} size="md" />
               </div>
             ) : (
               <AttentionCardActionsProvider value={attentionActions ?? null}>{thread}</AttentionCardActionsProvider>

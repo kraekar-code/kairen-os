@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AsciiFace } from "@/components/speech/ascii-face/ascii-face";
 import type { VeqiPhase } from "@/components/speech/voice-phase";
@@ -43,9 +44,11 @@ export const FOCUS_FACE_SCALE = 1.5;
 
 /**
  * Width of the avatar before any conversation text shows: 200% of its former `w-36 sm:w-56`
- * (144 / 224 px), held to half the height of the window so it never pushes into the composer.
+ * (144 / 224 px), held to what the thread area (a size container while the conversation is empty)
+ * can hold with its paddings, talk button and status row, so the button shows without scrolling.
+ * Never under 4rem: a very short window scrolls rather than lose the face.
  */
-export const AVATAR_ALONE_SIZE = "w-[14.4rem] sm:w-[min(100%,22.4rem,40dvh)]";
+export const AVATAR_ALONE_SIZE = "w-[max(4rem,min(100%,14.4rem,calc((100cqh-12rem)/2.34)))] sm:w-[max(4rem,min(100%,22.4rem,calc((100cqh-12rem)/2.34)))]";
 
 /**
  * Width of the avatar once the thread shows on its right: 150% of its former `w-[min(100%,26rem)]`,
@@ -80,7 +83,20 @@ function drawWave(bars: HTMLElement | null, level: number) {
   });
 }
 
-export function VeqiFocusAvatar({ voice, busy, onToggleVoice, compact = false, size = "lg" }: { voice: FocusVoice; busy: boolean; onToggleVoice: () => void; compact?: boolean; /** `md` on a phone's empty conversation, `lg` beside the thread. */ size?: "md" | "lg" }) {
+const PILL =
+  "flex items-center gap-3 rounded-full border border-accent/60 bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-[0_0_40px_color-mix(in_oklab,var(--accent)_45%,transparent)] transition-colors hover:bg-accent-emphasis focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11";
+
+function MicrophoneIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+
+  );
+}
+
+export function VeqiFocusAvatar({ voice, busy, onToggleVoice, missingKey, compact = false, size = "lg" }: { voice: FocusVoice; busy: boolean; onToggleVoice: () => void; /** The provider whose API key the voice lacks: the pill says so and leads to where it is added. */ missingKey?: string; compact?: boolean; /** `md` on a phone's empty conversation, `lg` beside the thread. */ size?: "md" | "lg" }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<AsciiFace | null>(null);
   const latest = useRef({ voice, busy });
@@ -152,7 +168,7 @@ export function VeqiFocusAvatar({ voice, busy, onToggleVoice, compact = false, s
   const connecting = voice.state === "connecting";
   const toggleLabel = live || connecting ? "End the voice conversation with Veqi" : "Talk to Veqi";
   // No "Listening" caption: it carries nothing the waves do not already show.
-  const status = live ? (voice.muted && phase === "listening" ? "Muted" : phase === "listening" ? undefined : PHASE_LABELS[phase]) : connecting ? "Connecting…" : busy ? "Thinking" : undefined;
+  const status = live ? (voice.muted && phase === "listening" ? "Muted" : phase === "listening" ? undefined : PHASE_LABELS[phase]) : connecting ? "Connecting…" : busy ? "Thinking" : missingKey ? `Talking with Veqi uses an ${missingKey} API key.` : undefined;
 
   return (
     <div data-veqi-focus-avatar="" data-phase={phase} className={cx("mx-auto flex min-w-0 flex-col items-center text-center", compact ? "gap-2" : "w-full max-w-full gap-4 pt-4 pb-6")}>
@@ -184,18 +200,17 @@ export function VeqiFocusAvatar({ voice, busy, onToggleVoice, compact = false, s
       {compact ? null : (
         <div className="mt-6 flex max-w-full items-center justify-center gap-3">
           <Wave bars={leftWave} mirrored />
-          <button
-            type="button"
-            onClick={onToggleVoice}
-            aria-pressed={live || connecting}
-            className="flex items-center gap-3 rounded-full border border-accent/60 bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-[0_0_40px_color-mix(in_oklab,var(--accent)_45%,transparent)] transition-colors hover:bg-accent-emphasis focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent pointer-coarse:min-h-11"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
-            {live ? "End conversation" : connecting ? "Connecting…" : "Talk to Veqi"}
-          </button>
+          {missingKey && !live && !connecting ? (
+            <Link href="/settings/connection" className={PILL}>
+              <MicrophoneIcon />
+              Add a key to talk
+            </Link>
+          ) : (
+            <button type="button" onClick={onToggleVoice} aria-pressed={live || connecting} className={PILL}>
+              <MicrophoneIcon />
+              {live ? "End conversation" : connecting ? "Connecting…" : "Talk to Veqi"}
+            </button>
+          )}
           <Wave bars={rightWave} />
         </div>
       )}
