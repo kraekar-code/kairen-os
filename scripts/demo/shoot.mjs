@@ -43,7 +43,11 @@ const SCREENS = {
   releases: { path: `${MAIN}/releases` },
   agents: { path: "/agents" },
   team: { path: "/agents", size: { width: 1440, height: 1500 } },
+  // Marcus: what he is told, the skill Kairen suggests, his skills and his knowledge.
+  agent: { path: "/agents/developer", size: { width: 1440, height: 1240 }, act: (page) => scrollTo(page, "Suggested skills") },
   costs: { path: "/costs" },
+  // QA's pictures of the application it opened: needs a DEMO_STAGE past the tests.
+  qa: { path: "/projects/pawbook/missions/1", wait: 3000, act: async (page) => { await openVerdict(page); await scrollTo(page, "Progress"); } },
   veqi: { path: "/?veqi=focus:demo-0001", wait: 6000 },
   voice: { path: "/?veqi=focus:demo-0001", call: true, act: startCall },
   face: { path: "/?veqi=focus:demo-0001", size: { width: 1700, height: 1750 }, call: true, act: startCall },
@@ -84,6 +88,41 @@ for (const [name, path, heading] of [
   ["backlog", `${APP}/backlog`], ["publish", `${APP}/releases`],
 ]) FILM[`film-page-${name}`] = { path, scale: 5, ...(name === "backlog" ? { size: { width: 1440, height: 1500 } } : {}), wait: 6000, dark: true, ...(heading ? { act: (page) => scrollTo(page, heading) } : {}) };
 
+// The Developer's page is clicked, so its data changes: take it last.
+FILM["film-page-qa"] = { path: `${APP}/missions/1`, scale: 5, size: { width: 1440, height: 1300 }, wait: 4000, dark: true, act: openVerdict };
+FILM["film-page-agent"] = { path: "/agents/developer", scale: 4, size: { width: 1440, height: 2150 }, wait: 4000, dark: true, act: filmAgent };
+
+const TYPED_FRAMES = 16;
+/** The Developer's page as its owner sets it up: instructions being typed, another model, then the suggested skill accepted (`film-page-agent-after`). `agent.json` says where each thing is, in the page's pixels. */
+async function filmAgent(page) {
+  const theme = await page.evaluate(() => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const save = (locator, name) => locator.screenshot({ path: path.join(out, `film-${name}-${theme}.png`) });
+  const form = page.locator("[data-field=seat-instructions]");
+  const field = form.locator("textarea");
+  const model = page.locator("select").nth(1);
+  const accept = page.getByRole("button", { name: "Give it to Marcus" });
+  const card = (id) => page.locator(id).boundingBox();
+  const [first, words] = [await model.inputValue(), await field.inputValue()];
+  const boxes = { instructions: await form.boundingBox(), model: await model.boundingBox(), accept: await accept.boundingBox(), suggested: await card("#suggested-skills"), skills: await card("#skills") };
+  for (let frame = 0; frame <= TYPED_FRAMES; frame += 1) {
+    await field.fill(words.slice(0, Math.round((words.length * frame) / TYPED_FRAMES)));
+    await field.blur();
+    await save(form, `typed-${String(frame).padStart(2, "0")}`);
+  }
+  await save(model, "model-0");
+  await model.selectOption({ label: "Claude Sonnet 5.5" });
+  await model.blur();
+  await save(model, "model-1");
+  await model.selectOption(first);
+  await model.blur();
+  await page.screenshot({ path: path.join(out, `film-page-agent-before-${theme}.png`) });
+  await accept.click();
+  await accept.waitFor({ state: "detached" });
+  await page.waitForTimeout(2500);
+  boxes.after = await card("#skills");
+  writeFileSync(path.join(out, "agent.json"), JSON.stringify(boxes));
+}
+
 const MAP_FRAMES = 150;
 /**
  * The dashboard's branch map over its last ten hours, one picture per frame:
@@ -114,6 +153,12 @@ async function filmMap(page) {
     await page.evaluate((moment) => { window.__cursor(moment); return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); }, frame === MAP_FRAMES - 1 ? null : at);
     await page.screenshot({ path: path.join(out, "map", `${String(frame).padStart(3, "0")}.jpg`), type: "jpeg", quality: 88 });
   }
+}
+
+/** Opens the QA step of a mission. */
+async function openVerdict(page) {
+  await page.getByRole("tablist", { name: "Stages" }).getByRole("tab").nth(2).click();
+  await page.waitForTimeout(1500);
 }
 
 /** A mission's six steps, from the picture of its page. */

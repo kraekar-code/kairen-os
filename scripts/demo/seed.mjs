@@ -1,7 +1,8 @@
 /**
  * A filled Kairen to look at: four invented apps, their missions at every
  * stage, agents at work, an exploration, releases and costs. Every name,
- * figure and message here is made up.
+ * figure and message here is made up. The agents have skills and knowledge of
+ * their own, with what they changed, and one more skill to accept.
  *
  *   node scripts/demo/seed.mjs <data folder> [owner id]
  *
@@ -41,16 +42,20 @@ const AGENT = {
   product_owner: ["claude", "claude.opus-5-5"],
   product_design: ["claude", "claude.opus-5-5"],
   developer: ["claude-code", "claude-opus-5-5"],
+  // On Claude Code, QA opens the application itself.
+  qa: ["claude-code", "claude-sonnet-5-5"],
   // Another maker's model checks the work: it catches more.
-  qa: ["openai", "openai.gpt-6-sol"],
   code_review: ["openai", "openai.gpt-6-sol"],
   merge: ["kairen", undefined],
   release_manager: ["kairen", undefined],
   explorer: ["claude", "claude.opus-5-5"],
   business_coach: ["claude", "claude.sonnet-5-5"],
   assistant: ["claude", "claude.opus-5-5"],
+  ciso: ["claude", "claude.opus-5-5"],
+  dpo: ["claude", "claude.opus-5-5"],
 };
-const seat = (role) => ({ role, agentId: AGENT[role][0], ...(AGENT[role][1] ? { model: AGENT[role][1] } : {}) });
+const INSTRUCTIONS = { developer: "Keep pull requests small. Say in one line why you chose each solution. Ask me before adding a library." };
+const seat = (role) => ({ role, agentId: AGENT[role][0], ...(AGENT[role][1] ? { model: AGENT[role][1] } : {}), ...(INSTRUCTIONS[role] ? { instructions: INSTRUCTIONS[role] } : {}) });
 
 const PROJECTS = [
   {
@@ -112,7 +117,7 @@ function say(projectId, mission, actor, minutesAgo, message, tone = "progress") 
  * One mission taken to `status`: its history, its runs and its pull request
  * follow from it. `age` is how long ago it was asked, in minutes.
  */
-function mission(project, number, title, { status, age, type = "feature", priority = "normal", summary, criteria = [], areas = [], files = [], cost = 1.4, working, track, dependsOn = [], ...rest }) {
+function mission(project, number, title, { status, age, type = "feature", priority = "normal", summary, criteria = [], areas = [], files = [], cost = 1.4, working, track, dependsOn = [], shots = [], ...rest }) {
   const steps = FLOW.slice(0, FLOW.indexOf(status) + 1);
   // A step takes at most a quarter of an hour: an old mission was built in one go, back then.
   const moment = (index) => Math.max(2, Math.round(age - index * Math.min(age / steps.length, 14)));
@@ -144,7 +149,8 @@ function mission(project, number, title, { status, age, type = "feature", priori
     branchEvents.push({ id: id("branch"), projectId: project.id, branch: entry.branch, kind: "pr_opened", at: ago(at.testing), message: title, actor: "claude", pullRequest: { number: 200 + number, url: entry.pullRequest.url } });
   }
   if (reached("review")) {
-    entry.qa = { verdict: "pass", summary: `All ${criteria.length} acceptance criteria verified against the diff and CI.`, findings: [], agentId: AGENT.qa[0], at: ago(at.review) };
+    entry.qa = { verdict: "pass", summary: shots.length ? `Opened the application and went through all ${criteria.length} acceptance criteria: each one holds.` : `All ${criteria.length} acceptance criteria verified against the diff and CI.`, findings: [], agentId: AGENT.qa[0], at: ago(at.review), ...(shots.length ? { live: { dispatchId: `qa-${number}` } } : {}) };
+    if (shots.length) entry.qaScreenshots = shots.map(([name, url]) => ({ name, url, size: 48_000, contentType: "image/png", dispatchId: `qa-${number}` }));
     run(project.id, entry, "qa", at.testing, 2, "Checking the acceptance criteria", { summary: "Passed", usage: usage(cost * 0.07, 2) });
   }
   if (reached("ready_to_merge")) {
@@ -170,7 +176,7 @@ const [bill, gym, desk, clock, paw] = PROJECTS.map((project, index) => ({
   id: `project-${project.slug}`, ownerId: OWNER, slug: project.slug, name: project.name, description: project.description, brief: project.description, knowledge: "",
   repository: { owner: "acme", name: project.slug, defaultBranch: "main" }, environments: { production: `https://${project.slug}.example` }, techStack: project.stack,
   logoUrl: project.logo, faviconUrl: project.logo, currentVersion: project.version, status: "active", team: [],
-  settings: { mergePolicy: index === 0 ? "manual" : "auto", maxParallelDevelopment: 3, maxCorrectionRounds: 2, missionCostLimitUsd: 12 },
+  settings: { mergePolicy: index === 0 ? "manual" : "auto", maxParallelDevelopment: 3, maxCorrectionRounds: 2, missionCostLimitUsd: 12, ...(index === 4 ? { qaOpensApp: true } : {}) },
   lastSyncedAt: ago(1), createdAt: ago(index === 4 ? 75 : (90 - index * 14) * 24 * 60), updatedAt: ago(index * 2 + 1), revision: 40,
 }));
 
@@ -229,6 +235,17 @@ mission(clock, 65, "Single sign-on for company accounts", { status: "in_progress
 
 // ----- Pawbook: the app the film follows ------------------------------------------------------
 
+
+/** What QA photographed in the application it opened: a window 800 wide and 500 high, drawn here. */
+const text = (x, y, size, value, color = "#2b1520", weight = 600, anchor = "start") => `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" font-weight="${weight}" text-anchor="${anchor}">${value}</text>`;
+const box = (x, y, width, height, fill = "#fff", stroke = "#f3cfda") => `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
+const appScreen = (content) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif"><rect width="800" height="500" fill="#fff7f9"/><rect width="800" height="64" fill="#fff"/><rect x="32" y="16" width="32" height="32" rx="9" fill="#c93d74"/>${text(76, 41, 23, "Pawbook")}${content}</svg>`).toString("base64")}`;
+const PAW_SCREENS = [
+  ["01-pick-a-free-slot.png", appScreen(text(32, 120, 32, "Book Bella’s next groom") + box(32, 146, 352, 74, "#fdeaf1", "#c93d74") + text(56, 191, 23, "Full groom") + text(360, 191, 23, "$65", "#7a5564", 400, "end") + box(416, 146, 352, 74) + text(440, 191, 23, "Bath and brush") + text(744, 191, 23, "$40", "#7a5564", 400, "end") + ["9:00", "10:30", "11:15", "2:00", "3:30", "4:45"].map((slot, index) => box(32 + (index % 3) * 252, 246 + (index > 2 ? 76 : 0), 232, 60, index === 1 ? "#c93d74" : "#fff", index === 1 ? "#c93d74" : "#f3cfda") + text(148 + (index % 3) * 252, 284 + (index > 2 ? 76 : 0), 23, slot, index === 1 ? "#fff" : "#2b1520", 600, "middle")).join("") + box(32, 408, 736, 64, "#c93d74", "#c93d74") + text(400, 448, 25, "Book for 10:30", "#fff", 600, "middle"))],
+  ["02-booking-confirmed.png", appScreen(`<circle cx="400" cy="172" r="50" fill="#1f8a5b"/><path d="m378 173 16 16 30-32" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>${text(400, 280, 36, "See you Thursday, Bella", "#2b1520", 600, "middle")}${text(400, 322, 23, "Full groom at 10:30. A text reminds you the day before.", "#7a5564", 400, "middle")}${box(270, 366, 260, 62)}${text(400, 405, 23, "Add to my calendar", "#c93d74", 600, "middle")}`)],
+  ["03-the-day-ahead.png", appScreen(text(32, 120, 32, "Thursday") + text(768, 120, 23, "4 dogs", "#7a5564", 400, "end") + [["9:00", "Milo", "Bath and brush"], ["10:30", "Bella", "Full groom"], ["2:00", "Oscar", "Nail trim"], ["3:30", "Luna", "Full groom"]].map(([hour, dog, service], index) => box(32, 146 + index * 82, 736, 68, index === 1 ? "#fdeaf1" : "#fff", index === 1 ? "#c93d74" : "#f3cfda") + text(56, 188 + index * 82, 23, hour, "#7a5564", 400) + text(156, 188 + index * 82, 23, dog) + text(744, 188 + index * 82, 23, service, "#7a5564", 400, "end")).join(""))],
+];
+
 if (paw) {
   const stage = process.env.DEMO_STAGE;
   const atWork = (number) => ({
@@ -241,7 +258,7 @@ if (paw) {
     ["Online booking", "A dog owner picks a service and a free slot in under a minute.", ["Only free slots can be booked.", "Two people cannot take the same slot.", "The groomer sees the booking at once."], ["Booking page", "Calendar"], 2.4],
     ["Text reminders", "Send a text the day before, so nobody forgets the appointment.", ["A reminder leaves 24 hours before the appointment.", "Replying C cancels it and frees the slot.", "A cancelled appointment sends nothing."], ["Reminders"], 1.6],
     ["Payments with Stripe", "Take a deposit when booking, and the rest at the salon.", ["A booking is confirmed once its deposit is paid.", "Cancelling 24 hours before refunds the deposit.", "A failed card keeps the slot for 10 minutes."], ["Checkout", "Stripe webhooks"], 2.1],
-  ].forEach(([title, summary, criteria, areas, cost], index) => mission(paw, index + 1, title, { status: stage, age: 60, priority: "high", track: "autopilot", cost, summary, criteria, areas, files: ["src/lib/bookings.ts", "src/lib/bookings.test.ts", "src/app/book/page.tsx"], working: atWork(index + 1) }));
+  ].forEach(([title, summary, criteria, areas, cost], index) => mission(paw, index + 1, title, { status: stage, age: 60, priority: "high", track: "autopilot", cost, summary, criteria, areas, files: ["src/lib/bookings.ts", "src/lib/bookings.test.ts", "src/app/book/page.tsx"], working: atWork(index + 1), shots: PAW_SCREENS }));
 }
 
 // Older deliveries, so the week and the costs have a past.
@@ -252,6 +269,39 @@ const PAST = [
   [desk, 14, ["Shared inbox", "Saved replies", "Email to ticket"]],
 ];
 PAST.forEach(([project, first, titles], row) => titles.forEach((title, index) => mission(project, first - index, title, { status: "released", age: 5600 + row * 900 + index * 3400, type: title.startsWith("Fix") ? "bug" : "feature", cost: 1.8 + ((index * 7 + row * 5) % 6) * 0.45, summary: `${title}.`, criteria: ["Visible in the app."], areas: ["Core"], files: ["src/index.ts"] })));
+
+// ----- what the owner taught the agents, and what it changed --------------------------------------
+
+const article = (kind, title, minutes, roles, content) => ({ id: id("article"), kind, title, content, roles, updatedAt: ago(minutes) });
+const library = [
+  article("skill", "Build for the phone first", 9000, ["product_design", "developer", "qa"], "When a mission changes a screen:\n1. Lay it out at 375 px wide first.\n2. Check that nothing scrolls sideways.\n3. Keep every button at least 44 px high.\n4. Only then widen it for a desktop."),
+  article("skill", "Check who owns the record", 9000, ["developer", "code_review"], "Before any read or write by id:\n1. Load the record with the account of the person signed in.\n2. Answer 404 when it belongs to someone else.\n3. Add a test with a second account."),
+  article("skill", "Write criteria anyone can test", 12000, ["product_owner"], "Each acceptance criterion names one action and what is seen after it. No “works well”, no “fast”: give the value."),
+  article("knowledge", "Who our customers are", 14000, ["product_owner", "product_design", "developer"], "Small businesses, one to ten people. They work standing up, on a phone, between two customers. Nobody reads a manual."),
+  article("knowledge", "Our stack and its limits", 14000, ["developer", "code_review"], "Next.js, Postgres and Stripe. No new service without asking: each one is a bill and an account to manage."),
+  article("skill", "Say what an error means", 5000, ["product_owner"], "An error message says what happened, and what to do next, in one sentence each."),
+];
+
+// The ten missions merged since the first two skills, against the ten before: fewer came back.
+const merged = missions.filter((entry) => entry.pullRequest?.state === "merged").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+const [before, since] = [merged.slice(-20, -10), merged.slice(-10)];
+for (const entry of [...[0, 2, 5, 6, 9].map((index) => before[index]), ...[3, 7].map((index) => since[index])]) {
+  const at = entry.history.findIndex((change) => change.to === "testing");
+  const later = (minutes) => new Date(Date.parse(entry.history[at].at) + minutes * MINUTE).toISOString();
+  entry.history.splice(at + 1, 0, { from: "testing", to: "in_progress", at: later(1), reason: "QA found a criterion that does not hold", event: "qa_failed" }, { from: "in_progress", to: "testing", at: later(4), reason: "Corrections pushed" });
+  entry.corrections = 1;
+}
+const taught = library.filter((entry) => entry.roles.includes("developer"));
+for (const entry of runs) if (entry.role === "developer" && (since.some((mission) => mission.id === entry.missionId) || !merged.some((mission) => mission.id === entry.missionId))) entry.articles = taught.map(({ id: articleId, updatedAt }) => ({ id: articleId, version: updatedAt }));
+const seenOn = (project, number) => ({ projectSlug: project.slug, projectName: project.name, missionNumber: number, missionTitle: missions.find((entry) => entry.projectId === project.id && entry.number === number).title });
+const learning = {
+  suggestions: [{
+    id: "skill-empty", title: "Design the empty list too", reason: "Three missions came back for the same reason: a new account opened the screen and saw nothing, not even what to do first.",
+    content: "When a screen shows a list:\n1. Show what to do first when it is empty.\n2. Give the button that adds the first item.\n3. Test it with a new account.",
+    evidence: [seenOn(bill, 46), seenOn(gym, 29), seenOn(desk, 16)], createdAt: ago(20),
+  }],
+  dismissed: [], reviewedAt: ago(20),
+};
 
 function askOwner(target, project, question, context, options) {
   const decision = { id: id("decision"), projectId: project.id, missionId: target.id, kind: "clarification", question, context, options: options.map(([key, label]) => ({ id: key, label })), allowFreeText: true, status: "open", createdAt: ago(8) };
@@ -276,7 +326,7 @@ const releases = [
   release(clock, "3.2.0", "planned", []),
   release(clock, "3.1.0", "released", released(clock), { releasedAt: ago(600), approvedBy: OWNER, notes: "An audit log and a calendar feed for each employee." }),
 ];
-if (paw) releases.push(release(paw, "1.0.0", process.env.DEMO_STAGE === "released" ? "released" : "planned", missions.filter((entry) => entry.projectId === paw.id && FLOW.indexOf(entry.status) >= FLOW.indexOf("ready_for_release")).map((entry) => entry.id), process.env.DEMO_STAGE === "released" ? { releasedAt: ago(1), approvedBy: OWNER, notes: "Online booking, text reminders and payments." } : { notes: "Online booking, text reminders and payments." }));
+if (paw) releases.push(release(paw, "1.0.0", process.env.DEMO_STAGE === "released" ? "released" : process.env.DEMO_STAGE === "ready_for_release" ? "ready" : "planned", missions.filter((entry) => entry.projectId === paw.id && FLOW.indexOf(entry.status) >= FLOW.indexOf("ready_for_release")).map((entry) => entry.id), process.env.DEMO_STAGE === "released" ? { releasedAt: ago(1), approvedBy: OWNER, notes: "Online booking, text reminders and payments." } : { notes: "Online booking, text reminders and payments." }));
 for (const entry of missions) {
   const holder = releases.find((candidate) => candidate.missionIds.includes(entry.id));
   if (holder) entry.releaseId = holder.id;
@@ -386,7 +436,7 @@ const projects = [bill, gym, desk, clock, ...(paw ? [paw] : [])];
 const bySlug = (list) => Object.fromEntries(projects.map((project) => [project.id, Math.max(0, ...list.filter((entry) => entry.projectId === project.id).map((entry) => entry.number))]));
 mkdirSync(path.dirname(file), { recursive: true });
 writeFileSync(file, JSON.stringify({
-  ownerTeams: [{ ownerId: OWNER, team: Object.keys(AGENT).map(seat), updatedAt: ago(5000), revision: 1 }],
+  ownerTeams: [{ ownerId: OWNER, team: Object.keys(AGENT).map(seat), library, learning, updatedAt: ago(5000), revision: 1 }],
   expandedProjects: [{ ownerId: OWNER, projectId: (paw ?? bill).id }],
   projects,
   missionSeq: bySlug(missions), missions, runs, decisions, releases, runnerProgress, branchEvents,

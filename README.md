@@ -29,6 +29,8 @@ remembers what is waiting. Kairen takes that job.
 - **You are asked only what is yours.** Merges, releases and product choices
   wait for you in one place. Autopilot can take more of them, mission by
   mission.
+- **The team is yours to shape.** Each agent has its own model, instructions,
+  skills and knowledge, and can learn from what is sent back to it.
 - **You see what it costs.** Spending is shown by project, agent, model and
   mission.
 
@@ -41,7 +43,7 @@ remembers what is waiting. Kairen takes that job.
   <img src="docs/images/mission-light.webp" alt="A mission being built: the specification is done, the developer agent is at work, QA, review, merge and release come next.">
 </picture>
 
-### Give each role to the model you want
+### Build your own team of agents
 
 Product Owner, Designer, Developer, QA, Code Review and more: each is a seat
 filled by an agent. Claude and OpenAI models, Claude Code and Codex can work on
@@ -50,6 +52,36 @@ the same team.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/agents-dark.webp">
   <img src="docs/images/agents-light.webp" alt="The team of agents, with each one's role, model and current work.">
+</picture>
+
+Open an agent to set it up:
+
+- **Its model** and how long it thinks, for all your projects or for one.
+- **Its instructions**, in your own words.
+- **Its skills**, the ways of working it follows, and **its knowledge**, the
+  articles it reads before it answers. Write one once, give it to several
+  agents.
+
+Kairen then shows whether a skill helps: how many missions came back from QA
+or review with it, and how many before it. When the same defect keeps coming
+back, Kairen writes the skill that would have avoided it. You read it, change
+it if you want, and give it to the agent or not.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/agent-dark.webp">
+  <img src="docs/images/agent-light.webp" alt="The Developer's page: a skill suggested from three missions sent back for the same defect, and the skills it already follows, each with its effect.">
+</picture>
+
+### Let QA use the application
+
+QA reads the code of every pull request. It can also start the application, go
+through the acceptance criteria in a browser and bring back pictures of what it
+saw. You turn this on project by project, with
+[QA on Claude Code](docs/control-center/configuration.md#qa-opens-the-application).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/qa-dark.webp">
+  <img src="docs/images/qa-light.webp" alt="QA's verdict on a mission: three acceptance criteria hold, with three pictures of the booking application it opened.">
 </picture>
 
 ### Talk to Veqi
@@ -79,7 +111,7 @@ in the account menu, or read
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/project-dark.webp">
-  <img src="docs/images/project-light.webp" alt="A project's overview: a release to publish and a pull request to merge wait for the owner.">
+  <img src="docs/images/project-light.webp" alt="A project's overview: a pull request waits for the owner's approval, and the next release is ready.">
 </picture>
 
 *The projects in these pictures are invented. [`scripts/demo`](scripts/demo/seed.mjs)
@@ -129,7 +161,7 @@ Something stuck? See [Troubleshooting](docs/troubleshooting.md).
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) · [AI connection](docs/ai-connection.md) · [Kairen in Claude](docs/control-center/configuration.md#kairen-in-claude) · [Hosting for others](docs/hosting-for-others.md) · [Troubleshooting](docs/troubleshooting.md)
+- [Getting started](docs/getting-started.md) · [AI connection](docs/ai-connection.md) · [Kairen in Claude](docs/control-center/configuration.md#kairen-in-claude) · [Troubleshooting](docs/troubleshooting.md)
 - [Configuration](docs/control-center/configuration.md): every setting, the GitHub App, the runner and its security model, [beta features](docs/control-center/configuration.md#beta-features)
 - [Architecture](docs/control-center/architecture.md): domain model, agents, mission state machine
 - [Veqi](docs/veqi/architecture.md), [voice dictation](docs/voice-dictation.md), [customers](docs/control-center/customers.md), [authentication](docs/authentication.md), [models](docs/model-configuration.md)

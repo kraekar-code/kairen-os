@@ -106,6 +106,26 @@ as much as a long answer and takes a minute or two more. Without a Product
 Design seat that can draw, the Explorer answers in words only. The
 Simulation agent shows a placeholder mockup instead.
 
+**Instructions, skills and knowledge.** An agent's page (Agents, then its
+name) holds what you add to its role: instructions (4,000 characters), skills,
+which are ways of working, and knowledge articles, which are facts to rely on.
+A skill or an article is written once and given to the roles you tick; one
+agent carries 20,000 characters of them at most, sent with each of its calls.
+The Developer's go in the task written on the mission's GitHub issue, where
+whoever can read the repository can read them.
+
+Beside each one, Kairen shows its effect: how many merged missions QA or Code
+Review sent back with it, against the ones just before it. It compares from
+five merged missions on each side, and does not prove a cause: anything else
+that changed in between counts too (`agents/article-effect.ts`).
+
+**Suggested skills.** When QA or Code Review sends back the same defect on two
+missions or more, the Product Owner's model writes a skill for the Developer
+that would have avoided it. Kairen looks after a merge, once three more
+missions were sent back, or when you press **Look for repeated defects**. A
+suggestion changes nothing until you give it to the agent
+(`skill-learning.ts`).
+
 **Design skills.** Product Design also follows the project's own UI
 guidance written as Claude Code skills: each `.claude/skills/<name>/SKILL.md`
 on the default branch whose name holds a `design`, `ui` or `ux` word
