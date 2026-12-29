@@ -12,7 +12,7 @@ import { escalationModel, isUnusableAnswer } from "../escalation";
 import { withSeatInstructions } from "../seat-instructions";
 import { AUDIT_SCHEMA, auditPrompt, CISO_SYSTEM, DPO_SYSTEM, parseAudit } from "./audits";
 import { BACKLOG_ASSESS_SCHEMA, BACKLOG_ASSESS_SYSTEM, BACKLOG_GROOM_SCHEMA, BACKLOG_GROOM_SYSTEM, backlogAssessPrompt, backlogGroomPrompt, parseBacklogAssess, parseBacklogGroom } from "./backlog";
-import { BUSINESS_COACH_SCHEMA, BUSINESS_COACH_SYSTEM, businessCoachPrompt, FRICTION_REVIEW_SCHEMA, FRICTION_REVIEW_SYSTEM, frictionReviewPrompt, LAUNCH_QUESTION_SCHEMA, LAUNCH_QUESTION_SYSTEM, launchQuestionPrompt, parseBusinessCoach, parseFrictionReview } from "./business";
+import { BUSINESS_COACH_SCHEMA, BUSINESS_COACH_SYSTEM, businessCoachPrompt, FRICTION_REVIEW_SCHEMA, FRICTION_REVIEW_SYSTEM, frictionReviewPrompt, LAUNCH_QUESTION_SCHEMA, LAUNCH_QUESTION_SYSTEM, launchQuestionPrompt, parseBusinessCoach, parseFrictionReview, parseSkillSuggestions, SKILL_SUGGESTION_SCHEMA, SKILL_SUGGESTION_SYSTEM, skillSuggestionPrompt } from "./business";
 import { COORDINATION_SCHEMA, coordinationPrompt, COORDINATOR_SYSTEM, parseCoordination } from "./coordinator";
 import { DOCUMENTATION_REVIEW_SCHEMA, DOCUMENTATION_REVIEW_SYSTEM, documentationReviewPrompt, parseDocumentationReview } from "./documentation-review";
 import { answerSchema, briefSections, conversationSection, directionSection, dossierSection, EXPLORER_ANALYSIS_RULE, EXPLORER_EMPTY_ANSWER_RETRY, EXPLORER_FALLBACK_SOURCES, EXPLORER_MAX_FILES, EXPLORER_MAX_IMPORTS, EXPLORER_MAX_SOURCES, EXPLORER_MOCKUP_SYSTEM, EXPLORER_MOCKUP_TIMEOUT_MS, EXPLORER_MORE_FILES_SYSTEM, EXPLORER_PARTIAL_LAYOUT, EXPLORER_RESEARCH_SYSTEM, EXPLORER_RESEARCH_TIMEOUT_MS, EXPLORER_SYSTEM, EXPLORER_UNBLOCK_RULE, EXPLORER_WEB_SEARCHES, explorerPlanSystem, IDEA_SUMMARY_SCHEMA, IDEA_SUMMARY_SYSTEM, imagesSection, latestMockup, MARATHON_BRIEF_SCHEMA, MARATHON_BRIEF_SYSTEM, MARATHON_CHALLENGE_SYSTEM, MARATHON_OUTPUT_TOKENS, MARATHON_REVISION_SYSTEM, MISSION_DRAFT_SCHEMA, MISSION_DRAFT_SYSTEM, missionsSection, MOCKUP_SCHEMA, MORE_FILES_SCHEMA, MVP_PLAN_OUTPUT_TOKENS, MVP_PLAN_SCHEMA, MVP_PLAN_SYSTEM, parseMvpPlan, parsePlan, planSchema, previousMockupSection, rejectsImages, repositoryFilesSection, researchSection, type WebResearch } from "./explorer";
@@ -556,6 +556,17 @@ export function createLanguageModelProvider(gateway: ModelGateway, options: Lang
           system: FRICTION_REVIEW_SYSTEM,
           user: frictionReviewPrompt(input),
           response: { name: "friction_review", schema: FRICTION_REVIEW_SCHEMA, validate: parseFrictionReview },
+          maxOutputTokens: Math.max(options.maxOutputTokens ?? 0, 4000),
+          withoutDocuments: true,
+        })
+      ).output,
+
+    suggestSkills: async (context, input) =>
+      (
+        await invoke(context, {
+          system: SKILL_SUGGESTION_SYSTEM,
+          user: skillSuggestionPrompt(input),
+          response: { name: "skill_suggestions", schema: SKILL_SUGGESTION_SCHEMA, validate: parseSkillSuggestions },
           maxOutputTokens: Math.max(options.maxOutputTokens ?? 0, 4000),
           withoutDocuments: true,
         })

@@ -9,7 +9,6 @@ import { createTurnRegistry, KAIREN_IDENTITY_PROVIDER } from "@/veqi/kairen/conn
 import { AiConnections } from "./ai-connections";
 import { attachmentPathname, verifyAttachments } from "./domain/attachments";
 import { ACCESS_TTL_MS, RepositoryAccess } from "./github/access";
-import { finishGitHubConnect, startGitHubConnect } from "./github/connect";
 import { handleGithubWebhook } from "./github/webhook";
 import { isPushServiceUrl } from "./push";
 import { createControlPlane } from "./runtime";
@@ -33,8 +32,8 @@ const HOSTED = environment({
   KAIREN_GITHUB_APP_CLIENT_ID: "Iv1.app",
   KAIREN_GITHUB_APP_CLIENT_SECRET: "app-secret",
 });
-const ADA = "google_ada";
-const BOB = "google_bob";
+const ADA = "github_ada";
+const BOB = "github_bob";
 const quiet = { log() {} };
 
 interface Sent {
@@ -84,7 +83,7 @@ test("each account's calls carry its own key; without one, or without an owner, 
   await call(BOB);
   assert.ok(sent.length > 0 && sent.every(({ authorization }) => authorization.includes("sk-bob-1234567890")));
   sent.length = 0;
-  assert.deepEqual([await call("google_eve"), await call()], ["model_not_configured", "model_not_configured"]);
+  assert.deepEqual([await call("github_eve"), await call()], ["model_not_configured", "model_not_configured"]);
   assert.deepEqual(sent, []);
 
   await plane.connections.of(ADA).removeKey("anthropic");
@@ -153,7 +152,7 @@ test("a project only opens a repository its owner can write to, with a token of 
   const { service, orchestrator } = createControlPlane({ store, env: HOSTED, fetchImpl, logger: quiet });
   const create = (ownerId: string, repository: string, slug: string) => service.createProject(ownerId, { ...project, slug, repository });
 
-  await assert.rejects(create(ADA, "ada/notes", "early"), /Connect your GitHub account first/);
+  await assert.rejects(create(ADA, "ada/notes", "early"), /sign in again with GitHub/);
   await store.saveGitHubIdentity(ADA, { id: 1, login: "ada", connectedAt: "" });
   await store.saveGitHubIdentity(BOB, { id: 2, login: "bob", connectedAt: "" });
   sent.length = 0;
@@ -185,7 +184,7 @@ test("Kairen creates no repository for a client: an existing one is linked, a mi
   assert.ok(!sent.some(({ method, url }) => method === "POST" && /\/(user|orgs\/[^/]+)\/repos$/.test(url)));
 });
 
-test("access lost on GitHub ends within minutes, a login taken over by someone else is refused, and disconnecting ends it at once", async () => {
+test("access lost on GitHub ends within minutes, a login taken over by someone else is refused, and an erased account opens nothing", async () => {
   const store = new MemoryControlStore();
   const { fetchImpl, writers } = world({ "ada@ada/notes": { id: 1, permission: "write" } });
   let now = 0;
@@ -201,8 +200,8 @@ test("access lost on GitHub ends within minutes, a login taken over by someone e
   assert.match((await access.refusal(ADA, repository, { fresh: true }))!, /must be able to write/);
   writers["ada@ada/notes"].id = 1;
   assert.equal(await access.refusal(ADA, repository, { fresh: true }), undefined);
-  await store.deleteGitHubIdentity(ADA);
-  await assert.rejects(access.credentialsFor(ADA)!.token(repository), /Connect your GitHub account first/);
+  await store.deleteOwner(ADA);
+  await assert.rejects(access.credentialsFor(ADA)!.token(repository), /sign in again with GitHub/);
   await store.saveGitHubIdentity(ADA, { id: 1, login: "ada", connectedAt: "" });
   for (const name of ["..", "."]) assert.match((await access.refusal(ADA, { owner: "ada", name }, { fresh: true }))!, /cannot open/);
 });
@@ -216,30 +215,6 @@ test("a repository's deliveries reach only the projects whose owner may read it"
     { secret: "s", store: { findProjectsByRepository: async () => named as never, appendBranchEvents: async (events) => void stored.push(...events.map((event) => event.projectId)) }, allowed: async (project) => project.ownerId === ADA },
   );
   assert.deepEqual([await response.json(), stored], [{ stored: 1 }, ["p-ada"]]);
-});
-
-test("connecting GitHub: only the same account in the same browser finishes it, and the token is revoked, never returned", async () => {
-  const config = { clientId: "Iv1.app", clientSecret: "app-secret", authSecret: "a-server-secret" };
-  const redirectUri = "https://kairen.example/api/github/callback";
-  const { url, verifier } = startGitHubConnect(config, ADA, redirectUri, 0);
-  const state = new URL(url).searchParams.get("state")!;
-  assert.ok(!url.includes(verifier) && !url.includes("app-secret"));
-  const calls: string[] = [];
-  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
-    calls.push(`${init?.method ?? "GET"} ${String(input)}`);
-    if (String(input).endsWith("/access_token")) return Response.json({ access_token: "ghu_ada", refresh_token: "ghr_ada" });
-    if (String(input).endsWith("/user")) return Response.json({ id: 1, login: "ada" });
-    return new Response(null, { status: 204 });
-  }) as typeof fetch;
-  const finish = (change: { ownerId?: string; verifier?: string; state?: string; now?: number; error?: string } = {}) =>
-    finishGitHubConnect(config, { ownerId: change.ownerId ?? ADA, verifier: "verifier" in change ? change.verifier : verifier, redirectUri, params: new URLSearchParams({ state: change.state ?? state, ...(change.error ? { error: change.error } : { code: "c" }) }) }, { fetchImpl, now: change.now ?? 1 });
-
-  for (const wrong of [{ ownerId: BOB }, { verifier: undefined }, { verifier: "another-browser" }, { state: "v1.forged" }, { now: 11 * 60_000 }]) assert.deepEqual(await finish(wrong), { ok: false, notice: "failed", reason: "state" }, JSON.stringify(wrong));
-  assert.deepEqual(await finish({ error: "access_denied" }), { ok: false, notice: "denied", reason: "denied" });
-  assert.deepEqual(calls, []);
-  const done = await finish();
-  assert.deepEqual(done, { ok: true, identity: { id: 1, login: "ada", connectedAt: "1970-01-01T00:00:00.001Z" } });
-  assert.equal(calls.at(-1), "DELETE https://api.github.com/applications/Iv1.app/token");
 });
 
 test("a file belongs to the account that uploaded it: another one can neither attach it nor delete it", async () => {

@@ -1,6 +1,6 @@
 # Kairen authentication
 
-Kairen uses Auth.js / NextAuth with Google OAuth. Every page except `/login` requires an authenticated, allowlisted Google account: the control center (dashboard and projects) and the mobile app (`/m`).
+Kairen uses Auth.js / NextAuth with Google OAuth. A Kairen that hosts [people who each have their own account](hosting-for-others.md) signs them in with GitHub instead, and nothing about Google below applies to it. Every page except `/login` requires an authenticated, allowed Google account: the control center (dashboard and projects) and the mobile app (`/m`).
 
 ## Environment variables
 
@@ -13,7 +13,9 @@ AUTH_SECRET=<long random secret>
 KAIREN_ALLOWED_EMAILS=first@example.com,second@example.com
 ```
 
-`KAIREN_ALLOWED_EMAILS` is required for the MVP and fails closed when empty. Email matching is normalized and case-insensitive.
+`KAIREN_ALLOWED_EMAILS` is required and fails closed when empty. Email matching is normalized and case-insensitive.
+
+On Vercel, Kairen finds its own address. Elsewhere, set `AUTH_URL` (or its former name `NEXTAUTH_URL`) to it.
 
 Generate a strong Auth.js secret with a cryptographically secure secret generator (Auth.js also provides `npx auth secret` when the package is installed).
 
@@ -40,7 +42,7 @@ Google requires exact redirect URIs. For a Vercel preview deployment, either use
 ```text
 /                         protected control-center dashboard
 /projects/*               protected projects, missions, merge queue, releases
-/login                    Google authentication entry
+/login                    sign-in page
 /api/auth/*               Auth.js endpoints
 /m, /m/*                  protected mobile app (Kairen Pocket)
 ```
@@ -49,7 +51,7 @@ Unauthenticated page requests are redirected to `/login` with a sanitized `callb
 
 ## Ownership
 
-Project ownership is derived server-side from the Google account's provider identifier stored in the Auth.js JWT session (`google_<providerAccountId>`). Browser request bodies and query parameters are never trusted for owner identity.
+Project ownership is derived server-side from the Google account's provider identifier stored in the Auth.js JWT session (`google_<providerAccountId>`), or from the GitHub account's number (`github_<id>`) where people sign in with GitHub. Browser request bodies and query parameters are never trusted for owner identity.
 
 ## Sign-out
 
@@ -59,6 +61,6 @@ The control center's sidebar shows the current user and a `Sign out` action. Sig
 
 - OAuth state/nonce/PKCE and CSRF protections are handled by Auth.js, not custom code.
 - Auth.js is pinned to `next-auth@5.0.0-beta.32`, the security-fixed v5 release used with Next.js 16.
-- Protected checks require a concrete `session.user.id` and an email that is still present in `KAIREN_ALLOWED_EMAILS`; configuration errors fail closed.
+- Protected checks require a concrete `session.user.id` and an email that is still present in `KAIREN_ALLOWED_EMAILS`; with GitHub sign-in, a username of `KAIREN_HOSTS` or an invitation that is still there, for that same GitHub account. Configuration errors fail closed.
 - `callbackUrl` is restricted to in-app paths (`/`, `/projects/…`, `/m/…`), preventing open redirects.
 - Provider secrets and Auth.js session tokens are never written to stored records.

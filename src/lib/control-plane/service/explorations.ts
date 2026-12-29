@@ -244,6 +244,15 @@ export abstract class ExplorationService extends GrowthService {
     return outcome;
   }
 
+  /** A screenshot QA took of the application (`POST /api/runner/verdict/screenshots`). */
+  async recordVerdictScreenshot(
+    token: string | undefined,
+    shot: { missionId: string; dispatchId: string; name: string; bytes: Uint8Array },
+    store: (name: string, bytes: Uint8Array, contentType: string) => Promise<string>,
+  ): Promise<"accepted" | "invalid" | "unauthorized" | "gone"> {
+    return this.orchestrator.recordVerdictScreenshot(token, shot, store);
+  }
+
   /** A deep analysis's report, or why there is none, posted by Kairen's runner (`POST /api/runner/analysis`). */
   async recordAnalysisReport(token: string | undefined, body: unknown, options: { defer?: (task: () => Promise<void>) => void } = {}): Promise<"accepted" | "invalid" | "unauthorized" | "gone"> {
     let report;

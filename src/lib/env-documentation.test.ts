@@ -17,8 +17,8 @@ function files(folder: string, keep: (file: string) => boolean): string[] {
 
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
-/** What the platform or the tools set, never the person who deploys Kairen. */
-const PLATFORM = /^(?:NODE_ENV|PORT|CI|VERCEL|VERCEL_\w+|NEXT_\w+)$/;
+/** What the platform, the tools or a workflow Kairen writes (BILLING) set, never the person who deploys Kairen. */
+const PLATFORM = /^(?:NODE_ENV|PORT|CI|BILLING|VERCEL|VERCEL_\w+|NEXT_\w+)$/;
 
 /** Extensions document their own variables, and are not in the public copy. */
 const source = files("src", (file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.startsWith("src/extensions/")).map(read).join("\n");

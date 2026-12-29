@@ -29,7 +29,7 @@ export interface ExplorationDeskOptions {
    * (its HTML source, which the developer opens like any attachment).
    * Without it (no Blob store), a mission carries no mockup.
    */
-  publishMockup?: (mockup: ExplorationMockup) => Promise<MissionAttachment>;
+  publishMockup?: (mockup: ExplorationMockup, ownerId: string) => Promise<MissionAttachment>;
   /** Removes files published for a mission that was then not created. */
   discardAttachments?: (urls: readonly string[]) => Promise<void>;
   /**

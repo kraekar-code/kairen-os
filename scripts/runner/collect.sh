@@ -21,6 +21,24 @@ if analysis_mode; then
   [ -f "$CLAUDE_JSON" ] || fail "Claude Code left no result to report."
   head -c 1000000 "$CLAUDE_JSON" > "$RESULT_JSON"
   printf 'Kept the report (%s bytes of result) for the report job.\n' "$(wc -c < "$RESULT_JSON" | tr -d ' ')"
+  # QA's screenshots: regular files only (never a link out of the checkout), named plainly, few and small.
+  if live_mode && [ -d "$SCREENSHOTS_DIR" ] && [ ! -L "$SCREENSHOTS_DIR" ]; then
+    mkdir -p "$RESULT_SCREENSHOTS"
+    kept=0
+    for shot in "$SCREENSHOTS_DIR"/*; do
+      name=$(basename "$shot")
+      [ "$kept" -lt "$MAX_SCREENSHOTS" ] || break
+      [ -f "$shot" ] && [ ! -L "$shot" ] && [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.(png|jpg|jpeg)$ ]] || continue
+      size=$(wc -c < "$shot" | tr -d ' ')
+      if [ "$size" -eq 0 ] || [ "$size" -gt "$MAX_SCREENSHOT_BYTES" ]; then
+        annotate notice "The screenshot $name is left out: $size bytes, at most $MAX_SCREENSHOT_BYTES."
+        continue
+      fi
+      cp "$shot" "$RESULT_SCREENSHOTS/$name"
+      kept=$((kept + 1))
+    done
+    printf 'Kept %s screenshot(s).\n' "$kept"
+  fi
   exit 0
 fi
 branch=$KAIREN_BRANCH

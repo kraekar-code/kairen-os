@@ -56,6 +56,7 @@ export async function updateProjectAction(slug: string, _previous: ActionState, 
       releasePolicy: (text(form, "releasePolicy") || undefined) as ProjectSettingsInput["releasePolicy"],
       patchReleaseCadence: (text(form, "patchReleaseCadence") || undefined) as ProjectSettingsInput["patchReleaseCadence"],
       // A form that does not show the field keeps the setting.
+      qaOpensApp: form.has("qaOpensApp") ? text(form, "qaOpensApp") === "on" : undefined,
       repairBaseAutomatically: form.has("repairBaseAutomatically") ? text(form, "repairBaseAutomatically") === "on" : undefined,
       revertDelayMinutes: text(form, "revertDelayMinutes") ? Number(text(form, "revertDelayMinutes")) : undefined,
       // The revision the page was loaded at: a save after someone else's is refused.
@@ -177,6 +178,80 @@ export async function updateSeatInstructionsAction(role: AgentRole, _previous: A
   }
   refresh();
   return { ok: true, message: "Instructions saved" };
+}
+
+/** A skill or a knowledge article, added or replaced from an agent's page. It applies from each agent's next call: nothing is restarted. */
+export async function saveArticleAction(_previous: ActionState, form: FormData): Promise<ActionState> {
+  const owner = await ownerId();
+  try {
+    const input = { id: text(form, "id") || undefined, kind: text(form, "kind"), title: text(form, "title"), content: text(form, "content"), roles: form.getAll("roles").map(String) };
+    await getControlPlane().service.saveArticle(owner, input, parseTeamRevision(form.get("revision")), text(form, "suggestion") || undefined);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: "Saved" };
+}
+
+/** Reads what QA and review sent back, and suggests skills for the Developer. */
+export async function suggestSkillsAction(): Promise<ActionState> {
+  const owner = await ownerId();
+  let added: number;
+  try {
+    added = await getControlPlane().service.suggestSkills(owner);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: added ? `${added} ${added === 1 ? "skill" : "skills"} suggested` : "No repeated defect found" };
+}
+
+/** Adds a suggested skill to the Developer as it was written. */
+export async function addSuggestedSkillAction(id: string, revision: number): Promise<ActionState> {
+  const owner = await ownerId();
+  try {
+    await getControlPlane().service.addSuggestedSkill(owner, id, revision);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: "Added" };
+}
+
+/** Drops a suggested skill for good. */
+export async function dismissSuggestedSkillAction(id: string, revision: number): Promise<ActionState> {
+  const owner = await ownerId();
+  try {
+    await getControlPlane().service.dismissSuggestedSkill(owner, id, revision);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: "Dismissed" };
+}
+
+/** Gives an article of the library to an agent, or takes it away from it alone. */
+export async function setArticleRoleAction(id: string, role: AgentRole, given: boolean, revision: number): Promise<ActionState> {
+  const owner = await ownerId();
+  try {
+    await getControlPlane().service.setArticleRole(owner, id, role, given, revision);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: given ? "Turned on" : "Turned off" };
+}
+
+/** Deletes an article for every agent it was given to. */
+export async function deleteArticleAction(id: string, revision: number): Promise<ActionState> {
+  const owner = await ownerId();
+  try {
+    await getControlPlane().service.deleteArticle(owner, id, revision);
+  } catch (error) {
+    return failure(error);
+  }
+  refresh();
+  return { ok: true, message: "Deleted" };
 }
 
 /** One seat's agent, model and effort, from its agent page: the other seats stay as they are. */

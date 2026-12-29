@@ -524,7 +524,7 @@ test("completion hook: an analysis the process never ran stays pending and runs 
   const current = (await harness.store.getMissionByNumber(project.id, number))!;
   await harness.store.saveRun(run({ role: "qa", projectId: project.id, missionId: current.id, startedAt: at(1), model: "claude-opus-5-5", usage: usage(6, { inputTokens: 1_000_000, outputTokens: 100_000 }) }));
   await harness.service.executeMerge(OWNER, project.slug, current.id);
-  assert.equal(dropped.length, 1);
+  assert.equal(dropped.length, 2, "the analysis, and the look for repeated defects (skill-learning.ts)");
   assert.equal((await harness.store.getRecommendationJob(current.id))?.status, "pending");
 
   // Within the grace period the background run still has, reconciliation leaves it alone.
@@ -607,7 +607,7 @@ test("scheduled processor: a lost analysis is recovered without the project adva
   const current = (await harness.store.getMissionByNumber(project.id, number))!;
   await harness.store.saveRun(run({ role: "qa", projectId: project.id, missionId: current.id, startedAt: at(1), model: "claude-opus-5-5", usage: usage(6, { inputTokens: 1_000_000, outputTokens: 100_000 }) }));
   await harness.service.executeMerge(OWNER, project.slug, current.id);
-  assert.equal(dropped.length, 1);
+  assert.equal(dropped.length, 2, "the analysis, and the look for repeated defects (skill-learning.ts)");
 
   // Only the scheduled call from here on: the project never advances again.
   const secret = "cron-secret-for-tests";

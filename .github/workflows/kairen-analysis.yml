@@ -9,7 +9,10 @@
 #             dispatch, fetches the task from Kairen, packs the base branch, or a diagnosis's pull request head beside it (artifact kairen-handover)
 #   claude    the Claude credential only, GITHUB_TOKEN without scopes: Claude Code on a checkout of
 #             that bundle, allowed to read only, then its result kept (artifact kairen-result);
-#             the project's dependencies are not installed, so none of its code runs
+#             the project's dependencies are not installed, so none of its code runs. Except when QA
+#             opens the application (input live, a project's setting in Kairen): the job then installs
+#             the project and a browser, and its code runs beside the Claude credential, as in the
+#             developer runner, with no GitHub access either
 #   report    no secret at all: posts the report, or why there is none, to Kairen
 # No job can write to the project's repository: an analysis delivers nothing there.
 #
@@ -75,6 +78,12 @@ on:
         description: The pull request's head Kairen diagnosed, a full commit sha (optional, with pull_request)
         required: false
         type: string
+      # Sent only by a project whose QA opens the application: absent on every other dispatch, so
+      # that Kairen still starts a workflow that predates it.
+      live:
+        description: QA starts the application and uses it in a browser — true or false (optional, with pull_request; empty = reads only)
+        required: false
+        type: string
       # Kairen sends it only when the primary runner holds its KAIREN_RUNNER_PRIMARY_RUNS: absent on
       # every other dispatch, so that Kairen still starts a workflow that predates it. Only the exact
       # value "overflow" changes anything, and the label itself always comes from the variables.
@@ -109,6 +118,7 @@ env:
   # A diagnosis's pull request and head; never KAIREN_PULL_REQUEST, which is a mission's round.
   KAIREN_ANALYSIS_PR: ${{ inputs.pull_request }}
   KAIREN_ANALYSIS_HEAD_SHA: ${{ inputs.head_sha }}
+  KAIREN_LIVE: ${{ inputs.live }}
   # Where Claude Code writes its complete report (ANALYSIS_REPORT_FILE in src/lib/control-plane/analyses.ts).
   KAIREN_REPORT_FILE: /tmp/kairen-analysis-report.md
 
@@ -262,6 +272,31 @@ jobs:
 
       - name: Check out the base branch
         run: bash "$RUNNER_TEMP/kairen-handover/runner/checkout.sh"
+
+      # QA opening the application: a browser first, before any code of the project runs here.
+      - name: Install a browser
+        if: inputs.live == 'true'
+        timeout-minutes: 10
+        continue-on-error: true
+        run: bash "$RUNNER_TEMP/kairen-handover/runner/browser.sh"
+
+      # Read from the developer runner's cache, never saved here: a pull request's code runs in this job.
+      - name: Restore the dependencies' cache
+        if: inputs.live == 'true' && hashFiles('work/package-lock.json', 'work/npm-shrinkwrap.json', 'work/pnpm-lock.yaml', 'work/yarn.lock') != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/yarn
+            ~/.yarn/berry/cache
+            ~/.local/share/pnpm/store
+          key: kairen-dependencies-${{ runner.os }}-node22-${{ inputs.repository }}-${{ hashFiles('work/package-lock.json', 'work/npm-shrinkwrap.json', 'work/pnpm-lock.yaml', 'work/yarn.lock') }}
+
+      - name: Install the dependencies
+        if: inputs.live == 'true'
+        timeout-minutes: 15
+        continue-on-error: true
+        run: bash "$RUNNER_TEMP/kairen-handover/runner/install.sh"
 
       # The Claude credential only, in this step only.
       - name: Claude Code

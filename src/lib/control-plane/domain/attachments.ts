@@ -194,7 +194,8 @@ export function attachmentPathname(filename: string, folder?: string): string {
   return `${attachmentFolder(folder)}${base || "file"}${extension ? `.${extension}` : ""}`;
 }
 
-function attachmentFolder(folder: string | undefined): string {
+/** Where the files of an account with its own `folder` are; the shared place otherwise. */
+export function attachmentFolder(folder: string | undefined): string {
   return folder ? `${ATTACHMENT_PREFIX}${folder}/` : ATTACHMENT_PREFIX;
 }
 

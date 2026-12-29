@@ -70,6 +70,14 @@ export class AgentRuntime {
     return other ? { ...assignment, agentId: other, model: undefined } : assignment;
   }
 
+  /** The seats the owner's work really takes, for the screens: `planSeat` and `liveSeat` applied to the saved team, each with the agents it is read against. */
+  runningSeats(ownerId: string, team: TeamAssignment[]): Array<{ seat: TeamAssignment; agents: AvailableAgent[] }> {
+    const { plan } = this.environmentFor(ownerId);
+    const agents = this.agents(ownerId);
+    const live = this.liveAgents(ownerId);
+    return teamWithDefaults(team, agents).map((seat) => (seat.role === "assistant" ? { seat: this.liveSeat(seat, live, plan), agents: live } : { seat: this.planSeat(seat, agents, plan), agents }));
+  }
+
   /**
    * A project-less conversation (an idea session) passes the owner's team and
    * no repository. `live`: work done for Veqi while it answers, which runs on

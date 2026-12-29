@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultCommunicationPreferences, validateCommunicationPreferences } from "./agents/communication-preferences";
+import { defaultCommunicationPreferences, savedCommunicationPreferences, validateCommunicationPreferences } from "./agents/communication-preferences";
 import { ValidationError } from "./service";
 import { RevisionConflictError } from "./store/store";
 import { createHarness as baseHarness, OWNER, simulationTeam } from "./test-harness";
@@ -18,11 +18,10 @@ const PHONE = "+33612345678";
 
 const input = (overrides: Record<string, unknown> = {}) => ({
   number: PHONE,
-  channels: { whatsapp: true, sms: true, phone: false },
-  priorityChannels: { critical: "phone", important: "whatsapp", normal: "app" },
+  channels: { whatsapp: true, sms: false },
+  priorityChannels: { critical: "sms", important: "whatsapp", normal: "app" },
   workingHours: { start: "09:00", end: "18:00", timezone: "Europe/Paris" },
   doNotDisturb: true,
-  proactiveCalls: true,
   ...overrides,
 });
 
@@ -32,24 +31,30 @@ async function harnessWithVeqi() {
   return harness;
 }
 
-test("the defaults have every channel and proactive calls off", () => {
+test("the defaults have every channel off", () => {
   const defaults = defaultCommunicationPreferences();
-  assert.deepEqual(defaults.channels, { whatsapp: false, sms: false, phone: false });
-  assert.equal(defaults.proactiveCalls, false);
+  assert.deepEqual(defaults.channels, { whatsapp: false, sms: false });
   assert.deepEqual(Object.values(defaults.priorityChannels), ["app", "app", "app"]);
 });
 
 test("a verified number keeps enabled channels, and a priority on a disabled channel falls back to the Kairen app", () => {
   const saved = validateCommunicationPreferences(input(), true);
-  assert.deepEqual(saved.channels, { whatsapp: true, sms: true, phone: false });
+  assert.deepEqual(saved.channels, { whatsapp: true, sms: false });
   assert.deepEqual(saved.priorityChannels, { critical: "app", important: "whatsapp", normal: "app" });
-  assert.equal(saved.proactiveCalls, true);
+});
+
+test("settings saved while Veqi could phone still read: Phone goes to WhatsApp, else SMS, else the app", () => {
+  const saved = (whatsapp: boolean, sms: boolean) =>
+    savedCommunicationPreferences({ ...input(), channels: { whatsapp, sms, phone: true }, priorityChannels: { critical: "phone", important: "sms", normal: "app" }, proactiveCalls: true } as never);
+  assert.deepEqual(saved(true, true), { ...input(), channels: { whatsapp: true, sms: true }, priorityChannels: { critical: "whatsapp", important: "sms", normal: "app" } });
+  assert.deepEqual([saved(false, true).priorityChannels.critical, saved(false, false).priorityChannels.critical], ["sms", "app"]);
+  assert.deepEqual(savedCommunicationPreferences(undefined), defaultCommunicationPreferences());
 });
 
 test("without a verified number no channel is enabled", () => {
   const saved = validateCommunicationPreferences(input({ number: "+33 6 12 34 56 78" }), false);
   assert.equal(saved.number, PHONE);
-  assert.deepEqual(saved.channels, { whatsapp: false, sms: false, phone: false });
+  assert.deepEqual(saved.channels, { whatsapp: false, sms: false });
   assert.deepEqual(Object.values(saved.priorityChannels), ["app", "app", "app"]);
 });
 
@@ -74,13 +79,13 @@ test("the service saves the settings on Veqi's seat at the team revision, and re
   const harness = await harnessWithVeqi();
   const before = await harness.service.communicationSettings(OWNER);
   assert.equal(before.numberStatus, "not_connected");
-  assert.equal(before.preferences.proactiveCalls, false);
+  assert.equal(before.preferences.doNotDisturb, false);
 
   // Connecting a number: pending until it is proven on WhatsApp, channels stay off.
   await harness.service.updateCommunication(OWNER, input(), before.revision);
   const pending = await harness.service.communicationSettings(OWNER);
   assert.equal(pending.numberStatus, "pending");
-  assert.deepEqual(pending.preferences.channels, { whatsapp: false, sms: false, phone: false });
+  assert.deepEqual(pending.preferences.channels, { whatsapp: false, sms: false });
 
   await harness.store.saveChannelNumber({ channel: "whatsapp", address: PHONE, ownerId: OWNER, verifiedAt: "2026-10-01T00:00:00.000Z" });
   await harness.service.updateCommunication(OWNER, input(), pending.revision);
@@ -93,17 +98,17 @@ test("the service saves the settings on Veqi's seat at the team revision, and re
   const changed = await harness.service.communicationSettings(OWNER);
   assert.equal(changed.preferences.number, "+14155550123");
   assert.equal(changed.numberStatus, "pending");
-  assert.deepEqual(changed.preferences.channels, { whatsapp: false, sms: false, phone: false });
-  assert.equal(changed.preferences.proactiveCalls, true, "the other settings are kept");
+  assert.deepEqual(changed.preferences.channels, { whatsapp: false, sms: false });
+  assert.equal(changed.preferences.doNotDisturb, true, "the other settings are kept");
 });
 
 test("a stale revision is refused, and an invalid save stores nothing", async () => {
   const harness = await harnessWithVeqi();
   const { revision } = await harness.service.communicationSettings(OWNER);
   await harness.service.updateCommunication(OWNER, input(), revision);
-  await assert.rejects(harness.service.updateCommunication(OWNER, input({ proactiveCalls: false }), revision), RevisionConflictError);
+  await assert.rejects(harness.service.updateCommunication(OWNER, input({ doNotDisturb: false }), revision), RevisionConflictError);
   const current = await harness.service.communicationSettings(OWNER);
   await assert.rejects(harness.service.updateCommunication(OWNER, input({ number: "nope" }), current.revision), ValidationError);
   assert.equal((await harness.service.communicationSettings(OWNER)).revision, current.revision);
-  assert.equal(current.preferences.proactiveCalls, true);
+  assert.equal(current.preferences.doNotDisturb, true);
 });

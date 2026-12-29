@@ -4,7 +4,8 @@ import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { directUploadResponse, isDirectUpload } from "@/lib/attachments/direct-upload";
 import { AuthenticationRequiredError } from "@/lib/auth/access";
 import { requireAuthenticatedIdentity } from "@/lib/auth/server";
-import { attachmentsEnabled } from "@/lib/attachments/blob";
+import { accountLimits } from "@/lib/account-limits";
+import { attachmentsEnabled, uploadedBytes } from "@/lib/attachments/blob";
 import { uploadFolder } from "@/lib/attachments/folder";
 import { uploadAuth } from "@/lib/attachments/upload-auth";
 import { isAttachmentPathname, MAX_ATTACHMENT_BYTES, UPLOAD_CONTENT_TYPES } from "@/lib/control-plane/domain/attachments";
@@ -24,9 +25,14 @@ export async function POST(request: Request) {
   const auth = uploadAuth(request.headers.get("authorization"), deploymentEnvironment());
   if (auth === "denied") return Response.json({ error: "Invalid API token" }, { status: 401 });
   let folder: string | undefined;
+  let room = Number.POSITIVE_INFINITY;
   if (auth === "session") {
     try {
-      folder = uploadFolder((await requireAuthenticatedIdentity()).id);
+      const { id } = await requireAuthenticatedIdentity();
+      folder = uploadFolder(id);
+      const limits = accountLimits();
+      if (limits) room = limits.storageMb * 1024 * 1024 - (await uploadedBytes(id));
+      if (limits && room <= 0) return Response.json({ error: `Your files take ${limits.storageMb} MB, the most an account can store here. Ask the person who runs this Kairen for more room` }, { status: 413 });
     } catch (error) {
       if (error instanceof AuthenticationRequiredError) return Response.json({ error: "Sign in to attach files" }, { status: 401 });
       throw error;
@@ -55,7 +61,7 @@ export async function POST(request: Request) {
         return {
           // A mission's and a Veqi Focus conversation's types; each re-checks its own when it keeps a file.
           allowedContentTypes: [...UPLOAD_CONTENT_TYPES],
-          maximumSizeInBytes: MAX_ATTACHMENT_BYTES,
+          maximumSizeInBytes: Math.min(MAX_ATTACHMENT_BYTES, room),
           addRandomSuffix: true,
           validUntil: Date.now() + 10 * 60 * 1000,
         };

@@ -158,80 +158,11 @@ export async function createLiveSession(options: {
   return answer;
 }
 
-/**
- * A phone call's live session (`channels/voice-bridge.ts`): no WebRTC peer,
- * the server itself streams the call's audio over a WebSocket, in the
- * telephone's own encoding (G.711 µ-law, 8 kHz), so frames pass through
- * untouched both ways.
- */
-export const TELEPHONY_AUDIO_FORMAT = "g711_ulaw";
-
-/** The event that carries one frame of the caller's audio (base64) to the session. */
-export const LIVE_INPUT_AUDIO_EVENT = "session.input_audio.append";
-
-export function liveTelephonySessionRequest(config: LiveVoiceConfiguration, instructions: string = LIVE_VOICE_INSTRUCTIONS): Record<string, unknown> {
-  return {
-    session: {
-      model: config.model,
-      instructions,
-      audio: { input: { format: TELEPHONY_AUDIO_FORMAT }, output: { voice: config.voice, format: TELEPHONY_AUDIO_FORMAT } },
-      delegation: { type: "client" },
-    },
-    transport: { type: "websocket" },
-  };
-}
-
-/** Where the server connects to a telephony session, and with which credential (the session's own, else the API key). */
-export interface LiveSocketSession {
-  url: string;
-  token?: string;
-}
-
-/** The session's WebSocket address and credential, wherever this release puts them. */
-export function liveSocketOf(payload: unknown): LiveSocketSession | undefined {
-  const shape = (payload ?? {}) as { transport?: { url?: unknown; token?: unknown } | null; url?: unknown; client_secret?: { value?: unknown } | null };
-  const url = shape.transport?.url ?? shape.url;
-  if (typeof url !== "string" || !/^wss?:\/\//.test(url)) return undefined;
-  const token = shape.transport?.token ?? shape.client_secret?.value;
-  return { url, ...(typeof token === "string" && token ? { token } : {}) };
-}
-
-/** Starts a telephony live session and returns where to stream it. The API key never leaves the server. */
-export async function createLiveTelephonySession(options: { apiKey: string; config: LiveVoiceConfiguration; instructions?: string; signal?: AbortSignal; fetchImpl?: FetchLike }): Promise<LiveSocketSession> {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  let response: Response;
-  try {
-    response = await fetchImpl(options.config.url, {
-      method: "POST",
-      headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify(liveTelephonySessionRequest(options.config, options.instructions)),
-      signal: options.signal,
-    });
-  } catch (error) {
-    throw new SpeechError(error instanceof Error ? error.message : "Network request failed", { code: "network_error", retryable: true, cause: error });
-  }
-  const raw = await response.text();
-  let payload: unknown = {};
-  try {
-    payload = raw ? JSON.parse(raw) : {};
-  } catch (error) {
-    throw new SpeechError("The provider returned invalid JSON", { code: "provider_error", status: response.status, cause: error });
-  }
-  if (!response.ok) throw normalizeProviderStatus(response.status, payload);
-  const socket = liveSocketOf(payload);
-  if (!socket) throw new SpeechError("The provider returned no session address", { code: "provider_error", status: response.status });
-  return socket;
-}
-
-/** The provider events the browser and the phone bridge react to. Anything else is ignored. */
+/** The provider events the browser reacts to. Anything else is ignored. */
 export type LiveVoiceEvent =
   | { type: "started" }
   | { type: "user-transcript"; delta: string }
   | { type: "voice-transcript"; delta: string }
-  /** The caller started speaking: whatever the voice is still saying is cut. */
-  | { type: "speech-started" }
-  /** A frame of the voice's audio (base64), on a telephony session only. */
-  | { type: "voice-audio"; delta: string }
   | { type: "delegation"; id: string }
   | { type: "closed"; reason: string }
   | { type: "failed"; message: string }
@@ -253,10 +184,6 @@ export function parseLiveVoiceEvent(payload: unknown): LiveVoiceEvent {
       return { type: "user-transcript", delta };
     case "session.output_transcript.delta":
       return { type: "voice-transcript", delta };
-    case "session.input_speech.started":
-      return { type: "speech-started" };
-    case "session.output_audio.delta":
-      return delta ? { type: "voice-audio", delta } : { type: "ignored" };
     case "session.delegation.created": {
       const delegation = raw.delegation as { id?: unknown; target?: unknown } | undefined;
       if (typeof delegation?.id !== "string" || (delegation.target !== undefined && delegation.target !== "client")) return { type: "ignored" };

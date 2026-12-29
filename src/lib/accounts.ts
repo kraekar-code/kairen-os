@@ -25,7 +25,6 @@ export function separateAccounts(env: Environment = process.env): boolean {
 /** What Kairen itself runs on, whoever signs in. Any other variable that names a secret is the host's own. */
 const PLATFORM_SECRETS = new Set([
   "AUTH_SECRET",
-  "AUTH_GOOGLE_SECRET",
   "CRON_SECRET",
   "GITHUB_WEBHOOK_SECRET",
   "KAIREN_GITHUB_APP_PRIVATE_KEY",

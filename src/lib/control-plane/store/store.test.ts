@@ -1,3 +1,4 @@
+import type { AppConnection } from "@/lib/connector/connections";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,8 +54,6 @@ function contract(name: string, open: () => Promise<{ store: ControlStore; reope
       assert.deepEqual(await read.listAccountAiConnections(), [{ ownerId: "owner-1", record }]);
       assert.deepEqual([await read.getAccountAiConnection("owner-1"), await read.getAccountAiConnection("owner-2"), await read.getAiConnection()], [record, undefined, undefined]);
       assert.deepEqual([await read.getGitHubIdentity("owner-1"), await read.getGitHubIdentity("owner-2")], [identity, undefined]);
-      await read.deleteGitHubIdentity("owner-1");
-      assert.equal(await read.getGitHubIdentity("owner-1"), undefined);
     } finally {
       await close();
     }
@@ -758,6 +757,47 @@ function contract(name: string, open: () => Promise<{ store: ControlStore; reope
       assert.deepEqual(listed[0].messages, [{ author: "human", content: "Could we?" }, { author: "explorer", content: "Yes." }]);
       assert.deepEqual(await store.listExplorationListings([]), []);
       assert.deepEqual((await store.listExplorationListings(["project-3"])).map((item) => item.id), ["foreign"]);
+    } finally {
+      await close();
+    }
+  });
+
+  test(`${name}: an app connection is created once, replaced only from the refresh token it holds, and removed by its owner alone`, async () => {
+    const { store, close } = await open();
+    try {
+      const connection: AppConnection = { id: "c1", ownerId: "ada", app: "Claude", clientHash: "client", accessHash: "a1", accessExpiresAt: at(2), refreshHash: "r1", refreshedAt: at(1), createdAt: at(1) };
+      assert.equal(await store.createAppConnection(connection), true);
+      assert.equal(await store.createAppConnection({ ...connection, ownerId: "bob" }), false);
+      await store.createAppConnection({ ...connection, id: "c2", createdAt: at(3) });
+      assert.deepEqual((await store.listAppConnections("ada")).map(({ id }) => id), ["c2", "c1"]);
+      assert.deepEqual(await store.listAppConnections("bob"), []);
+      assert.equal(await store.updateAppConnection({ ...connection, refreshHash: "r2" }, "r1"), true);
+      assert.equal(await store.updateAppConnection({ ...connection, refreshHash: "r3" }, "r1"), false);
+      assert.equal((await store.getAppConnection("c1"))?.refreshHash, "r2");
+      assert.equal(await store.deleteAppConnection("bob", "c1"), false);
+      assert.equal(await store.deleteAppConnection("ada", "c1"), true);
+      assert.equal(await store.getAppConnection("c1"), undefined);
+    } finally {
+      await close();
+    }
+  });
+
+  test(`${name}: a role's runs on missions carry the articles they recorded, oldest first, across the projects asked for`, async () => {
+    const { store, close } = await open();
+    try {
+      await store.createProject(makeProject());
+      await store.createProject(makeProject({ id: "project-2", slug: "flip" }));
+      const run: AgentRun = { id: "r1", projectId: "project-1", missionId: "m1", role: "developer", agentId: "claude-code", status: "succeeded", activity: "Building", startedAt: at(3), articles: [{ id: "a1", version: at(1) }] };
+      await store.saveRun(run);
+      await store.saveRun({ ...run, id: "r2", projectId: "project-2", missionId: "m2", startedAt: at(2), articles: undefined });
+      await store.saveRun({ ...run, id: "r3", role: "qa" });
+      await store.saveRun({ ...run, id: "r4", missionId: undefined });
+      assert.deepEqual(await store.listArticleRuns(["project-1", "project-2"], "developer"), [
+        { missionId: "m2", startedAt: at(2), articles: [] },
+        { missionId: "m1", startedAt: at(3), articles: [{ id: "a1", version: at(1) }] },
+      ]);
+      assert.deepEqual((await store.listArticleRuns(["project-2"], "developer")).map((entry) => entry.missionId), ["m2"]);
+      assert.deepEqual(await store.listArticleRuns([], "developer"), []);
     } finally {
       await close();
     }
@@ -1751,6 +1791,7 @@ test("the Postgres schema is idempotent and documented as plain SQL", async () =
         "kairen_agent_runs",
         "kairen_ai_connection",
         "kairen_analysis_progress",
+        "kairen_app_connections",
         "kairen_audit_runs",
         "kairen_backlog_items",
         "kairen_backlog_jobs",
@@ -1762,11 +1803,13 @@ test("the Postgres schema is idempotent and documented as plain SQL", async () =
         "kairen_decisions",
         "kairen_deliverables",
         "kairen_documentation_jobs",
+        "kairen_erasures",
         "kairen_explorations",
         "kairen_friction_reviews",
         "kairen_github_identities",
         "kairen_idea_sessions",
         "kairen_ideas",
+        "kairen_invitations",
         "kairen_missions",
         "kairen_mockup_screens",
         "kairen_mockup_versions",

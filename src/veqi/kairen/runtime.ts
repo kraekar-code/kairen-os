@@ -105,7 +105,7 @@ export function createKairenModelSelector(deps: {
   return {
     async select({ account, connections, context, conversationId, effort: level }) {
       await deps.refresh?.();
-      const kairen = connections.find((connection) => connection.connector === KAIREN_CONNECTOR_ID && connection.status === "active" && kairenAdmits(account, connection.subject, env.KAIREN_ALLOWED_EMAILS));
+      const kairen = connections.find((connection) => connection.connector === KAIREN_CONNECTOR_ID && connection.status === "active" && kairenAdmits(account, connection.subject, env));
       const registry = deps.gateway.registryFor(kairen?.subject);
       let modelId = env.VEQI_MODEL?.trim();
       let label = "Veqi";
@@ -256,7 +256,7 @@ export function createVeqiRuntime(options: { control: ControlPlane; env?: NodeJS
     gateway: control.gateway,
     origins,
     turns,
-    admits: (account, subject) => kairenAdmits(account, subject, env.KAIREN_ALLOWED_EMAILS),
+    admits: (account, subject) => kairenAdmits(account, subject, env),
     ...(options.later ? { later: options.later } : {}),
   });
   const core = createVeqiCore({

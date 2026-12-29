@@ -24,6 +24,7 @@ import type { AgentRun, Project, TokenUsage } from "@/lib/control-plane/domain/t
 import { NotFoundError, type ControlService } from "@/lib/control-plane/service";
 import type { ControlStore } from "@/lib/control-plane/store/store";
 import { addUsage, BUILT_IN_PRICES, EMPTY_USAGE, usageOfCall, type PriceTable } from "@/lib/control-plane/usage";
+import { separateAccounts } from "@/lib/accounts";
 import { isAllowedEmail } from "@/lib/auth/access";
 import { ideaSessionRules, launchedSessionRules, launchedSessionToolDefinitions, LAUNCHED_SESSION_TOOL_NAMES, PROPOSE_STACK_DEFINITION, runProposeStack, runUpdateBrief, UPDATE_BRIEF_DEFINITION, type IdeaSessionStore } from "@/lib/control-plane/idea-session-rules";
 import { PROPOSE_STACK_TOOL, UPDATE_BRIEF_TOOL } from "@/lib/control-plane/project-brief";
@@ -74,7 +75,8 @@ export interface KairenUser {
 /**
  * The identity a Kairen session proves. Kairen's owner id for a Google account
  * is `google_<Google id>`, so it is that Google account too: both reach the
- * same Veqi account, whichever the user signs in with first.
+ * same Veqi account, whichever the user signs in with first. For a GitHub
+ * account it is `github_<GitHub id>`, with nothing to link yet.
  */
 export function kairenIdentity(user: KairenUser): VerifiedIdentity {
   const google = /^google_(.+)$/.exec(user.id);
@@ -90,11 +92,12 @@ export function kairenIdentity(user: KairenUser): VerifiedIdentity {
 /**
  * Whether Kairen still admits the account as this owner: the email it was
  * linked with is in `KAIREN_ALLOWED_EMAILS`, the list Kairen's own sign-in
- * checks.
+ * checks. With separate accounts, Veqi is only reached from a signed-in
+ * session, already checked against the invitations (`lib/auth/membership.ts`).
  */
-export function kairenAdmits(account: VeqiAccount, subject: string, allowedEmails: string | undefined): boolean {
+export function kairenAdmits(account: VeqiAccount, subject: string, env: Readonly<Record<string, string | undefined>>): boolean {
   const identity = account.identities.find((candidate) => candidate.provider === KAIREN_IDENTITY_PROVIDER && candidate.subject === subject);
-  return Boolean(identity) && isAllowedEmail(identity?.email ?? account.email, allowedEmails);
+  return Boolean(identity) && (separateAccounts(env) || isAllowedEmail(identity?.email ?? account.email, env.KAIREN_ALLOWED_EMAILS));
 }
 
 /** Where the user is, before Kairen's own rules. */

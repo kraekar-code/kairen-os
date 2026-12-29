@@ -73,14 +73,16 @@ export function portraitHeight(width: number): number {
  */
 export function RoleAvatar({ role, size, className, list }: { role: AgentRole; size: number; className?: string; list?: boolean }) {
   const height = portraitHeight(size);
+  const listPortrait = list ? ROLE_LIST_PORTRAIT[role] : undefined;
   const classes = className?.split(/\s+/).filter((token) => !/^(rounded|[wh]-)/.test(token)).join(" ");
   return (
     <Image
-      src={(list && ROLE_LIST_PORTRAIT[role]) || ROLE_PORTRAIT[role]}
+      src={listPortrait ?? ROLE_PORTRAIT[role]}
       alt=""
       width={size}
       height={height}
-      style={{ width: size, height, minWidth: size, minHeight: height }}
+      // Veqi's list artwork is a square with its face on the left: framed on the face, never cut through it.
+      style={{ width: size, height, minWidth: size, minHeight: height, ...(listPortrait ? { objectPosition: "left center" } : {}) }}
       className={cx("shrink-0 rounded-[5px] object-cover", classes)}
     />
   );

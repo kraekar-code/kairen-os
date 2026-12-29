@@ -104,6 +104,10 @@ export abstract class BackgroundJobs extends AgentRuns {
       this.log("warn", "recommendations_enqueue_failed", { projectId: mission.projectId, missionId: mission.id, message: errorMessage(error) });
     }
     this.background(() => this.runAnalysisJob(mission));
+    this.background(async () => {
+      const project = await this.store.getProject(mission.projectId);
+      if (project) await this.learning.afterMerge(project.ownerId);
+    });
     if (mission.pullRequest) {
       const project = await this.store.getProject(mission.projectId);
       if (project) await this.postToVeqiThread(project, { kind: "milestone_merged", mission, pullRequest: mission.pullRequest });

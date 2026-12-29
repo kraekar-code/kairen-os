@@ -139,7 +139,6 @@ export async function updateCommunicationAction(_previous: ActionState, form: Fo
         priorityChannels: routes,
         workingHours: { start: text(form, "start"), end: text(form, "end"), timezone: text(form, "timezone") },
         doNotDisturb: form.get("doNotDisturb") === "on",
-        proactiveCalls: form.get("proactiveCalls") === "on",
         telegramNotifications: Object.fromEntries(TELEGRAM_NOTIFICATION_TYPES.map((type) => [type, form.get(`telegram:${type}`) === "on"])),
       },
       revision,

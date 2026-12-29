@@ -23,7 +23,7 @@ function render(pathname: string, element: ReactElement): string {
 test("the main navigation lists Workflows instead of Missions, in the agreed order", () => {
   assert.deepEqual(
     MAIN_NAV.map((entry) => entry.label),
-    ["Focus with Veqi", "Dashboard", "Projects", "Workflows", "Idea Lab", "Agents", "Customers"],
+    ["Focus with Veqi", "Dashboard", "Agents", "Projects", "Workflows", "Idea Lab", "Customers"],
   );
   const hrefs: string[] = MAIN_NAV.map((entry) => entry.href);
   assert.ok(hrefs.includes("/workflows"));
@@ -38,10 +38,10 @@ const HIDDEN = [
 const KEPT = [
   { href: "/veqi", label: "Focus with Veqi" },
   { href: "/", label: "Dashboard" },
+  { href: "/agents", label: "Agents" },
   { href: "/projects", label: "Projects" },
   { href: "/workflows", label: "Workflows" },
   { href: "/idea-lab", label: "Idea Lab" },
-  { href: "/agents", label: "Agents" },
   { href: "/customers", label: "Customers" },
 ];
 /** Gathered on /agency, opened from the account menu (Mission #303); the pages stay reachable by URL. */
@@ -210,7 +210,7 @@ test("the mobile header logo link is 44 px tall on coarse pointers, content cent
 });
 
 test("the compact account menu shows the initial, the e-mail and a Sign out button", () => {
-  const html = renderToStaticMarkup(<AccountMenu compact initial="K" email="kairen@example.com" signOutAction={async () => {}} />);
+  const html = renderToStaticMarkup(<AccountMenu compact initial="K" handle="kairen@example.com" signOutAction={async () => {}} />);
   assert.match(html, /bg-accent[^>]*>K</);
   assert.ok(html.includes("bg-surface-elevated"));
   assert.ok(html.includes("kairen@example.com"));
@@ -228,7 +228,7 @@ function mobileHeader(pathname: string): string {
       controls={
         <>
           <NotificationCenter notifications={[]} unread={0} markReadAction={async () => {}} markAllReadAction={async () => {}} />
-          <AccountMenu compact initial="K" email="kairen@example.com" signOutAction={async () => {}} />
+          <AccountMenu compact initial="K" handle="kairen@example.com" signOutAction={async () => {}} />
         </>
       }
     />,

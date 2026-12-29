@@ -12,7 +12,6 @@
     "verify": "npm run lint && npm run typecheck && npm test && npm run build",
     "test": "npm run test:unit",
     "test:unit": "node -e \"require('fs').rmSync('.test-dist',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node --require ./scripts/test-alias.cjs --test --test-concurrency=4 \".test-dist/**/*.test.js\"",
-    "voice-bridge": "node scripts/voice-bridge.mjs",
     "prices:openai": "node -e \"require('fs').rmSync('.scripts-dist',{recursive:true,force:true})\" && tsc -p tsconfig.scripts.json && node .scripts-dist/scripts/openai-prices.js"
   },
   "dependencies": {

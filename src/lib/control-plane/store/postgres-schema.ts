@@ -153,6 +153,28 @@ export const CONTROL_POSTGRES_SCHEMA_STATEMENTS: readonly string[] = [
     owner_id TEXT PRIMARY KEY,
     data JSONB NOT NULL
   )`,
+  // The apps people connected to their account, such as Claude (lib/connector/connections.ts).
+  `CREATE TABLE IF NOT EXISTS kairen_app_connections (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL,
+    data JSONB NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS kairen_app_connections_owner_idx ON kairen_app_connections (owner_id)`,
+  // Who is invited, on a deployment whose accounts are separate (lib/auth/membership.ts).
+  `CREATE TABLE IF NOT EXISTS kairen_invitations (
+    owner_id TEXT PRIMARY KEY,
+    login TEXT NOT NULL,
+    invited_at TIMESTAMPTZ NOT NULL,
+    joined_at TIMESTAMPTZ,
+    leaving_at TIMESTAMPTZ
+  )`,
+  // Accounts erased a moment ago, until the sweep (account-deletion.ts).
+  `CREATE TABLE IF NOT EXISTS kairen_erasures (
+    owner_id TEXT PRIMARY KEY,
+    erased_at TIMESTAMPTZ NOT NULL,
+    host BOOLEAN NOT NULL,
+    veqi_account_id TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS kairen_plan_tasks (
     id TEXT PRIMARY KEY,
     scope TEXT NOT NULL UNIQUE,

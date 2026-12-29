@@ -1,5 +1,6 @@
 import { errorMessage } from "@/lib/error-message";
 import { AGENT_RETRY_DELAYS_MS, isTransientAgentError, nextAgentAttemptAt } from "../agent-retry";
+import { runArticles } from "../agents/seat-instructions";
 import { roleDisplayName } from "../agents/catalog";
 import type { AgentCallContext } from "../agents/contracts";
 import type { ResolvedAgent } from "../agents/runtime";
@@ -69,6 +70,7 @@ export abstract class AgentRuns extends OrchestratorBase {
       status: "running",
       activity,
       startedAt: resumed?.startedAt ?? this.now(),
+      ...runArticles(resolution.assignment),
     };
     let claimed = mission;
     if (!resumed) {

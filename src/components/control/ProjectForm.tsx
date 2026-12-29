@@ -679,6 +679,12 @@ export function ProjectForm({
 
             <input id="revertDelayMinutes" name="revertDelayMinutes" type="number" min={0} max={10080} step={1} defaultValue={project!.settings.revertDelayMinutes ?? REVERT_DELAY_MINUTES_DEFAULT} className={`${INPUT} max-w-md`} />
           </Field>
+          <Field label="QA opens the application" name="qaOpensApp" hint="QA installs the pull request, starts the application and uses it in a browser, and its screenshots appear with its verdict. Only when QA runs on Claude Code. Each check takes longer and costs more, up to $12 instead of $5 at list prices. An application that needs a database or a secret to start may not open there: QA then reads the code and says so. Default: Off.">
+            <select id="qaOpensApp" name="qaOpensApp" defaultValue={project!.settings.qaOpensApp ? "on" : "off"} className={`${INPUT} max-w-md`}>
+              <option value="on">On</option>
+              <option value="off">Off</option>
+            </select>
+          </Field>
           <Field
             label="Claude Code billing"
             name="developerBilling"

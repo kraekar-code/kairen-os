@@ -7,10 +7,10 @@ export const MAIN_NAV = [
   // Opens Veqi Focus (Mission #465): the sidebar draws it as the field at its top.
   { href: "/veqi", label: "Focus with Veqi", icon: "newIdea", group: "veqi" },
   { href: "/", label: "Dashboard", icon: "dashboard", group: "Workspace" },
+  { href: "/agents", label: "Agents", icon: "agents", group: "Workspace" },
   { href: "/projects", label: "Projects", icon: "projects", group: "Workspace" },
   { href: "/workflows", label: "Workflows", icon: "workflows", group: "Workspace" },
   { href: "/idea-lab", label: "Idea Lab", icon: "ideaLab", group: "Studio" },
-  { href: "/agents", label: "Agents", icon: "agents", group: "Studio" },
   // Every application's customers, read from the applications (docs/control-center/customers.md).
   { href: "/customers", label: "Customers", icon: "customers", group: "Studio" },
 ] as const;

@@ -84,6 +84,8 @@ export interface CoreProjectSettings {
   developerBilling?: DeveloperBilling;
   /** The repository directory holding the design system, with a trailing `/`; absent: `DEFAULT_DESIGN_SYSTEM_PATH`. */
   designSystemPath?: string;
+  /** QA on Claude Code installs the pull request, starts the application and uses it in a browser, instead of only reading the code; absent: off, it costs more. */
+  qaOpensApp?: boolean;
   /**
    * The branch the host deploys to production, when it is not the base
    * branch: merges then reach a QA environment only, and approving a release

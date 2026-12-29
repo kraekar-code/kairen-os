@@ -26,8 +26,8 @@ export function isAllowedEmail(email: string | null | undefined, rawAllowlist: s
   return normalized !== null && parseAllowedEmails(rawAllowlist).has(normalized);
 }
 
-/** Areas of the app a sign-in may return to: the control center and the mobile app. */
-const CALLBACK_AREAS = ["/projects", "/m", "/desktop/connect"];
+/** Areas of the app a sign-in may return to: the control center, the mobile app, and the pages that let an app in. */
+const CALLBACK_AREAS = ["/projects", "/m", "/desktop/connect", "/connect/authorize"];
 
 /**
  * The page to return to after login. Only in-app paths are accepted — the

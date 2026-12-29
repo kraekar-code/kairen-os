@@ -69,6 +69,28 @@ jq -n -c --arg exploration "$KAIREN_EXPLORATION_ID" --arg dispatch "$KAIREN_DISP
     + (if \$usage == \"\" then {} else {usage: (\$usage | fromjson)} end)
     + (if \$commit == \"\" then {} else {commit_sha: \$commit} end)" "$source" > "$payload"
 
+# QA's screenshots first, one request each, so that they are there when the verdict is applied.
+# They illustrate it: one Kairen does not take is left out, and never costs the verdict.
+if live_mode && [ "$outcome" = succeeded ] && [ -d "$RESULT_SCREENSHOTS" ]; then
+  sent=0
+  for shot in "$RESULT_SCREENSHOTS"/*; do
+    name=$(basename "$shot")
+    [ "$sent" -lt "$MAX_SCREENSHOTS" ] || break
+    # Checked again: the claude job, where the project's code ran, made these names and files.
+    [ -f "$shot" ] && [ ! -L "$shot" ] && [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.(png|jpg|jpeg)$ ]] || continue
+    [ "$(wc -c < "$shot" | tr -d ' ')" -le "$MAX_SCREENSHOT_BYTES" ] || continue
+    type=image/jpeg
+    [[ "$name" != *.png ]] || type=image/png
+    code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 --header @"$headers" --header "Content-Type: $type" \
+      --data-binary @"$shot" "$KAIREN_ANALYSIS_URL/screenshots?exploration=$KAIREN_EXPLORATION_ID&dispatch=$KAIREN_DISPATCH_ID&name=$name" 2> /dev/null) || code=000
+    case "$code" in
+      2??) sent=$((sent + 1)) ;;
+      *) annotate notice "Kairen did not take the screenshot $name (HTTP $code)." ;;
+    esac
+  done
+  printf 'Sent %s screenshot(s) to Kairen.\n' "$sent"
+fi
+
 attempts=${KAIREN_REPORT_ATTEMPTS:-4}
 [[ "$attempts" =~ ^[1-9]$ ]] || attempts=4
 wait_between=${KAIREN_REPORT_RETRY_SECONDS:-15}

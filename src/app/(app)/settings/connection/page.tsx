@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { disconnectGitHubAction, removeAiKeyAction, removeCompatibleAction, saveAiKeyAction, saveCompatibleAction, setAiModeAction } from "@/app/(app)/actions";
+import { removeAiKeyAction, removeCompatibleAction, saveAiKeyAction, saveCompatibleAction, setAiModeAction } from "@/app/(app)/actions";
 import { AiKeyRow, AiModeForm, CompatibleService, PlanSteps, type AiKeyView } from "@/components/control/ai-connection";
 import { GitHubAccount } from "@/components/control/github-account";
 import { ButtonLink, Card, CardHeader, PageHeader, WorkingDot } from "@/components/control/ui";
 import { keyVariable, providerLabel, type KnownProvider } from "@/lib/ai-providers";
-import { GITHUB_CONNECT_NOTICES, githubConnectNotice } from "@/lib/control-plane/github/connect";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { currentUser } from "../../data";
 
@@ -43,13 +42,13 @@ async function PlanReadiness() {
 }
 
 /** Settings, AI connection: who pays for the missions, and Veqi's keys. With separate accounts, the person's own, and their GitHub account. */
-export default async function AiConnectionPage({ searchParams }: { searchParams: Promise<{ github?: string | string[] }> }) {
+export default async function AiConnectionPage() {
   const user = await currentUser();
-  const { connections, store, githubAccess, githubConnect } = getControlPlane();
+  const { connections, githubAccess } = getControlPlane();
   const { separate } = connections;
   await connections.refresh(true);
   const connection = connections.of(user.id);
-  const [github, notice] = await Promise.all([githubAccess ? store.getGitHubIdentity(user.id) : undefined, searchParams.then((params) => githubConnectNotice(params.github))]);
+  const installUrl = githubAccess?.credentialsFor(user.id)?.installUrl;
   const { mode, canStore } = connection;
 
   const row = (provider: KnownProvider, use: string) => {
@@ -87,7 +86,7 @@ export default async function AiConnectionPage({ searchParams }: { searchParams:
       {githubAccess ? (
         <Card labelledBy="github-connection">
           <CardHeader id="github-connection" title="GitHub" description="Kairen only opens the repositories you can write to yourself" />
-          <GitHubAccount login={github?.login} configured={Boolean(githubConnect)} disconnect={disconnectGitHubAction} {...(notice ? { notice: { text: GITHUB_CONNECT_NOTICES[notice], ok: notice === "connected" } } : {})} />
+          <GitHubAccount login={user.handle} installUrl={installUrl} />
         </Card>
       ) : null}
       <Card labelledBy="missions-connection">

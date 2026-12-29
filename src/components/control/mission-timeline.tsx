@@ -101,7 +101,7 @@ export function TimelineTrack({
   const opened = stages.find((stage) => stage.id === open);
   return (
     <div>
-      <ol role="tablist" aria-label="Stages" className="scrollbar-none flex gap-2 overflow-x-auto border-b border-surface-border px-4">
+      <ol role="tablist" aria-label="Stages" className="scrollbar-none relative flex gap-2 overflow-x-auto border-b border-surface-border px-4">
         {stages.map((stage) => {
           const current = stage.state === "current";
           const selected = stage.id === open;

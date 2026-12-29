@@ -141,6 +141,12 @@ export class PostgresVeqiStore implements VeqiStore {
     );
   }
 
+  async deleteAccount(accountId: string): Promise<void> {
+    for (const table of ["veqi_messages", "veqi_conversations", "veqi_memory", "veqi_connections", "veqi_profiles"]) await this.sql(`DELETE FROM ${table} WHERE account_id = $1`, [accountId]);
+    // In one statement: an account without identities, or the reverse, could not be found again.
+    await this.sql(`WITH identities AS (DELETE FROM veqi_identities WHERE account_id = $1) DELETE FROM veqi_accounts WHERE id = $1`, [accountId]);
+  }
+
   async getAccount(accountId: string): Promise<VeqiAccount | undefined> {
     const rows = await this.sql<{ data: unknown }>(`SELECT data FROM veqi_accounts WHERE id = $1`, [accountId]);
     return rows[0] ? parse<VeqiAccount>(rows[0].data) : undefined;

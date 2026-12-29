@@ -276,7 +276,7 @@ export abstract class ExplorationDecisions extends ExplorationConversation {
     const published = await Promise.all(
       mockups.map(async (mockup) => {
         try {
-          return await publish(mockup);
+          return await publish(mockup, project.ownerId);
         } catch (error) {
           this.options.logger?.log("warn", "control.exploration_mockup_not_carried", { projectId: project.id, exploration: exploration.number, mockup: mockup.id, message: errorMessage(error) });
           return undefined;

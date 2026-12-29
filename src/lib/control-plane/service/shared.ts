@@ -68,6 +68,7 @@ export const PLAN_COMMANDS = {
   runBusinessCoach: "The Business Coach's run",
   runAudit: "The audit",
   runFrictionReview: "The friction review",
+  suggestSkills: "Learning from what was sent back",
   regenerateReleaseNotes: "Writing the release notes",
   refreshFeatureFlags: "Looking for missing feature flags",
 } as const;

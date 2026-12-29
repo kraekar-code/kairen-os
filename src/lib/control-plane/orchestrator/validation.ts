@@ -2,6 +2,7 @@ import { errorMessage } from "@/lib/error-message";
 import { DEFAULT_DEVELOPER_MODEL, MODEL_ID_PATTERN, roleDisplayName } from "../agents/catalog";
 import type { QaOutput, ReviewOutput, ValidationInput } from "../agents/contracts";
 import type { ResolvedAgent } from "../agents/runtime";
+import { runArticles } from "../agents/seat-instructions";
 import type { AnalysisReport } from "../analyses";
 import { baseRepairTitle, isPair, repairsBaseAutomatically, SELF_HEALING_CAP } from "../autopilot";
 import { classifyCiFailures, failureLabel, onlyBaseFailures, withoutBaseRedFindings, withoutStaleCiFindings } from "../base-red";
@@ -13,10 +14,11 @@ import type { AgentRun, BaseRedRecord, CorrectionHistoryEntry, Decision, MergeCo
 import { diffTouchesFlagRegistry, FEATURE_FLAGS_FILE, featureFlagPath, type FeatureFlagProblem, featureFlagRemark, findFeatureFlagProblem, findHeadFeatureFlagProblem, type HeadFlagFile, missionFlagGate, UNREADABLE_AT_HEAD, unverifiedFeatureFlag } from "../feature-flag-check";
 import { type GitHubBranchCiRun, GitHubError, type GitHubFailedCheck, type GitHubPort, renderDiff, withoutAgentMentions } from "../github/port";
 import { type AnalysisRunnerInputs, runnerBilling, runnerDispatchRefusal, runnerReadiness } from "../github/runner";
-import { parseVerdictReport, VERDICT_MAX_BUDGET_USD, VERDICT_MAX_TURNS, VERDICT_WINDOW_MS, verdictBrief, verdictDispatchId, type VerdictRole, verdictRunning, verdictUrl } from "../remote-verdict";
+import { LIVE_QA_MAX_BUDGET_USD, LIVE_QA_MAX_TURNS, parseVerdictReport, VERDICT_MAX_BUDGET_USD, VERDICT_MAX_TURNS, VERDICT_WINDOW_MS, verdictBrief, verdictDispatchId, type VerdictRole, verdictRunning, verdictUrl } from "../remote-verdict";
 import { progressToken, progressTokenMatches } from "../runner-progress";
 import { RevisionConflictError } from "../store/store";
 import { manualMergeNote } from "../unblock-plan";
+import { MAX_MISSION_SCREENSHOTS, MAX_SCREENSHOT_BYTES, MAX_SCREENSHOTS, screenshotType, validScreenshotName } from "../verdict-screenshots";
 import { runnerTokenUsage } from "../usage";
 import { baseBranchOf, type CommandResult, conflictFeedback, dispatchReport, type IntakeResult, lastEnteredAt, numbers, type StepOutcome } from "./shared";
 import { DeveloperSupervision } from "./supervision";
@@ -207,7 +209,7 @@ export abstract class Validation extends DeveloperSupervision {
     role: VerdictRole,
     pr: PullRequestRef,
     input: ValidationInput,
-  ): Promise<{ mission: Mission; run: AgentRun; output: T; resolved: ResolvedAgent } | "waiting" | undefined> {
+  ): Promise<{ mission: Mission; run: AgentRun; output: T; resolved: ResolvedAgent; live?: { dispatchId: string } } | "waiting" | undefined> {
     const resolution = this.agents.resolve(project, role);
     const pending = mission.pendingVerdict?.role === role ? mission.pendingVerdict : undefined;
     if (!resolution.ok || resolution.agent.provider !== "claude_code") {
@@ -226,6 +228,7 @@ export abstract class Validation extends DeveloperSupervision {
       activity: `${role === "qa" ? "Validating" : "Reviewing"} PR #${pr.number} on Claude Code`,
       startedAt: current.startedAt,
       ...(current.usage ? { usage: current.usage } : {}),
+      ...(current.articles ? { articles: current.articles } : {}),
     });
     if (pending && pending.headSha !== pr.headSha) {
       const dropped = await this.dropPendingVerdict(project, mission, pending, `PR #${pr.number} has a new head`);
@@ -239,7 +242,7 @@ export abstract class Validation extends DeveloperSupervision {
         if (error instanceof RevisionConflictError) return "waiting";
         throw error;
       }
-      return { mission: claimed, run: run(pending), output: pending.output as T, resolved: resolution };
+      return { mission: claimed, run: run(pending), output: pending.output as T, resolved: resolution, ...(pending.live ? { live: { dispatchId: pending.dispatchId } } : {}) };
     }
     if (pending && (pending.failure || !verdictRunning(pending, this.now()))) {
       const reason = pending.failure ?? `Kairen's runner did not report the verdict within ${VERDICT_WINDOW_MS / 3_600_000} hours: the run did not start, or stopped before its report (its page on the runner repository's Actions tab says why).`;
@@ -266,6 +269,7 @@ export abstract class Validation extends DeveloperSupervision {
     if (!runner) return refuse(`${label} on Claude Code runs on Kairen's runner, which this deployment does not have (set it up as for the deep analyses, or seat ${label} on Claude or OpenAI)`);
     if (!repository || !pr.headSha) return refuse(`${label} on Claude Code reads the pull request's head on GitHub: PR #${pr.number} has none Kairen knows`);
     if (await this.blockOnCostLimit(project, mission)) return "waiting";
+    const live = role === "qa" && project.settings.qaOpensApp === true;
     const setup = await runnerReadiness(runner, "analyses");
     if (setup.status === "blocked") return refuse(setup.message);
     const model = resolution.model && MODEL_ID_PATTERN.test(resolution.model) ? resolution.model : DEFAULT_DEVELOPER_MODEL;
@@ -278,7 +282,9 @@ export abstract class Validation extends DeveloperSupervision {
       tokenHash: token.hash,
       headSha: pr.headSha,
       startedAt: this.now(),
-      brief: verdictBrief(role, input, base),
+      brief: verdictBrief(role, input, base, resolution.assignment, live),
+      ...(live ? { live } : {}),
+      ...runArticles(resolution.assignment),
     };
     let claimed: Mission;
     try {
@@ -297,6 +303,7 @@ export abstract class Validation extends DeveloperSupervision {
       status: "dispatched",
       activity: `${role === "qa" ? "Validating" : "Reviewing"} PR #${pr.number} on Claude Code`,
       startedAt: pending.startedAt,
+      ...(pending.articles ? { articles: pending.articles } : {}),
     };
     await this.store.saveRun(run);
     const inputs: AnalysisRunnerInputs = {
@@ -311,8 +318,9 @@ export abstract class Validation extends DeveloperSupervision {
       progress_url: "",
       progress_token: token.token,
       billing: runnerBilling(runner, project),
-      max_turns: String(VERDICT_MAX_TURNS),
-      max_budget: String(VERDICT_MAX_BUDGET_USD),
+      max_turns: String(live ? LIVE_QA_MAX_TURNS : VERDICT_MAX_TURNS),
+      max_budget: String(live ? LIVE_QA_MAX_BUDGET_USD : VERDICT_MAX_BUDGET_USD),
+      ...(live ? { live: "true" as const } : {}),
     };
     try {
       await runner.github.dispatchWorkflow(runner.config.workflow, runner.config.ref, inputs);
@@ -343,6 +351,7 @@ export abstract class Validation extends DeveloperSupervision {
       finishedAt: this.now(),
       error: runUrl ? `${reason} (${runUrl})` : reason,
       ...(pending.usage ? { usage: pending.usage } : {}),
+      ...(pending.articles ? { articles: pending.articles } : {}),
     });
     return saved;
   }
@@ -385,6 +394,38 @@ export abstract class Validation extends DeveloperSupervision {
     );
     if (!saved?.pendingVerdict || saved.pendingVerdict.dispatchId !== pending.dispatchId || (!saved.pendingVerdict.output && !saved.pendingVerdict.failure)) return "gone";
     return "accepted";
+  }
+
+  /**
+   * A screenshot QA took of the application, posted by the runner before the
+   * verdict (`POST /api/runner/verdict/screenshots`). `store` puts the image
+   * away, once the dispatch and the image are checked.
+   */
+  async recordVerdictScreenshot(
+    token: string | undefined,
+    shot: { missionId: string; dispatchId: string; name: string; bytes: Uint8Array },
+    store: (name: string, bytes: Uint8Array, contentType: string) => Promise<string>,
+  ): Promise<"accepted" | "invalid" | "unauthorized" | "gone"> {
+    const mission = await this.store.getMission(shot.missionId);
+    const pending = mission?.pendingVerdict;
+    if (!mission || !pending || pending.dispatchId !== shot.dispatchId) return "gone";
+    if (!token || !progressTokenMatches(token, pending.tokenHash)) return "unauthorized";
+    if (!pending.live || !verdictRunning(pending, this.now())) return "gone";
+    const contentType = screenshotType(shot.bytes);
+    if (!contentType || !validScreenshotName(shot.name) || shot.bytes.length > MAX_SCREENSHOT_BYTES) return "invalid";
+    const room = (current: Mission) => {
+      const kept = current.qaScreenshots ?? [];
+      const own = kept.filter((entry) => entry.dispatchId === shot.dispatchId);
+      return kept.length < MAX_MISSION_SCREENSHOTS && own.length < MAX_SCREENSHOTS && !own.some((entry) => entry.name === shot.name);
+    };
+    if (!room(mission)) return "invalid";
+    const url = await store(shot.name, shot.bytes, contentType);
+    const saved = await this.mutateMission(mission.id, (current) =>
+      current.pendingVerdict?.dispatchId === shot.dispatchId && room(current)
+        ? { ...current, qaScreenshots: [...(current.qaScreenshots ?? []), { dispatchId: shot.dispatchId, url, name: shot.name, contentType, size: shot.bytes.length }] }
+        : undefined,
+    );
+    return saved?.qaScreenshots?.some((entry) => entry.url === url) ? "accepted" : "gone";
   }
 
   private async diffFor(project: Project, pr: PullRequestRef): Promise<string> {
@@ -447,7 +488,7 @@ export abstract class Validation extends DeveloperSupervision {
     const lastCorrection = { findings: normalised, headSha: current.pullRequest?.headSha };
     // The developer's answer for the round under way joins the entry it answered before this round's entry is added.
     const answered = withDeveloperAnswer(current.correctionHistory ?? [], options.correction ?? correctionAsked(current, dispatchReport(current)));
-    const correctionHistory = [...answered, lastCorrection].slice(-CORRECTION_HISTORY_CAP);
+    const correctionHistory = [...answered, { ...lastCorrection, source }].slice(-CORRECTION_HISTORY_CAP);
     const sterile = source !== "conflict" && isSterileRound(current, normalised);
     // Only a verdict QA or review gave can be accepted as it stands: red CI and a conflict cannot be merged past.
     const acceptable = source === "qa" || source === "review";
@@ -683,7 +724,7 @@ export abstract class Validation extends DeveloperSupervision {
       }
       let opened: IntakeResult;
       try {
-        opened = await this.submitRequest(project, baseRepairRequest(baseRed.baseBranch, context), "autopilot", [], { title, type: "bug" });
+        opened = await this.submitRequest(project, baseRepairRequest(baseRed.baseBranch, context), "autopilot", [], { title, type: "bug", repair: true });
       } catch (error) {
         // Released: the next pass may open it.
         if (suspended) await this.mutateProject(project.id, (current) => (isThisSuspension(current) ? counted(current, -1) : undefined));
@@ -715,7 +756,7 @@ export abstract class Validation extends DeveloperSupervision {
   /** The repair mission the owner accepted: fix the checks the decision lists, on the base branch. */
   protected async openBaseRepairMission(project: Project, decision: Decision, actorId: string): Promise<CommandResult> {
     const branch = decision.question.split(" is red")[0];
-    await this.submitRequest(project, baseRepairRequest(branch, decision.context ?? ""), actorId, [], { title: baseRepairTitle(branch), type: "bug" });
+    await this.submitRequest(project, baseRepairRequest(branch, decision.context ?? ""), actorId, [], { title: baseRepairTitle(branch), type: "bug", repair: true });
     return { ok: true, message: `Mission opened to repair ${branch}` };
   }
 
@@ -788,7 +829,7 @@ export abstract class Validation extends DeveloperSupervision {
     const kept = withoutStaleCiFindings(withoutBaseRedFindings(result.output.findings, baseFailed), pr.checks);
     const dropped = kept.length < result.output.findings.length;
     const output: typeof result.output = dropped && !kept.length ? { ...result.output, verdict: "pass", findings: [] } : { ...result.output, findings: kept };
-    const verdict = { ...output, agentId: resolved.agent.id, at: this.now() };
+    const verdict = { ...output, agentId: resolved.agent.id, at: this.now(), ...(remote?.live ? { live: remote.live } : {}) };
     let decision: Decision | undefined;
     const saved = await this.completeRun(result.mission, run, { summary: output.summary }, (current) => {
       if (output.verdict === "pass") return this.event({ ...current, qa: verdict }, { type: "qa_passed", reason: `QA passed on PR #${pr.number}` });

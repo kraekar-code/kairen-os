@@ -55,6 +55,17 @@ async function contract(store: VeqiStore): Promise<void> {
   assert.deepEqual(await store.listMessages("acc-1", "c1", 10), []);
   await store.saveConversation({ id: "c1", accountId: "acc-1", surface: "api", title: "Hi", createdAt: at, updatedAt: at });
   assert.equal((await store.appendMessage("acc-1", { conversationId: "c1", role: "user", content: "again", createdAt: at })).seq, 1, "a recreated conversation starts its messages over");
+
+  // Erasing an account leaves nothing of it, its identities free again, and the others whole.
+  await store.saveMemory({ id: "m2", accountId: "acc-1", scope: { kind: "personal" }, content: "Likes tea", source: { kind: "user" }, createdAt: at });
+  await store.saveMemory({ id: "m3", accountId: "acc-3", scope: { kind: "personal" }, content: "Likes coffee", source: { kind: "user" }, createdAt: at });
+  await store.deleteAccount("acc-1");
+  await store.deleteAccount("acc-1");
+  assert.deepEqual([await store.getAccount("acc-1"), await store.findAccountByIdentity("kairen", "google_1"), await store.getProfile("acc-1"), await store.getConnection("acc-1", "kairen")], [undefined, undefined, undefined, undefined]);
+  assert.deepEqual([await store.listMemory("acc-1"), await store.listConversations("acc-1", 10), await store.listMessages("acc-1", "c1", 10)], [[], [], []]);
+  assert.deepEqual([(await store.findAccountByIdentity("github", "x"))?.id, (await store.listMemory("acc-3")).length], ["acc-3", 1]);
+  await store.createAccount({ id: "acc-6", createdAt: at, identities: [{ provider: "google", subject: "1", linkedAt: at }] });
+  assert.equal((await store.findAccountByIdentity("google", "1"))?.id, "acc-6");
 }
 
 test("the memory store keeps Veqi's contract", async () => {

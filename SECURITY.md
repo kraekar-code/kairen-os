@@ -13,7 +13,8 @@ delay and no bounty. Only the latest version gets fixes.
 ## What to protect on your installation
 
 - **Who signs in.** Only the addresses in `KAIREN_ALLOWED_EMAILS`, and nobody
-  when it is empty. Everyone on it can use and change the AI connection, and
+  when it is empty (a Kairen that [hosts other people](docs/hosting-for-others.md)
+  works by GitHub invitation instead). Everyone on it can use and change the AI connection, and
   start work on any repository your GitHub App is installed on: list only people
   you trust with all of them.
 - **`AUTH_SECRET`.** It signs the sessions and encrypts the API keys entered in

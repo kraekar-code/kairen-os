@@ -9,14 +9,13 @@ import {
   type TelegramNotificationType,
 } from "../domain/types";
 
-/** The Communication settings an owner who never saved any has: every channel off, notifications in the app, proactive calls off. */
+/** The Communication settings an owner who never saved any has: every channel off, notifications in the app. */
 export function defaultCommunicationPreferences(): CommunicationPreferences {
   return {
-    channels: { whatsapp: false, sms: false, phone: false },
+    channels: { whatsapp: false, sms: false },
     priorityChannels: { critical: "app", important: "app", normal: "app" },
     workingHours: { start: "09:00", end: "18:00", timezone: "UTC" },
     doNotDisturb: false,
-    proactiveCalls: false,
   };
 }
 
@@ -42,7 +41,7 @@ export const TELEGRAM_NOTIFICATION_LABELS: Record<TelegramNotificationType, { la
   other: { label: "All other notifications", hint: "Clarifications, product decisions, merge approvals and the rest" },
 };
 
-export const CHANNEL_LABELS: Record<PreferredChannel, string> = { app: "Kairen app", whatsapp: "WhatsApp", sms: "SMS", phone: "Phone" };
+export const CHANNEL_LABELS: Record<PreferredChannel, string> = { app: "Kairen app", whatsapp: "WhatsApp", sms: "SMS" };
 export const PRIORITY_LABELS: Record<NotificationPriority, string> = { critical: "Critical", important: "Important", normal: "Normal" };
 
 export class CommunicationPreferencesError extends Error {
@@ -69,6 +68,26 @@ function validTimezone(timezone: string): boolean {
   }
 }
 
+/**
+ * Settings as they were saved, in today's shape. Those saved while Veqi could
+ * also phone keep a Phone channel: a priority set to it goes to WhatsApp, else
+ * SMS, else the Kairen app, as it did when a call was not possible.
+ */
+export function savedCommunicationPreferences(saved: CommunicationPreferences | undefined): CommunicationPreferences {
+  if (!saved) return defaultCommunicationPreferences();
+  const { number, channels, priorityChannels, workingHours, doNotDisturb, telegramNotifications } = saved;
+  const fallback: PreferredChannel = channels.whatsapp ? "whatsapp" : channels.sms ? "sms" : "app";
+  const route = (choice: string): PreferredChannel => (choice === "phone" ? fallback : (choice as PreferredChannel));
+  return {
+    ...(number ? { number } : {}),
+    channels: { whatsapp: channels.whatsapp, sms: channels.sms },
+    priorityChannels: { critical: route(priorityChannels.critical), important: route(priorityChannels.important), normal: route(priorityChannels.normal) },
+    workingHours,
+    doNotDisturb,
+    ...(telegramNotifications ? { telegramNotifications } : {}),
+  };
+}
+
 /** The channel a priority really uses: its choice while that channel is enabled, else the Kairen app. */
 export function effectivePriorityChannel(preferences: Pick<CommunicationPreferences, "channels">, choice: PreferredChannel): PreferredChannel {
   return choice === "app" || preferences.channels[choice] ? choice : "app";
@@ -84,7 +103,7 @@ export function effectivePriorityChannel(preferences: Pick<CommunicationPreferen
  */
 export function validateCommunicationPreferences(input: unknown, numberVerified: boolean): CommunicationPreferences {
   if (typeof input !== "object" || input === null) throw new CommunicationPreferencesError("The communication settings are missing", "communication");
-  const { number, channels, priorityChannels, workingHours, doNotDisturb, proactiveCalls } = input as Record<string, unknown>;
+  const { number, channels, priorityChannels, workingHours, doNotDisturb } = input as Record<string, unknown>;
   let valid: string | undefined;
   if (typeof number === "string" && number.trim()) {
     const normalized = normalizePhoneNumber(number);
@@ -94,7 +113,6 @@ export function validateCommunicationPreferences(input: unknown, numberVerified:
     throw new CommunicationPreferencesError("The number must be text", "number");
   }
   if (typeof doNotDisturb !== "boolean") throw new CommunicationPreferencesError("Do Not Disturb must be on or off", "doNotDisturb");
-  if (typeof proactiveCalls !== "boolean") throw new CommunicationPreferencesError("Proactive calls must be on or off", "proactiveCalls");
   const enabled = {} as Record<CommunicationChannel, boolean>;
   for (const channel of COMMUNICATION_CHANNELS) {
     const value = (channels as Record<string, unknown> | undefined)?.[channel];
@@ -132,7 +150,6 @@ export function validateCommunicationPreferences(input: unknown, numberVerified:
     priorityChannels: routes,
     workingHours: { start: hours.start, end: hours.end, timezone: hours.timezone },
     doNotDisturb,
-    proactiveCalls,
     ...(telegram ? { telegramNotifications: telegram } : {}),
   };
 }

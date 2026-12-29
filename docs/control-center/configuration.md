@@ -58,7 +58,7 @@ always wins over a key entered on the screen, and both serve the same features:
 | Variable | What it serves |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Claude models, for the missions and Veqi; the documents Veqi reads. |
-| `OPENAI_API_KEY` | OpenAI models, for the missions and Veqi; dictation, Veqi's voice and phone calls, the Idea Lab's transcripts and search. |
+| `OPENAI_API_KEY` | OpenAI models, for the missions and Veqi; dictation, Veqi's voice, the Idea Lab's transcripts and search. |
 | `ELEVENLABS_API_KEY` | Optional: an ElevenLabs voice for Veqi, and its characters on the Spend page. |
 | `KAIREN_COMPATIBLE_URL` | Optional: the address of another service that speaks OpenAI's API (OpenRouter, Mistral, Groq, DeepSeek, Ollama). |
 | `KAIREN_COMPATIBLE_API_KEY` | That service's key, when it has one. Read only with the address. |
@@ -573,6 +573,28 @@ each launch.
 | claude | `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN` only | none |
 | report | none | none |
 
+#### QA opens the application
+
+QA on Claude Code runs in the same workflow, reading the pull request only.
+With **QA opens the application** on (project settings, Agent rules; off by
+default), it also uses the application (workflow input `live`): the claude
+job installs a browser, then the project's dependencies, and Claude Code
+starts the project, goes through the acceptance criteria in the browser and
+takes screenshots, which the report job posts to
+`POST /api/runner/verdict/screenshots` before the verdict.
+
+- **Cost**: up to 100 turns and $12, instead of 40 and $5, plus the minutes
+  of the install. The mission's cost ceiling still applies.
+- **What it needs**: QA seated on Claude Code, the central runner, and a
+  Vercel Blob store for the screenshots (six at most per check). They are
+  kept like a mission's attachments, at public but unguessable addresses,
+  and deleted with the project.
+- **Limits**: the machine has no secret, no database and no service of
+  yours. An application that cannot start without them is not opened: QA
+  judges the code and says why. That is never a finding.
+- **What runs there**: the pull request's own code, beside the Claude
+  credential and with no GitHub access, as in the developer runner.
+
 No job can write to the project's repository. The dispatch's token, made
 for each analysis and kept hashed, allows fetching that analysis's task,
 reporting its progress and posting its report, and nothing once the
@@ -948,7 +970,7 @@ the whole deployment:
 
 Dictation has its own page: [Voice dictation](../voice-dictation.md).
 
-### Phone, SMS, WhatsApp and Telegram
+### SMS, WhatsApp and Telegram
 
 Behind the beta feature of the same name ([below](#beta-features)).
 
@@ -957,16 +979,9 @@ Behind the beta feature of the same name ([below](#beta-features)).
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Your Twilio account. The token also proves that a call to Kairen's webhooks comes from Twilio. |
 | `TWILIO_WHATSAPP_FROM` | Kairen's WhatsApp sender, `+14155238886`. Turns WhatsApp on. Webhook: `/api/channels/whatsapp`. |
 | `TWILIO_SMS_FROM` | Kairen's SMS number: the fallback of an important notification. Needs WhatsApp too. |
-| `TWILIO_VOICE_STREAM_URL` | The address of the voice bridge, `wss://…/twilio/stream`. Turns phone calls on. Webhook: `/api/channels/voice`. |
-| `TWILIO_VOICE_FROM` | Kairen's phone number: lets Veqi place calls. |
-| `TWILIO_WHATSAPP_WEBHOOK_URL`, `TWILIO_VOICE_WEBHOOK_URL` | The webhook's address as set in Twilio, only when a proxy changes it on the way. |
-| `KAIREN_VOICE_BRIDGE_PORT` | The port the voice bridge (`npm run voice-bridge`) listens on: `PORT`, else `8787`, by default. |
+| `TWILIO_WHATSAPP_WEBHOOK_URL` | The webhook's address as set in Twilio, only when a proxy changes it on the way. |
 | `TELEGRAM_BOT_TOKEN` | Veqi's Telegram bot. `TELEGRAM_BOT_TOKEN_<NAME>` adds another. |
 | `TELEGRAM_WEBHOOK_SECRET` | The `secret_token` given to `setWebhook`; by default, derived from the bot's token. `TELEGRAM_WEBHOOK_SECRET_<NAME>` for another bot. |
-
-The voice bridge is a process of its own: give it the app's database and
-`AUTH_SECRET`, and it uses the OpenAI key entered in Settings; an
-`OPENAI_API_KEY` of its own wins.
 
 ### Mac app
 
@@ -1097,6 +1112,36 @@ composer; 400 a malformed body or a
 request the project refuses (an archived project…). Attachments are not
 accepted over HTTP.
 
+## Kairen in Claude
+
+Kairen is also a connector (a remote MCP server): from a conversation with
+Claude, a person lists their projects, creates missions, starts explorations,
+keeps ideas and answers the agents' questions. Its address is
+`https://<kairen>/api/mcp`; Settings, Connected apps (`/settings/apps`) shows
+it with the steps. Nothing is configured: it needs `AUTH_SECRET`, which signs
+people in already, and works with shared and with separate accounts.
+
+- **Signing in.** Claude opens `/connect/authorize`, where the person, signed
+  in to Kairen as usual, allows it. Each person has their own connection, seen
+  and disconnected in Settings, Connected apps. It ends by itself after 60
+  days without use, and stops at the next call when the person is no longer
+  admitted to this Kairen (`KAIREN_ALLOWED_EMAILS`, or removed in People).
+- **What it cannot do.** Merge, release, accept work the checks refused, raise
+  a cost limit, cancel, delete, change settings, or read a key: those stay on
+  Kairen's screens. A mission it creates follows its project's own rules, so on
+  an Autopilot project it may still merge and be released by itself.
+- **Who pays.** The conversation runs on the person's Claude plan; missions and
+  explorations run on Kairen's AI connection, as from the composer.
+- **Which apps.** Claude (web, desktop, mobile) and programs on the person's
+  computer such as Claude Code
+  (`claude mcp add --transport http kairen https://<kairen>/api/mcp`). No other
+  site can register: see `allowedRedirect` in `src/lib/connector/oauth.ts`.
+- **What is stored.** One row for each connection in `kairen_app_connections`,
+  its tokens hashed. Changing `AUTH_SECRET` makes every app register again.
+
+Claude's servers must reach the address: a Kairen on `localhost` works with
+Claude Code only, and so does a preview deployment behind Vercel's protection.
+
 ## Creating projects over HTTP
 
 `POST /api/projects` creates a project as the "New project" form does (it
@@ -1140,7 +1185,7 @@ production deployment is `production` and anything else is `qa`.
 | SaaS launch: legal entities, Stripe preferences, and the missions that make a prototype sellable | `FEATURE_FLAG_SAAS_LAUNCH` | No SaaS launch card on a project; no agency name, legal entity, Stripe account nor defaults on `/agency` |
 | Idea Lab | `FEATURE_FLAG_IDEA_LAB` | No sidebar entry; its screens and its Telegram webhook answer 404; its scheduled jobs do nothing and answer `disabled` |
 | Marathon: one long build by a single model | `FEATURE_FLAG_MARATHON` | No marathon brief in an exploration; **Launch the project** opens the MVP in an exploration, to build as a mission or a plan |
-| WhatsApp, SMS, phone calls and Telegram notifications | `FEATURE_FLAG_REN_MULTI_CHANNEL` | No Communication settings; Kairen sends nothing on these channels. Veqi still answers a Telegram account linked earlier; linking a new one needs the number saved in Communication settings |
+| WhatsApp, SMS and Telegram notifications | `FEATURE_FLAG_REN_MULTI_CHANNEL` | No Communication settings; Kairen sends nothing on these channels. Veqi still answers a Telegram account linked earlier; linking a new one needs the number saved in Communication settings |
 
 Kairen HQ (`/office`), the 3D office of your agents, is in beta too. It has no
 flag: it only shows what the other screens already say, and changes nothing.

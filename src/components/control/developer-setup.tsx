@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CLAUDE_APP_URL, type SetupInspection } from "@/lib/control-plane/github/setup-check";
+import { RUNS_ON_VARIABLE } from "@/lib/control-plane/github/developer-setup";
 import type { ActionState } from "./action-state";
 import { ActionButton } from "./forms";
 import { buttonClass, ButtonLink, Card, cx, relativeTime, StatusToneBadge, WorkingDot, type StatusTone } from "./ui";
@@ -58,8 +59,45 @@ function Step({ number, title, state, children, action }: { number: number; titl
   );
 }
 
+/** Whose machines run Claude Code: GitHub's unless the repository names another provider's. */
+function MachineChoice({ own, variablesUrl }: { own: boolean; variablesUrl: string }) {
+  return (
+    <Card>
+      <details className="group" data-field="machine-choice">
+        <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-foreground hover:bg-surface-alt">Avoid a large GitHub bill (optional)</summary>
+        <div className="space-y-2.5 border-t border-surface-border px-5 py-4 text-sm text-muted-foreground">
+          <p>Claude Code runs on GitHub&apos;s machines. On a private repository, each run uses your account&apos;s free Actions minutes, then GitHub bills the rest. Set a budget in GitHub&apos;s billing settings to cap it.</p>
+          <p>
+            Other providers, such as{" "}
+            <a href="https://www.ubicloud.com/use-cases/github-actions" target="_blank" rel="noreferrer" className="font-medium text-accent-strong hover:underline">
+              Ubicloud
+            </a>
+            , rent machines for less. Create an account there, connect this repository, then{" "}
+            {own ? (
+              <>
+                put the machine&apos;s name in your workflow&apos;s <Code>runs-on</Code>.
+              </>
+            ) : (
+              <>
+                add a variable named <Code>{RUNS_ON_VARIABLE}</Code> holding the machine&apos;s name, for example <Code>ubicloud-standard-2</Code>.
+              </>
+            )}
+          </p>
+          <p>That provider&apos;s machines then see your code and your Anthropic key while Claude Code works. Choose one that gives every run a fresh machine.</p>
+          <p>Run the check again afterwards. If it never starts, the name is wrong or the provider is not connected. Your project&apos;s own tests keep the machines their workflow names.</p>
+          {own ? null : (
+            <a href={variablesUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
+              Add the variable on GitHub
+            </a>
+          )}
+        </div>
+      </details>
+    </Card>
+  );
+}
+
 /** The guided setup of Claude Code in the project's own repository: four steps, the last one a real try. */
-export function DeveloperSetupGuide({ inspection, slug, installAction, checkAction }: { inspection: SetupInspection; slug: string; installAction: SetupAction; checkAction: SetupAction }) {
+export function DeveloperSetupGuide({ inspection, slug, variablesUrl, installAction, checkAction }: { inspection: SetupInspection; slug: string; variablesUrl: string; installAction: SetupAction; checkAction: SetupAction }) {
   const { workflow, secret, check, ready } = inspection;
   const steps = setupSteps(inspection);
   const next = nextStep(steps);
@@ -146,6 +184,7 @@ export function DeveloperSetupGuide({ inspection, slug, installAction, checkActi
           </Step>
         </ol>
       </Card>
+      <MachineChoice own={workflow.status === "own"} variablesUrl={variablesUrl} />
     </div>
   );
 }

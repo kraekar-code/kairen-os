@@ -30,7 +30,7 @@ function preferences(overrides: Partial<CommunicationPreferences> = {}): Communi
   return {
     ...defaultCommunicationPreferences(),
     number: PHONE,
-    channels: { whatsapp: true, sms: true, phone: false },
+    channels: { whatsapp: true, sms: true },
     priorityChannels: { critical: "whatsapp", important: "whatsapp", normal: "whatsapp" },
     workingHours: { start: "09:00", end: "18:00", timezone: "UTC" },
     doNotDisturb: true,
@@ -71,14 +71,12 @@ test("the resolver sends on the priority's channel, with SMS as fallback for imp
   assert.deepEqual(resolveEscalation(preferences(), "important", MORNING), { kind: "send", channels: ["whatsapp", "sms"] });
   assert.deepEqual(resolveEscalation(preferences(), "critical", MORNING), { kind: "send", channels: ["whatsapp", "sms"] });
   assert.deepEqual(resolveEscalation(preferences(), "normal", MORNING), { kind: "send", channels: ["whatsapp"] });
-  assert.deepEqual(resolveEscalation(preferences({ channels: { whatsapp: true, sms: false, phone: false } }), "important", MORNING), { kind: "send", channels: ["whatsapp"] });
+  assert.deepEqual(resolveEscalation(preferences({ channels: { whatsapp: true, sms: false } }), "important", MORNING), { kind: "send", channels: ["whatsapp"] });
   assert.deepEqual(resolveEscalation(preferences({ priorityChannels: { critical: "sms", important: "sms", normal: "app" } }), "important", MORNING), { kind: "send", channels: ["sms"] });
   assert.deepEqual(resolveEscalation(preferences({ priorityChannels: { critical: "app", important: "app", normal: "app" } }), "critical", MORNING), { kind: "app" });
   // A disabled channel is the Kairen app, and no number means nothing leaves Kairen.
-  assert.deepEqual(resolveEscalation(preferences({ channels: { whatsapp: false, sms: false, phone: false } }), "important", MORNING), { kind: "app" });
+  assert.deepEqual(resolveEscalation(preferences({ channels: { whatsapp: false, sms: false } }), "important", MORNING), { kind: "app" });
   assert.deepEqual(resolveEscalation(preferences({ number: undefined }), "critical", MORNING), { kind: "app" });
-  // No calls yet: Phone goes to WhatsApp.
-  assert.deepEqual(resolveEscalation(preferences({ channels: { whatsapp: true, sms: false, phone: true }, priorityChannels: { critical: "phone", important: "app", normal: "app" } }), "critical", MORNING), { kind: "send", channels: ["whatsapp"] });
 });
 
 test("outside the working hours Do Not Disturb holds a message until the window opens, except a critical one", () => {
@@ -157,7 +155,7 @@ function decision(id: string, projectId: string, kind: DecisionKind, createdAt: 
 
 async function setup(options: { proactive?: boolean; verified?: boolean; settings?: Partial<CommunicationPreferences> } = {}) {
   let clock = NIGHT;
-  const senders: Record<Exclude<OutboundChannel, "phone">, ReturnType<typeof fakeSender>> = { whatsapp: fakeSender(), sms: fakeSender() };
+  const senders: Record<OutboundChannel, ReturnType<typeof fakeSender>> = { whatsapp: fakeSender(), sms: fakeSender() };
   const harness = createHarness({
     now: () => clock,
     models: [{ id: "anthropic.opus", label: "Claude Opus 5", provider: "anthropic" as const, model: "claude-opus-5", effort: true }],

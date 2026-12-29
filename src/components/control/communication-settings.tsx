@@ -18,7 +18,6 @@ const STATUS: Record<NumberStatus, { label: string; tone: string }> = {
 const CHANNEL_STATUS: Record<CommunicationChannel, string> = {
   whatsapp: "Messages and voice notes on WhatsApp",
   sms: "Text messages, as a fallback for important notifications",
-  phone: "Calls to your number",
 };
 
 const TIMEZONES = ["UTC", "Europe/Paris", "Europe/London", "Europe/Berlin", "America/New_York", "America/Chicago", "America/Los_Angeles", "Asia/Tokyo", "Asia/Singapore", "Australia/Sydney"];
@@ -41,10 +40,10 @@ function ToggleRow({ name, label, hint, checked, onChange, disabled, note }: { n
 
 /**
  * Veqi's Communication settings: the connected number, the channels, a channel
- * per notification priority, working hours with Do Not Disturb and the
- * permission for proactive calls, saved together at the team revision they
- * were read at. Settings only: nothing here sends a message. A stale save
- * keeps the edits on screen under a conflict banner.
+ * per notification priority, working hours and Do Not Disturb, saved
+ * together at the team revision they were read at. Settings only: nothing here
+ * sends a message. A stale save keeps the edits on screen under a conflict
+ * banner.
  */
 export function CommunicationSettings({ action, preferences, numberStatus, revision }: { action: (state: ActionState, form: FormData) => Promise<ActionState>; preferences: CommunicationPreferences; numberStatus: NumberStatus; revision: number }) {
   const { state, formAction, pending } = useFormActionState(action);
@@ -59,7 +58,6 @@ export function CommunicationSettings({ action, preferences, numberStatus, revis
   const [routes, setRoutes] = useState(preferences.priorityChannels);
   const [hours, setHours] = useState(preferences.workingHours);
   const [dnd, setDnd] = useState(preferences.doNotDisturb);
-  const [calls, setCalls] = useState(preferences.proactiveCalls);
   const [telegram, setTelegram] = useState(() => telegramNotificationSettings(preferences));
   const [dismissed, setDismissed] = useState<ActionState | null>(null);
   const [savedHidden, setSavedHidden] = useState<ActionState | null>(null);
@@ -147,7 +145,7 @@ export function CommunicationSettings({ action, preferences, numberStatus, revis
         <ul className="divide-y divide-surface-border lg:grid lg:grid-cols-2 lg:divide-y-0">
           {NOTIFICATION_PRIORITIES.map((priority: NotificationPriority) => {
             const choice = routes[priority];
-            const effective = effectivePriorityChannel({ channels: { ...channels, whatsapp: channels.whatsapp && verified, sms: channels.sms && verified, phone: channels.phone && verified } }, choice);
+            const effective = effectivePriorityChannel({ channels: { ...channels, whatsapp: channels.whatsapp && verified, sms: channels.sms && verified } }, choice);
             const options: PreferredChannel[] = [...enabled, "app"];
             return (
               <li key={priority} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
@@ -205,13 +203,6 @@ export function CommunicationSettings({ action, preferences, numberStatus, revis
         </div>
         <ul className="border-t border-surface-border">
           <ToggleRow name="doNotDisturb" label="Do not disturb outside working hours" hint="Veqi stays quiet outside these hours" checked={dnd} onChange={setDnd} />
-        </ul>
-      </Card>
-
-      <Card>
-        <CardHeader title="Proactive calls" />
-        <ul>
-          <ToggleRow name="proactiveCalls" label="Allow Veqi to call me when something urgent needs attention" hint="Veqi may place a phone call, within your working hours, when a critical issue needs you, such as a blocked mission or a failed release. Off, he never calls first." checked={calls} onChange={setCalls} />
         </ul>
       </Card>
 

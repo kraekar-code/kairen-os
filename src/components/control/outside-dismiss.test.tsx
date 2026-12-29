@@ -134,7 +134,7 @@ test("both the notification panel and the account menu still render as closed <d
   const noop = async () => {};
   for (const html of [
     renderToStaticMarkup(<NotificationCenter notifications={[]} unread={0} markReadAction={noop} markAllReadAction={noop} />),
-    renderToStaticMarkup(<AccountMenu initial="K" email="kairen@example.com" signOutAction={noop} />),
+    renderToStaticMarkup(<AccountMenu initial="K" handle="kairen@example.com" signOutAction={noop} />),
   ]) {
     assert.match(html, /^<details class="group relative"><summary/);
   }

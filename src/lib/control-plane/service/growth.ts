@@ -4,6 +4,7 @@ import { canDiagnose, DIAGNOSABLE_DECISION_KINDS } from "../blocker-dossier";
 import { BusinessCoachError } from "../business-coach";
 import { AUDIT_ROLES, type AuditRole, type AuditRun, BACKLOG_PRIORITIES, type BacklogItem, type BacklogJob, type CoachAction, type CoachRun, type Exploration, type FrictionLead, type FrictionReview, type Idea, type Mission, type MissionAttachment, type MissionTrack, type Project } from "../domain/types";
 import { backlogItemQuestion, backlogItemRequest, blockerDossierQuestion, coachActionIdea, coachActionQuestion, frictionLeadIdea, frictionLeadQuestion } from "../explorations";
+import { SkillLearningError } from "../skill-learning";
 import { FrictionReviewError, frictionScope } from "../friction-review";
 import type { IntakeResult } from "../orchestrator";
 import { KAIREN_PLATFORM_PROJECT_SLUG } from "../recommendations";
@@ -56,6 +57,23 @@ export abstract class GrowthService extends ReadService {
       return await (project ? this.command("runFrictionReview", { project, scope: frictionScope(ownerId), role: "product_owner", args: [ownerId] }, review) : review());
     } catch (error) {
       if (error instanceof FrictionReviewError) throw new ValidationError(error.message, "friction");
+      throw error;
+    }
+  }
+
+  /** Why the Product Owner's seat cannot write skills now; undefined when it can. */
+  async skillSuggestionsUnavailable(ownerId: string): Promise<string | undefined> {
+    const project = (await this.store.listProjects(ownerId)).find((candidate) => candidate.status !== "archived");
+    const seat = this.orchestrator.learning.seat(project);
+    return seat.available ? undefined : seat.reason;
+  }
+
+  /** Reads what QA and review sent back and stores the skills it suggests for the Developer; how many were added. */
+  async suggestSkills(ownerId: string): Promise<number> {
+    try {
+      return (await this.orchestrator.learning.look(ownerId)).length;
+    } catch (error) {
+      if (error instanceof SkillLearningError) throw new ValidationError(error.message, "learning");
       throw error;
     }
   }

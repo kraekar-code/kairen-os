@@ -1706,7 +1706,7 @@ test("correctionHistory records each round in order, is bounded, and survives th
   const { harness, project, number } = await sterileHarness({ pushCommits: true });
   const first = await mission(harness, project, number);
   assert.equal(first.correctionHistory?.length, 1);
-  assert.deepEqual(first.correctionHistory?.[0], first.lastCorrection);
+  assert.deepEqual(first.correctionHistory?.[0], { ...first.lastCorrection, source: "ci" }, "with what sent it back");
   // Rounds already recorded by earlier rounds are kept, oldest first, and trimmed to the cap.
   const seeded = Array.from({ length: CORRECTION_HISTORY_CAP }, (_, index) => ({ findings: [`old ${index}`], headSha: `sha-${index}` }));
   await harness.store.updateMission({ ...first, correctionHistory: seeded });
@@ -1715,7 +1715,7 @@ test("correctionHistory records each round in order, is bounded, and survives th
   assert.equal(second.corrections, 2);
   assert.equal(second.correctionHistory?.length, CORRECTION_HISTORY_CAP);
   assert.deepEqual(second.correctionHistory?.slice(0, -1), seeded.slice(1));
-  assert.deepEqual(second.correctionHistory?.at(-1), second.lastCorrection);
+  assert.deepEqual(second.correctionHistory?.at(-1), { ...second.lastCorrection, source: "ci" });
   assert.ok(CORRECTION_HISTORY_CAP >= 3);
 });
 
@@ -1725,7 +1725,7 @@ test("a sterile block keeps and extends correctionHistory", async () => {
   const blocked = await mission(harness, project, number);
   assert.equal(blocked.status, "blocked");
   assert.equal(blocked.correctionHistory?.length, 2);
-  assert.deepEqual(blocked.correctionHistory?.at(-1), blocked.lastCorrection);
+  assert.deepEqual(blocked.correctionHistory?.at(-1), { ...blocked.lastCorrection, source: "ci" });
 });
 
 test("reappearedDisputedFindings matches a normalised finding of an earlier round the developer answered", () => {

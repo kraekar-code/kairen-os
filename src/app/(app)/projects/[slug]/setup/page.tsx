@@ -2,6 +2,7 @@ import { checkDeveloperAction, installDeveloperAction } from "@/app/(app)/action
 import { DeveloperSetupGuide } from "@/components/control/developer-setup";
 import { AutoRefresh } from "@/components/control/navigation";
 import { ButtonLink, EmptyState, ExternalLink, PageHeader } from "@/components/control/ui";
+import { newVariableUrl } from "@/lib/control-plane/github/developer-setup";
 import { getControlPlane } from "@/lib/control-plane/runtime";
 import { currentUser } from "../../../data";
 
@@ -14,8 +15,8 @@ export default async function DeveloperSetupPage({ params }: PageProps<"/project
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <PageHeader title="Set up the Developer" description={repository ? `Claude Code writes the code in ${repository}, on GitHub's machines and on your own Anthropic key.` : "Claude Code writes the code in the project's repository."} />
-      {inspection ? (
-        <DeveloperSetupGuide inspection={inspection} slug={slug} installAction={installDeveloperAction.bind(null, slug)} checkAction={checkDeveloperAction.bind(null, slug)} />
+      {inspection && project.repository ? (
+        <DeveloperSetupGuide inspection={inspection} slug={slug} variablesUrl={newVariableUrl(project.repository)} installAction={installDeveloperAction.bind(null, slug)} checkAction={checkDeveloperAction.bind(null, slug)} />
       ) : (
         <EmptyState title="Nothing to set up yet">
           <p>{problem}</p>

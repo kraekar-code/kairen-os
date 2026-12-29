@@ -1,6 +1,11 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
-import { isAllowedEmail } from "./access";
-import type { AuthenticatedIdentity } from "./server";
+/** Who the app signs in as. It works with shared accounts only, where everyone has an address. */
+export interface DesktopIdentity {
+  id: string;
+  email: string;
+  name: string | null;
+  image: string | null;
+}
 
 /**
  * Signing in the macOS app (Tauri). Google refuses its sign-in inside an
@@ -47,7 +52,7 @@ export function challengeOf(verifier: string): string {
 }
 
 /** The one-time code the browser hands to the app through `kairen://auth`. */
-export function issueDesktopCode(input: { identity: AuthenticatedIdentity; challenge: string; secret: string; now: number }): string {
+export function issueDesktopCode(input: { identity: DesktopIdentity; challenge: string; secret: string; now: number }): string {
   const { identity, challenge, secret, now } = input;
   if (!isChallenge(challenge)) throw new Error("invalid challenge");
   const payload: CodePayload = { v: VERSION, id: identity.id, email: identity.email, name: identity.name, image: identity.image, ch: challenge, exp: now + CODE_TTL_MS };
@@ -59,11 +64,11 @@ export function issueDesktopCode(input: { identity: AuthenticatedIdentity; chall
 
 /**
  * The identity a code was issued for, or null when the code is malformed,
- * forged, expired, or the verifier does not match its challenge, or the
- * email is no longer allowed. Never throws.
+ * forged, expired, or the verifier does not match its challenge. Whether
+ * it is still admitted is the caller's to check. Never throws.
  */
-export function redeemDesktopCode(input: { code: string; verifier: string; secret: string; now: number; allowedEmails: string | undefined }): AuthenticatedIdentity | null {
-  const { code, verifier, secret, now, allowedEmails } = input;
+export function redeemDesktopCode(input: { code: string; verifier: string; secret: string; now: number }): DesktopIdentity | null {
+  const { code, verifier, secret, now } = input;
   if (!VERIFIER_PATTERN.test(verifier)) return null;
   let payload: CodePayload;
   try {
@@ -79,7 +84,7 @@ export function redeemDesktopCode(input: { code: string; verifier: string; secre
   const expected = Buffer.from(payload.ch);
   const actual = Buffer.from(challengeOf(verifier));
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
-  if (!payload.id || !isAllowedEmail(payload.email, allowedEmails)) return null;
+  if (!payload.id || !payload.email) return null;
   return { id: payload.id, email: payload.email, name: payload.name ?? null, image: payload.image ?? null };
 }
 
@@ -95,7 +100,7 @@ export type DesktopCodeOutcome = { status: 400 | 403 } | { status: 303; location
  * from Kairen's own origin, 400 for a bad challenge, back to the confirmation
  * page without a session, else the app's URL with a fresh code.
  */
-export function desktopCodeOutcome(input: { origin: string | null; appOrigin: string; challenge: unknown; identity: AuthenticatedIdentity | null; secret: string | undefined; now: number }): DesktopCodeOutcome {
+export function desktopCodeOutcome(input: { origin: string | null; appOrigin: string; challenge: unknown; identity: DesktopIdentity | null; secret: string | undefined; now: number }): DesktopCodeOutcome {
   const { origin, appOrigin, challenge, identity, secret, now } = input;
   if (origin !== appOrigin) return { status: 403 };
   if (!secret || typeof challenge !== "string" || !isChallenge(challenge)) return { status: 400 };

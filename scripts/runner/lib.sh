@@ -46,6 +46,13 @@ INSTALL_NOTE="$KAIREN_TEMP/kairen-install.txt"
 # checkout.sh → run-claude.sh, on a pull request's round whose base moved on: "merged <base>", or
 # "conflicts <base>" then the conflicted paths one per line; absent when nothing was merged.
 MERGE_NOTE="$KAIREN_TEMP/kairen-merge.txt"
+# browser.sh → run-claude.sh, when QA opens the application: the browser server's folder, and the
+# note "ready" or "failed", absent when it never ran.
+BROWSER_DIR="$KAIREN_TEMP/kairen-browser"
+BROWSER_NOTE="$KAIREN_TEMP/kairen-browser.txt"
+# Where Claude saves its screenshots, in the checkout: the browser server writes nowhere else.
+SCREENSHOTS_NAME="kairen-qa"
+SCREENSHOTS_DIR="$WORK_DIR/$SCREENSHOTS_NAME"
 TITLE_FILE="$OUT_DIR/kairen-pr-title.txt"
 BODY_FILE="$OUT_DIR/kairen-pr-body.md"
 # Claude Code's output (--output-format stream-json: a JSON object per line), and its result object, the last line.
@@ -62,6 +69,11 @@ RESULT_BUNDLE="$RESULT_DIR/work.bundle"
 RESULT_JSON="$RESULT_DIR/claude.json"
 RESULT_TITLE="$RESULT_DIR/kairen-pr-title.txt"
 RESULT_BODY="$RESULT_DIR/kairen-pr-body.md"
+# QA's screenshots, claude → report: at most this many, none larger than this many bytes (MAX_SCREENSHOTS
+# and MAX_SCREENSHOT_BYTES in src/lib/control-plane/verdict-screenshots.ts, which checks them again).
+RESULT_SCREENSHOTS="$RESULT_DIR/screenshots"
+MAX_SCREENSHOTS=6
+MAX_SCREENSHOT_BYTES=2000000
 # Why the job failed: reason.sh hands it to the job's outputs, report-failure posts it.
 FAILURE_FILE="$KAIREN_TEMP/kairen-failure.md"
 # Every comment the runner posts starts with this: Kairen's observer skips comments starting with **Kairen.
@@ -216,8 +228,15 @@ validate_analysis_inputs() {
   if [[ -n "${KAIREN_ANALYSIS_PR:-}" && -z "${KAIREN_ANALYSIS_HEAD_SHA:-}" ]] || [[ -z "${KAIREN_ANALYSIS_PR:-}" && -n "${KAIREN_ANALYSIS_HEAD_SHA:-}" ]]; then
     fail "$refused pull_request and head_sha: both, or neither."
   fi
+  [ -z "${KAIREN_LIVE:-}" ] || [[ "$KAIREN_LIVE" =~ ^(true|false)$ ]] || fail "$refused live=\"$KAIREN_LIVE\": true or false, or empty."
+  ! live_mode || [ -n "${KAIREN_ANALYSIS_PR:-}" ] || fail "$refused live=\"true\": only on a pull request."
   validate_run_inputs
 }
+
+# QA opening the application (the workflow's input live, set by a project's setting in Kairen): an
+# analysis of a pull request whose claude job installs the project, starts it and drives a browser
+# in it. The project's own code then runs beside the Claude credential, as in the developer runner.
+live_mode() { analysis_mode && [ "${KAIREN_LIVE:-}" = true ]; }
 
 # The dispatch's token for Kairen (progress, and an analysis's task and report), from the event
 # payload, never from the environment, so that no step's log ever shows it; empty when unusable.

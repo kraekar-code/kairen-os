@@ -1,6 +1,7 @@
 import { errorMessage } from "@/lib/error-message";
 import { unblockPlanEnabled } from "@/lib/feature-flags";
 import { assignmentFor, type AvailableAgent, independenceWarnings, ROLE_INFO, TEAM_ROLES, teamWithDefaults } from "../agents/catalog";
+import { type ArticleEffect, articleEffects } from "../agents/article-effect";
 import { type AIUsageRecord, usageRecords, veqiUsageRecords } from "../ai-usage";
 import { canDiagnose } from "../blocker-dossier";
 import { BRANCH_MAP_DAYS, BRANCH_MAP_LINES_PER_LOAD, BRANCH_MAP_MAX_EVENTS, type BranchMapData, branchMapData } from "../branch-map";
@@ -8,7 +9,7 @@ import { agentRoster, controlCenterKpis, type ProjectState, splitRelation, workf
 import { missionTimeline } from "../domain/mission-machine";
 import { releaseReadiness } from "../domain/release";
 import { missionAreas, overlappingAreas } from "../domain/scheduling";
-import type { Activity, AgentRun, BranchEvent, Decision, Exploration, Mission, Project, TeamAssignment } from "../domain/types";
+import type { Activity, AgentArticle, AgentRole, AgentRun, BranchEvent, Decision, Exploration, Mission, Project, SkillLearning, TeamAssignment } from "../domain/types";
 import { openExplorations, type ProjectChange, projectChanges } from "../overview";
 import type { RunnerProgress } from "../runner-progress";
 import { latestUnblockPlan, type UnblockPlanView, unblockPlanView } from "../unblock-plan";
@@ -17,6 +18,18 @@ import { activeFromCounts, activeWork, healthFromCounts, summarizeProject, type 
 import type { WorkflowExploration, WorkflowInput } from "../workflows";
 import { ProjectService } from "./projects";
 import type { DashboardProject, DashboardView, MissionView, ProjectListResult, SidebarProject } from "./views";
+
+/** How many of a project's latest runs are read to find one role's. */
+const ROLE_RUNS_READ = 200;
+
+/** A run on its role's page. */
+export interface RoleRun {
+  run: AgentRun;
+  projectName: string;
+  projectSlug: string;
+  missionNumber?: number;
+  missionTitle?: string;
+}
 
 /** What the pages load. */
 export abstract class ReadService extends ProjectService {
@@ -72,6 +85,30 @@ export abstract class ReadService extends ProjectService {
       roster: agentRoster(projectCards),
       usage: [...cards.flatMap(({ records }) => records), ...veqiRecords],
     };
+  }
+
+  /** One role's latest runs across the active projects, newest first, each with its mission's title and address. */
+  async roleRuns(ownerId: string, role: AgentRole, limit = 25): Promise<RoleRun[]> {
+    const projects = (await this.store.listProjects(ownerId)).filter((project) => project.status !== "archived");
+    const perProject = await Promise.all(
+      projects.map(async (project) => {
+        const runs = (await this.store.listRuns(project.id, { limit: ROLE_RUNS_READ })).filter((run) => run.role === role).slice(0, limit);
+        const missions = runs.some((run) => run.missionId) ? new Map((await this.store.listMissions(project.id)).map((mission) => [mission.id, mission])) : undefined;
+        return runs.map((run): RoleRun => {
+          const mission = run.missionId ? missions?.get(run.missionId) : undefined;
+          return { run, projectName: project.name, projectSlug: project.slug, ...(mission ? { missionNumber: mission.number, missionTitle: mission.title } : {}) };
+        });
+      }),
+    );
+    return perProject.flat().sort((a, b) => b.run.startedAt.localeCompare(a.run.startedAt)).slice(0, limit);
+  }
+
+  /** What each article given to a role changed on its missions (`agents/article-effect.ts`), by article id. */
+  async articleEffects(ownerId: string, role: AgentRole, articleIds: readonly string[]): Promise<Record<string, ArticleEffect>> {
+    if (articleIds.length === 0) return {};
+    const ids = (await this.store.listProjects(ownerId)).map((project) => project.id);
+    const [runs, missions] = await Promise.all([this.store.listArticleRuns(ids, role), Promise.all(ids.map((id) => this.store.listMissions(id)))]);
+    return articleEffects(articleIds, runs, missions.flat());
   }
 
   /** The branch map (branch-map.ts) of one project, or of every active project without `slug`: the last BRANCH_MAP_DAYS days. */
@@ -396,11 +433,11 @@ export abstract class ReadService extends ProjectService {
    * in particular, independence warnings, and a default seat for any role
    * added since the team was saved.
    */
-  async teamEditor(ownerId: string): Promise<{ agents: AvailableAgent[]; warnings: string[]; team: TeamAssignment[]; revision: number }> {
+  async teamEditor(ownerId: string): Promise<{ agents: AvailableAgent[]; warnings: string[]; team: TeamAssignment[]; library: AgentArticle[]; learning?: SkillLearning; revision: number }> {
     // The store first: its reads refresh the AI connection that decides which agents exist.
     const stored = await this.ownerTeam(ownerId);
     const agents = this.agents.agents(ownerId);
     const team = teamWithDefaults(stored.team, agents);
-    return { agents, warnings: independenceWarnings(team, agents), team, revision: stored.revision };
+    return { agents, warnings: independenceWarnings(team, agents), team, library: stored.library ?? [], ...(stored.learning ? { learning: stored.learning } : {}), revision: stored.revision };
   }
 }

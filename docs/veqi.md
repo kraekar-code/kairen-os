@@ -2,7 +2,7 @@
 
 Veqi is Kairen's personal AI assistant: Veqi Focus (`/veqi`, Kairen's main
 conversation space), the Assistant dock and its chat, the voice call, "New
-idea with Veqi" and the messaging channels (WhatsApp, phone). Its settings are on `/veqi/settings`. It was called Ren until the rebrand; its
+idea with Veqi" and the messaging channels (WhatsApp, Telegram). Its settings are on `/veqi/settings`. It was called Ren until the rebrand; its
 capabilities, personality and workflows did not change with the name.
 
 Veqi serves Kairen only (see [architecture.md](veqi/architecture.md) for Veqi

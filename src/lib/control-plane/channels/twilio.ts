@@ -17,7 +17,7 @@ import type { ChannelProvider, InboundChannelMessage, InboundMedia } from "./pro
  */
 
 export const TWILIO_SIGNATURE_HEADER = "x-twilio-signature";
-export const TWILIO_API = "https://api.twilio.com";
+const TWILIO_API = "https://api.twilio.com";
 /** A WhatsApp message's longest body Twilio sends; a longer reply goes out in parts. */
 export const TWILIO_MAX_BODY_CHARS = 1600;
 

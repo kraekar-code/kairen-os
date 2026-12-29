@@ -1,14 +1,17 @@
+import type { Member, MemberStore } from "@/lib/auth/membership";
 import type { GitHubIdentity } from "../github/access";
+import type { AppConnection } from "@/lib/connector/connections";
 import type { SqlClient } from "@/lib/council/sql";
 import { CREATE_DESIGN_SYSTEM_TITLE } from "../design-system";
 import type { AgencyProfile } from "../domain/agency";
 import type { AiConnectionRecord, PlanTask } from "../domain/ai";
 import { isTerminal } from "../domain/mission-machine";
-import type { Activity, AgentRun, AuditRole, AuditRun, BacklogItem, BacklogJob, BranchEvent, ChannelNumber, CoachRun, Decision, Deliverable, DocumentationJob, Exploration, ExplorationListing, FrictionReview, Idea, IdeaSession, IdeaSessionLaunch, IdeaSessionMessage, IdeaSessionStatus, IdeaStatus, ISODateTime, MessagingChannel, Mission, MissionStatus, MockupScreen, MockupVersion, MockupVersionDraft, ModelCall, Notification, OwnerSettings, OwnerTeam, Project, ProjectProvisioningUpdate, ProjectVisit, PushSubscriptionRecord, Release, UsageEvent } from "../domain/types";
+import type { Activity, AgentRole, AgentRun, AuditRole, AuditRun, BacklogItem, BacklogJob, BranchEvent, ChannelNumber, CoachRun, Decision, Deliverable, DocumentationJob, Exploration, ExplorationListing, FrictionReview, Idea, IdeaSession, IdeaSessionLaunch, IdeaSessionMessage, IdeaSessionStatus, IdeaStatus, ISODateTime, MessagingChannel, Mission, MissionStatus, MockupScreen, MockupVersion, MockupVersionDraft, ModelCall, Notification, OwnerSettings, OwnerTeam, Project, ProjectProvisioningUpdate, ProjectVisit, PushSubscriptionRecord, Release, UsageEvent } from "../domain/types";
 import type { ProjectBrief } from "../project-brief";
 import type { Recommendation, RecommendationJob } from "../recommendations";
 import type { RunnerProgress } from "../runner-progress";
 import type { RunUsage } from "../usage";
+import type { ArticleRun } from "../agents/article-effect";
 
 /** What a store answers, whatever keeps the data. */
 
@@ -98,7 +101,16 @@ export type ExtensionStorage =
   | { kind: "sql"; /** The client, with the schema applied. */ sql(): Promise<SqlClient> }
   | { kind: "memory"; collections: Record<string, ExtensionRecord[]>; changed(): void };
 
-export interface ControlStore {
+/** An account erased a moment ago (`account-deletion.ts`). */
+export interface Erasure {
+  ownerId: string;
+  at: ISODateTime;
+  /** A host may come back at once with the same account: only Veqi's leftovers are swept then. */
+  host: boolean;
+  veqiAccountId?: string;
+}
+
+export interface ControlStore extends MemberStore {
   /**
    * The owner's team. With none saved yet, the first read builds it from the
    * teams their projects kept (`inferOwnerTeam`) and saves it; undefined
@@ -278,6 +290,8 @@ export interface ControlStore {
   listRuns(projectId: string, options?: ListOptions): Promise<AgentRun[]>;
   /** Every run of the project that recorded usage, whatever its age: what the project's cost adds up. */
   listRunUsage(projectId: string): Promise<RunUsage[]>;
+  /** One role's mission runs across the projects, oldest first, each with the owner's articles it was given: what a skill's effect is read from. */
+  listArticleRuns(projectIds: readonly string[], role: AgentRole): Promise<ArticleRun[]>;
 
   appendActivity(activity: Activity): Promise<void>;
   /** Newest first, across the given projects. */
@@ -449,10 +463,26 @@ export interface ControlStore {
   getAccountAiConnection(ownerId: string): Promise<AiConnectionRecord | undefined>;
   saveAccountAiConnection(ownerId: string, record: AiConnectionRecord): Promise<void>;
 
+  /** The apps people connected to their account, such as Claude (`lib/connector/connections.ts`). */
+  createAppConnection(connection: AppConnection): Promise<boolean>;
+  getAppConnection(id: string): Promise<AppConnection | undefined>;
+  listAppConnections(ownerId: string): Promise<AppConnection[]>;
+  updateAppConnection(connection: AppConnection, refreshHash: string): Promise<boolean>;
+  deleteAppConnection(ownerId: string, id: string): Promise<boolean>;
+
   /** Who the account's owner is on GitHub (`github/access.ts`). */
   getGitHubIdentity(ownerId: string): Promise<GitHubIdentity | undefined>;
   saveGitHubIdentity(ownerId: string, identity: GitHubIdentity): Promise<void>;
-  deleteGitHubIdentity(ownerId: string): Promise<void>;
+
+  /**
+   * Erases an account: its projects with everything under them, and every
+   * record that names its owner. Its invitation is not one: `removeMember`.
+   */
+  deleteOwner(ownerId: string): Promise<void>;
+  /** Notes that an account is being, or was, erased, for the sweep that comes back for what was written meanwhile. Again: the date moves, Veqi's account is kept when none is given. */
+  saveErasure(erasure: Erasure): Promise<void>;
+  listErasures(): Promise<Erasure[]>;
+  deleteErasure(ownerId: string): Promise<void>;
 
   /** Stores the task unless its scope already has one; returns the scope's task and whether it is the new one. Atomic. */
   openPlanTask(task: PlanTask): Promise<{ task: PlanTask; created: boolean }>;
@@ -542,6 +572,9 @@ export interface Snapshot {
   branchEvents?: BranchEvent[];
   aiConnections?: AiConnectionRecord[];
   accountAiConnections?: { ownerId: string; record: AiConnectionRecord }[];
+  members?: Member[];
+  erasures?: Erasure[];
   githubIdentities?: { ownerId: string; identity: GitHubIdentity }[];
+  appConnections?: AppConnection[];
   planTasks?: PlanTask[];
 }

@@ -111,6 +111,8 @@ export interface ProjectSettingsInput extends ProjectInput {
   patchReleaseCadence?: PatchReleaseCadence;
   /** Absent keeps the current setting (or its default). */
   repairBaseAutomatically?: boolean;
+  /** Absent keeps the current setting (off by default). */
+  qaOpensApp?: boolean;
   /** Minutes before Kairen reverts the automatic merge that turned the base branch red, 0 to 10080 (a week). Absent or invalid keeps the current setting (or its default). */
   revertDelayMinutes?: number;
   /**

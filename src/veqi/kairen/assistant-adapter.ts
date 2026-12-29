@@ -21,7 +21,7 @@ export type { KairenUser };
  */
 
 /** Where a project turn comes from. */
-export type KairenSurface = "kairen-web" | "whatsapp" | "telegram" | "voice";
+export type KairenSurface = "kairen-web" | "whatsapp" | "telegram";
 
 export type VeqiQuestion =
   | {

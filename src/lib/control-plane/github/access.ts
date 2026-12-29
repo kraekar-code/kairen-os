@@ -7,7 +7,7 @@ import { GitHubError } from "./port";
  * Which repositories an account may work on, once accounts are separate
  * (`accounts.ts`). The Kairen GitHub App reaches every repository any client
  * installed it on: without this check, typing another client's repository
- * would open it. The person proves who they are on GitHub (`connect.ts`), and
+ * would open it. The person signs in with GitHub (`lib/auth/membership.ts`), and
  * GitHub says, for each repository, whether that person can write to it.
  *
  * The check stands on the way to every token (`credentialsFor`), so nothing
@@ -24,7 +24,6 @@ export interface GitHubIdentity {
 export interface GitHubIdentityStore {
   getGitHubIdentity(ownerId: string): Promise<GitHubIdentity | undefined>;
   saveGitHubIdentity(ownerId: string, identity: GitHubIdentity): Promise<void>;
-  deleteGitHubIdentity(ownerId: string): Promise<void>;
 }
 
 type Repository = Pick<RepositoryRef, "owner" | "name">;
@@ -35,7 +34,7 @@ export const ACCESS_TTL_MS = 5 * 60_000;
 const REFUSAL_TTL_MS = 60_000;
 const TIMEOUT_MS = 15_000;
 
-export const CONNECT_GITHUB_FIRST = "Connect your GitHub account first (Settings, Connections): Kairen only opens the repositories you can write to";
+export const SIGN_IN_AGAIN = "Sign out, then sign in again with GitHub: Kairen only opens the repositories you can write to";
 
 export class RepositoryAccess {
   private readonly answers = new Map<string, { refusal?: string; until: number }>();
@@ -48,8 +47,8 @@ export class RepositoryAccess {
   async refusal(ownerId: string, repository: Repository, { fresh = false } = {}): Promise<string | undefined> {
     const now = this.options.now?.() ?? Date.now();
     const identity = await this.options.store.getGitHubIdentity(ownerId);
-    if (!identity) return CONNECT_GITHUB_FIRST;
-    // By GitHub identity: once it is disconnected or changed, on any instance, what was answered for it no longer counts.
+    if (!identity) return SIGN_IN_AGAIN;
+    // By GitHub identity: once it is erased or changed, on any instance, what was answered for it no longer counts.
     const key = `${identity.id}\n${repository.owner}/${repository.name}`.toLowerCase();
     const known = this.answers.get(key);
     if (!fresh && known && known.until > now) return known.refusal;

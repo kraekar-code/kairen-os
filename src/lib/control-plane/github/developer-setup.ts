@@ -24,6 +24,10 @@ const ACTION = "anthropics/claude-code-action";
 /** The secrets the workflow Kairen writes reads its Anthropic credential from: either will do. */
 export const CLAUDE_SECRETS = ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN"] as const;
 
+/** The repository variable that names another machine than GitHub's for Claude Code's jobs. */
+export const RUNS_ON_VARIABLE = "KAIREN_RUNS_ON";
+const RUNS_ON = `\${{ vars.${RUNS_ON_VARIABLE} || 'ubuntu-latest' }}`;
+
 /** What the check job's steps are called: a failed one says what is missing (setup-check.ts). */
 export const CHECK_STEPS = {
   secret: "The Anthropic secret is there",
@@ -89,6 +93,7 @@ export function claudeWorkflow({ bot, apiKeyOnly }: Pick<DeveloperSetupOptions, 
   return `${MANAGED_MARKER}: it hands missions to Claude Code when Kairen mentions @claude,
 # and rewrites this file when its template changes. Remove this line to keep
 # your own changes; Kairen then only checks the workflow.
+# It runs on GitHub's machines, or on those the repository variable ${RUNS_ON_VARIABLE} names.
 name: Claude Code
 
 on:
@@ -112,7 +117,7 @@ jobs:
       (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
-    runs-on: ubuntu-latest
+    runs-on: ${RUNS_ON}
     timeout-minutes: 150
     permissions:
       contents: write
@@ -159,7 +164,7 @@ ${block(USAGE_SCRIPT)}
     concurrency:
       group: kairen-setup-check
       cancel-in-progress: true
-    runs-on: ubuntu-latest
+    runs-on: ${RUNS_ON}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -243,6 +248,11 @@ async function writeWorkflow(github: GitHubPort, input: { path: string; content:
 /** GitHub's page to add an Actions secret to the repository. */
 export function newSecretUrl({ owner, name }: { owner: string; name: string }): string {
   return `https://github.com/${owner}/${name}/settings/secrets/actions/new`;
+}
+
+/** GitHub's page to add an Actions variable to the repository. */
+export function newVariableUrl({ owner, name }: { owner: string; name: string }): string {
+  return `https://github.com/${owner}/${name}/settings/variables/actions/new`;
 }
 
 async function checkCredential(github: GitHubPort, workflow: FoundWorkflow | { path: string; content: string }): Promise<DeveloperSetup | undefined> {

@@ -1,9 +1,16 @@
 import { auth } from "@/auth";
-import { AuthenticationRequiredError, isAllowedEmail } from "./access";
+import { AuthenticationRequiredError } from "./access";
+import { memberStore } from "./member-store";
+import { isAdmitted } from "./membership";
 
 export interface AuthenticatedIdentity {
   id: string;
-  email: string;
+  /** What they signed in with, as shown: their Google address, or their GitHub username where accounts are separate. */
+  handle: string;
+  /** Their Google address; null with GitHub, which Kairen does not ask for it. */
+  email: string | null;
+  /** Their GitHub username; null with Google. */
+  login: string | null;
   name: string | null;
   image: string | null;
 }
@@ -13,12 +20,16 @@ export async function getAuthenticatedIdentity(): Promise<AuthenticatedIdentity 
     const session = await auth();
     const user = session?.user;
     const id = user?.id;
-    const email = user?.email;
-    if (!user || !id || !email || !isAllowedEmail(email, process.env.KAIREN_ALLOWED_EMAILS)) return null;
+    const email = user?.email ?? null;
+    const login = user?.login ?? null;
+    const handle = login ?? email;
+    if (!user || !id || !handle || !(await isAdmitted({ id, email, login }, memberStore))) return null;
 
     return {
       id,
+      handle,
       email,
+      login,
       name: user.name ?? null,
       image: user.image ?? null,
     };

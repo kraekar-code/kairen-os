@@ -114,7 +114,10 @@ for (let i = 0; i < args.length; i += 1) {
   if (args[i] === "--header") {
     const value = args[++i];
     headers.push(...(value.startsWith("@") ? fs.readFileSync(value.slice(1), "utf8").split("\\n").filter(Boolean) : [value]));
-  } else if (args[i] === "--data-binary") body = JSON.parse(fs.readFileSync(args[++i].slice(1), "utf8"));
+  } else if (args[i] === "--data-binary") {
+    const sent = fs.readFileSync(args[++i].slice(1));
+    body = sent[0] === 123 ? JSON.parse(sent.toString("utf8")) : { bytes: sent.toString("base64") };
+  }
   else if (args[i] === "--output") output = args[++i];
   else if (["--write-out", "--max-time"].includes(args[i])) i += 1;
   else if (!args[i].startsWith("-")) url = args[i];
@@ -165,6 +168,8 @@ interface Fixture {
 const ANALYSIS_JOB_STEPS = {
   "analysis-prepare": ["validate.sh", "credentials.sh github", "app-key.sh", "prepare-analysis.sh"],
   "analysis-claude": ["credentials.sh claude", "checkout.sh", "run-claude.sh", "collect.sh"],
+  // With the input live: QA opens the application.
+  "analysis-claude-live": ["credentials.sh claude", "checkout.sh", "browser.sh", "install.sh", "run-claude.sh", "collect.sh"],
   "analysis-report": ["report.sh"],
 } as const;
 
@@ -2004,7 +2009,7 @@ function runAnalysis(fx: Fixture, env: Record<string, string> = {}): AnalysisRun
   const prepare = job(fx, "analysis-prepare", { KAIREN_HAS_APP_KEY: "true", KAIREN_HAS_APP_ID: "true", KAIREN_HAS_TOKEN: "false", ...env }, { stepEnv: { "prepare-analysis.sh": { GH_TOKEN: TOKENS.prepare } } });
   const run: AnalysisRun = { prepare, log: prepare.log };
   if (prepare.result === "success") {
-    run.claude = job(fx, "analysis-claude", { KAIREN_START_SHA: prepare.outputs.start_sha ?? "", KAIREN_HAS_CLAUDE: "true", ...env }, {
+    run.claude = job(fx, env.KAIREN_LIVE === "true" ? "analysis-claude-live" : "analysis-claude", { KAIREN_START_SHA: prepare.outputs.start_sha ?? "", KAIREN_HAS_CLAUDE: "true", ...env }, {
       download: ["kairen-handover", path.join(prepare.temp, "kairen-handover")],
       shipped: true,
       stepEnv: { "run-claude.sh": { ANTHROPIC_API_KEY: "sk-ant-test", CLAUDE_CODE_OAUTH_TOKEN: "" } },
@@ -2202,6 +2207,71 @@ test("a diagnosis's analysis reads the pull request's head as diagnosed, its bas
   assert.match(readFileSync(ANALYSIS_WORKFLOW, "utf8"), /^ {2}KAIREN_ANALYSIS_HEAD_SHA: \$\{\{ inputs\.head_sha \}\}$/m);
 });
 
+/** npm as browser.sh and install.sh call it: the browser server's folder gets a playwright whose install exits with `browser`. */
+function liveNpm(fx: Fixture, browser: number) {
+  const source = `const fs = require("node:fs");
+fs.appendFileSync(process.env.STUB_DIR + "/npm.log", process.argv.slice(2).join(" ") + "\\n");
+if (process.argv.some((arg) => arg.startsWith("@playwright/mcp@"))) {
+  fs.mkdirSync("node_modules/playwright", { recursive: true });
+  fs.writeFileSync("node_modules/playwright/cli.js", "process.exit(${browser})");
+}`;
+  writeFileSync(path.join(fx.stubs, "npm"), `#!${process.execPath}\n${source}`);
+  chmodSync(path.join(fx.stubs, "npm"), 0o755);
+}
+
+test("QA opening the application: the project and a browser installed, only that browser's tools added, its screenshots posted before the verdict", (t) => {
+  const fx = analysisFixture(t, { files: { "package-lock.json": "{}\n", ".mcp.json": "{}\n" } });
+  const head = pullRequestHead(fx, 7);
+  liveNpm(fx, 0);
+  // A link, a script and an oversized image are left out; a seventh image too.
+  const shots = [1, 2, 3, 4, 5, 6, 7].map((n) => `printf 'jpeg${n}' > kairen-qa/0${n}-step.jpeg`).join("\n");
+  claude(fx, { output: result(REPORT), script: `${shots}\nln -s /etc/hostname kairen-qa/00-link.png\nprintf x > kairen-qa/run.sh\nhead -c 2000001 /dev/zero > kairen-qa/00-big.png` });
+  const run = runAnalysis(fx, { KAIREN_LIVE: "true", KAIREN_ANALYSIS_PR: "7", KAIREN_ANALYSIS_HEAD_SHA: head });
+  assert.equal(run.failedAt, undefined, run.log);
+  assert.deepEqual(lines(path.join(fx.stubs, "npm.log")).map((line) => line.replace(/@[\d.]+$/, "@x")), ["install --no-fund --no-audit --ignore-scripts @playwright/mcp@x", "ci --no-audit --no-fund"]);
+
+  const [call] = claudeCalls(fx);
+  const allowed = argAfter(call.args, "--allowedTools")!.split(",");
+  for (const tool of ["Bash(npm:*)", "mcp__browser__browser_click", "mcp__browser__browser_take_screenshot", `Write(/${call.cwd}/.env.local)`]) assert.ok(allowed.includes(tool), tool);
+  assert.ok(!allowed.some((tool) => /run_code|evaluate|git (commit|push)/.test(tool) || tool === "Write"), "no code run in the browser, no commit, no other file");
+  assert.deepEqual(argAfter(call.args, "--disallowedTools")!.split(","), ["Edit", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch"]);
+  assert.ok(call.args.includes("--strict-mcp-config"), "never a server the checkout declares");
+  const config = JSON.parse(readFileSync(argAfter(call.args, "--mcp-config")!, "utf8"));
+  assert.deepEqual(Object.keys(config.mcpServers), ["browser"]);
+  assert.equal(argAfter(call.args, "--setting-sources"), "user");
+  const rules = argAfter(call.args, "--append-system-prompt")!;
+  assert.match(rules, /dependencies are installed already/);
+  assert.match(rules, /kairen-qa\/01-what-it-shows\.jpeg/);
+  assert.doesNotMatch(rules, /no npm, no node|or running app\./);
+
+  const calls: CurlCall[] = lines(path.join(fx.stubs, "curl.log")).map((line) => JSON.parse(line));
+  const sent = calls.filter((entry) => entry.url.startsWith(`${ANALYSIS_URL}/screenshots?`));
+  assert.deepEqual(sent.map((entry) => new URL(entry.url).searchParams.get("name")), [1, 2, 3, 4, 5, 6].map((n) => `0${n}-step.jpeg`));
+  assert.equal(Buffer.from(String(sent[0].body?.bytes), "base64").toString(), "jpeg1");
+  assert.ok(sent[0].headers.includes("Content-Type: image/jpeg") && sent[0].headers.includes(`Authorization: Bearer ${PROGRESS_TOKEN}`));
+  assert.ok(calls.indexOf(sent.at(-1)!) < calls.findIndex((entry) => entry.url === ANALYSIS_URL), "the verdict last");
+});
+
+test("QA opening the application without a browser, or with screenshots Kairen refuses, still gives its verdict", (t) => {
+  const fx = analysisFixture(t);
+  const head = pullRequestHead(fx, 7);
+  const env = { KAIREN_LIVE: "true", KAIREN_ANALYSIS_PR: "7", KAIREN_ANALYSIS_HEAD_SHA: head };
+  liveNpm(fx, 1);
+  curl(fx, { responses: { [`${ANALYSIS_URL}?`]: { code: 200, body: { brief: BRIEF } }, [`${ANALYSIS_URL}/screenshots`]: { code: 503 }, [ANALYSIS_URL]: { code: 202 } } });
+  claude(fx, { output: result(REPORT), script: "printf jpeg > kairen-qa/01-step.jpeg" });
+  const run = runAnalysis(fx, env);
+  assert.equal(run.failedAt, undefined, run.log);
+  const [call] = claudeCalls(fx);
+  assert.equal(argAfter(call.args, "--mcp-config"), undefined);
+  assert.doesNotMatch(argAfter(call.args, "--allowedTools")!, /mcp__/);
+  assert.match(argAfter(call.args, "--append-system-prompt")!, /No browser could be installed on this machine/);
+  assert.match(run.log, /did not take the screenshot 01-step\.jpeg \(HTTP 503\)/);
+  assert.equal(analysisCalls(fx).reports[0].body?.report, REPORT);
+
+  // Only on a pull request, and only true or false.
+  for (const wrong of [{ KAIREN_LIVE: "true" }, { ...env, KAIREN_LIVE: "yes" }]) assert.equal(runAnalysis(analysisFixture(t), wrong).failedAt, "analysis-prepare/validate.sh");
+});
+
 test("a diagnosis's analysis whose pull request moved since the diagnosis stops before Claude, and says so", (t) => {
   const fx = analysisFixture(t);
   const head = pullRequestHead(fx, 7);
@@ -2348,12 +2418,15 @@ test("the analysis workflow holds no write token: the Claude credential in its c
   assert.match(jobs.get("claude")!, /^ {4}permissions: \{\}$/m);
 
   // The scripts each job runs, in the order runAnalysis replays them.
-  const expected = { prepare: [...ANALYSIS_JOB_STEPS["analysis-prepare"], "reason.sh"], claude: [...ANALYSIS_JOB_STEPS["analysis-claude"], "reason.sh"], report: [...ANALYSIS_JOB_STEPS["analysis-report"], "free-artifacts.sh"] };
+  const expected = { prepare: [...ANALYSIS_JOB_STEPS["analysis-prepare"], "reason.sh"], claude: [...ANALYSIS_JOB_STEPS["analysis-claude-live"], "reason.sh"], report: [...ANALYSIS_JOB_STEPS["analysis-report"], "free-artifacts.sh"] };
   for (const [id, steps] of Object.entries(expected)) {
     const scripts = [...jobs.get(id)!.matchAll(/runner\/([a-z-]+\.sh)"?( [a-z]+)?/g)].map((m) => m[1] + (m[2] ?? ""));
     assert.deepEqual(scripts, steps, id);
   }
-  assert.doesNotMatch(jobs.get("claude")!, /install\.sh|dependencies/, "the project's dependencies are never installed");
+  // The project and a browser are installed only when QA opens the application; the browser before any of the project's code runs.
+  for (const step of ["Install a browser", "Restore the dependencies' cache", "Install the dependencies"]) assert.match(jobs.get("claude")!, new RegExp(`- name: ${step}\\n\\s+if: inputs\\.live == 'true'`), step);
+  assert.doesNotMatch(jobs.get("claude")!, /cache\/save@v4[\s\S]{0,200}kairen-dependencies/, "a pull request's code never writes the dependencies' cache");
+  assert.match(text, /^ {2}KAIREN_LIVE: \$\{\{ inputs\.live \}\}$/m);
   assert.match(jobs.get("report")!, /if: always\(\) && needs\.prepare\.outputs\.valid == 'true'/);
   assert.match(jobs.get("report")!, /KAIREN_CLAUDE_USAGE: \$\{\{ needs\.claude\.outputs\.usage \}\}/);
   assert.match(jobs.get("claude")!, /- name: Claude Code\n\s+id: claude\n\s+timeout-minutes: 160\n/);

@@ -1,7 +1,7 @@
 import type { CouncilLogger } from "@/lib/council/logger";
 import { effectivePriorityChannel } from "../agents/communication-preferences";
 import type { AttentionItem } from "../attention";
-import type { CommunicationPreferences, Notification, NotificationPriority } from "../domain/types";
+import type { CommunicationChannel, CommunicationPreferences, Notification, NotificationPriority } from "../domain/types";
 import type { ControlStore } from "../store/store";
 import { errorMessage } from "@/lib/error-message";
 
@@ -42,14 +42,8 @@ export const EVENT_LABEL: Record<ProactiveEvent, string> = {
   milestone_completed: "Completed",
 };
 
-/**
- * The channels a proactive message goes out on. Veqi calls (`phone`, through
- * `voice.ts`) for a critical event only, and only when the owner allows
- * proactive calls with the Phone channel on; a message on the priority's
- * channel follows when the call cannot be placed. Otherwise a priority set
- * to Phone goes to WhatsApp, else SMS.
- */
-export type OutboundChannel = "phone" | "whatsapp" | "sms";
+/** The channels a proactive message goes out on. */
+export type OutboundChannel = CommunicationChannel;
 
 /** Sends text to a number (E.164); throws when the provider refuses it. */
 export interface OutboundSender {
@@ -111,12 +105,9 @@ export function nextWindowOpening(hours: CommunicationPreferences["workingHours"
 export function resolveEscalation(preferences: CommunicationPreferences, priority: NotificationPriority, now: Date): EscalationPlan {
   if (!preferences.number) return { kind: "app" };
   const choice = effectivePriorityChannel(preferences, preferences.priorityChannels[priority]);
-  const primary: OutboundChannel | undefined = choice === "app" ? undefined : choice === "phone" ? (preferences.channels.whatsapp ? "whatsapp" : preferences.channels.sms ? "sms" : undefined) : choice;
-  const call = priority === "critical" && preferences.proactiveCalls && preferences.channels.phone;
-  if (!primary && !call) return { kind: "app" };
-  const channels: OutboundChannel[] = call ? ["phone"] : [];
-  if (primary) channels.push(primary);
-  if (primary === "whatsapp" && priority !== "normal" && preferences.channels.sms) channels.push("sms");
+  if (choice === "app") return { kind: "app" };
+  const channels: OutboundChannel[] = [choice];
+  if (choice === "whatsapp" && priority !== "normal" && preferences.channels.sms) channels.push("sms");
   if (preferences.doNotDisturb && priority !== "critical" && !withinWorkingHours(preferences.workingHours, now)) {
     return { kind: "hold", until: nextWindowOpening(preferences.workingHours, now).toISOString() };
   }

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AccountLimits } from "@/lib/account-limits";
 import type { CouncilLogger } from "@/lib/council/logger";
 import { errorMessage } from "@/lib/error-message";
 import type { AgentRuntime, ResolvedAgent } from "../agents/runtime";
@@ -11,6 +12,7 @@ import { applyEvent, canApply, type MissionEvent } from "../domain/mission-machi
 import type { Activity, ActivityActor, ActivityTone, AutopilotState, Decision, DecisionKind, DecisionOption, ExplorationMockup, Mission, MissionAttachment, MissionSpec, MissionTrack, MissionType, Project, PullRequestRef, Release, ReleasePlan, RepositoryRef, TokenUsage } from "../domain/types";
 import { ExplorationDesk } from "../explorations";
 import { FrictionReviewDesk } from "../friction-review";
+import { SkillLearningDesk } from "../skill-learning";
 import type { GitHubFailedCheck, GitHubPort } from "../github/port";
 import type { AnalysisRunner } from "../github/runner";
 import { PlanDesk } from "../plan-tasks";
@@ -27,6 +29,8 @@ export interface OrchestratorOptions {
   github?: (project: Project) => GitHubPort | undefined;
   /** GitHub access to any repository Kairen reaches, for the runner repository of a hand-over to Kairen's runner. */
   githubFor?: (repository: RepositoryRef) => GitHubPort | undefined;
+  /** What each account may use, when accounts are separate (`account-limits.ts`). */
+  limits?: AccountLimits;
   logger?: CouncilLogger;
   now?: () => Date;
   newId?: () => string;
@@ -48,7 +52,7 @@ export interface OrchestratorOptions {
   /** The analysis started when a mission merges; defaults to `generateRecommendations` (recommendations.ts). */
   recommend?: (missionId: string) => Promise<unknown>;
   /** Stores an exploration's mockup as a file its mission carries; without it, missions carry no mockup (ExplorationDeskOptions). */
-  publishMockup?: (mockup: ExplorationMockup) => Promise<MissionAttachment>;
+  publishMockup?: (mockup: ExplorationMockup, ownerId: string) => Promise<MissionAttachment>;
   /** Removes files published for a mission that was then not created. */
   discardAttachments?: (urls: readonly string[]) => Promise<void>;
   /** The missions' model calls on the owner's Claude plan (plan-tasks.ts); without it, they go to the APIs. */
@@ -109,6 +113,8 @@ export abstract class OrchestratorBase {
       idea?: { id: string; launch: string };
       recommendation?: { id: string };
       dependsOn?: readonly string[];
+      /** Repairs the base branch, which the open missions wait on: never refused for their number. */
+      repair?: boolean;
       /** A marathon launched from its brief: it carries its own specification, so the Product Owner is not asked for one. */
       marathon?: { run: MissionMarathon; spec: MissionSpec };
     }, track?: MissionTrack | null): Promise<IntakeResult>;
@@ -123,6 +129,8 @@ export abstract class OrchestratorBase {
   readonly audits: AuditDesk;
   /** The Product Owner's friction review, run on demand from the /friction page. */
   readonly friction: FrictionReviewDesk;
+  /** The skills suggested for the Developer from what QA and review keep sending back. */
+  readonly learning: SkillLearningDesk;
   protected readonly store: ControlStore;
   protected readonly agents: AgentRuntime;
   private readonly githubFactory?: (project: Project) => GitHubPort | undefined;
@@ -137,6 +145,7 @@ export abstract class OrchestratorBase {
   protected readonly background: (task: () => Promise<void>) => void;
   protected readonly recommend: (missionId: string) => Promise<unknown>;
   protected readonly patchReleaseCadence: boolean;
+  protected readonly limits?: AccountLimits;
   /** Kairen's runner, for QA and Code Review on Claude Code as for the deep analyses. */
   protected readonly analysisRunner?: AnalysisRunner;
   private readonly pending = new Set<Promise<void>>();
@@ -174,6 +183,7 @@ export abstract class OrchestratorBase {
     this.prices = options.prices ?? pricesFromEnv();
     this.background = options.background ?? ((task) => this.detach(task));
     this.recommend = options.recommend ?? ((missionId) => this.analyzeMission(missionId));
+    this.limits = options.limits;
     this.patchReleaseCadence = options.patchReleaseCadence ?? false;
     this.explorations = new ExplorationDesk({
       store: this.store,
@@ -208,6 +218,15 @@ export abstract class OrchestratorBase {
       store: this.store,
       agents: this.agents,
       github: (project) => this.github(project),
+      now: () => this.now(),
+      newId: this.newId,
+      plan: this.plan,
+      prices: this.prices,
+      logger: this.logger,
+    });
+    this.learning = new SkillLearningDesk({
+      store: this.store,
+      agents: this.agents,
       now: () => this.now(),
       newId: this.newId,
       plan: this.plan,

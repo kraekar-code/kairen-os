@@ -11,11 +11,13 @@ export const dynamic = "force-dynamic";
  * checked, and the session cookie is SameSite=Lax.
  */
 export async function POST(request: NextRequest) {
+  const identity = await getAuthenticatedIdentity();
   const outcome = desktopCodeOutcome({
     origin: request.headers.get("origin"),
     appOrigin: request.nextUrl.origin,
     challenge: (await request.formData()).get("challenge"),
-    identity: await getAuthenticatedIdentity(),
+    // With separate accounts nobody has an address here, and there is no Mac app.
+    identity: identity?.email ? { ...identity, email: identity.email } : null,
     secret: process.env.AUTH_SECRET,
     now: Date.now(),
   });

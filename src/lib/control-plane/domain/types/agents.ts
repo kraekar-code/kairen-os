@@ -49,12 +49,14 @@ export interface TeamAssignment {
    * schemas. Never applied to the Merge seat or to the rules-mode Coordinator.
    */
   instructions?: string;
-  /** How Veqi reaches the owner outside Kairen (`agents/communication-preferences.ts`); only ever on the `assistant` seat, absent: the defaults (every channel off, proactive calls off). */
+  /** The skills and knowledge given to this role, filled in by the stores when they read a project (`teamWithLibrary`): never saved on the seat. */
+  articles?: SeatArticle[];
+  /** How Veqi reaches the owner outside Kairen (`agents/communication-preferences.ts`); only ever on the `assistant` seat, absent: the defaults (every channel off). */
   communication?: CommunicationPreferences;
 }
 
 /** The channels Veqi can reach the owner on outside Kairen, each enabled on its own. */
-export const COMMUNICATION_CHANNELS = ["whatsapp", "sms", "phone"] as const;
+export const COMMUNICATION_CHANNELS = ["whatsapp", "sms"] as const;
 
 export type CommunicationChannel = (typeof COMMUNICATION_CHANNELS)[number];
 
@@ -76,8 +78,6 @@ export interface CommunicationPreferences {
   workingHours: { start: string; end: string; timezone: string };
   /** Veqi stays quiet outside the working hours. */
   doNotDisturb: boolean;
-  /** Whether Veqi may place a call on his own; off by default. */
-  proactiveCalls: boolean;
   /**
    * Which notification types go to the owner's linked Telegram accounts
    * (`channels/telegram-notifications.ts`); a type absent here takes its
@@ -98,6 +98,53 @@ export type TelegramNotificationType = (typeof TELEGRAM_NOTIFICATION_TYPES)[numb
 /** The longest a seat's instructions may be. */
 export const SEAT_INSTRUCTIONS_MAX_CHARS = 4000;
 
+/** A `skill` is a way of working to follow; `knowledge` is facts to rely on. */
+export const AGENT_ARTICLE_KINDS = ["skill", "knowledge"] as const;
+
+export type AgentArticleKind = (typeof AGENT_ARTICLE_KINDS)[number];
+
+/** A skill or a knowledge article of the owner's library, and the roles it is given to. */
+export interface AgentArticle {
+  id: string;
+  kind: AgentArticleKind;
+  title: string;
+  content: string;
+  roles: AgentRole[];
+  /** When its text last changed: the version a run records. Giving it to another role leaves it. */
+  updatedAt: ISODateTime;
+}
+
+/** An article as a seat carries it into its prompts; its id and version are what the seat's runs record. */
+export type SeatArticle = Pick<AgentArticle, "kind" | "title" | "content"> & Partial<Pick<AgentArticle, "id" | "updatedAt">>;
+
+/** A mission sent back for the defect a suggested skill is about. */
+export interface SkillEvidence {
+  projectSlug: string;
+  projectName: string;
+  missionNumber: number;
+  missionTitle: string;
+}
+
+/** A skill Kairen wrote for the Developer from defects QA or Code Review kept sending back; nothing uses it until the owner adds it. */
+export interface SkillSuggestion {
+  id: string;
+  title: string;
+  content: string;
+  /** The repeated defect, in a sentence or two. */
+  reason: string;
+  evidence: SkillEvidence[];
+  createdAt: ISODateTime;
+}
+
+/** What Kairen drew from the send-backs so far (`skill-learning.ts`). */
+export interface SkillLearning {
+  suggestions: SkillSuggestion[];
+  /** Titles of the suggestions the owner dismissed, so that they are not made again. */
+  dismissed: string[];
+  /** The last time the send-backs were read. */
+  reviewedAt?: ISODateTime;
+}
+
 /**
  * The owner's one AI team, shared by every project they own: the stores fill
  * each project's `team` from it when they read the project.
@@ -105,6 +152,10 @@ export const SEAT_INSTRUCTIONS_MAX_CHARS = 4000;
 export interface OwnerTeam {
   ownerId: string;
   team: TeamAssignment[];
+  /** The skills and knowledge articles the owner wrote for their agents (`agents/library.ts`). Absent: none yet. */
+  library?: AgentArticle[];
+  /** The skills Kairen suggests for the Developer. Absent: never looked for. */
+  learning?: SkillLearning;
   updatedAt: ISODateTime;
   /** Optimistic concurrency: incremented by every save; 0 until the first one. */
   revision: number;
@@ -241,11 +292,11 @@ export interface BranchEvent {
 }
 
 /** One browser's Web Push subscription for an owner, identified by its push-service endpoint. */
-/** Where the owner talks to Veqi: the web Assistant, a messaging channel, or a phone call. */
-export type VeqiChannel = "web" | "whatsapp" | "telegram" | "voice";
+/** Where the owner talks to Veqi: the web Assistant or a messaging channel. */
+export type VeqiChannel = "web" | "whatsapp" | "telegram";
 
-/** The messaging channels a webhook serves (every channel but the web and phone calls). */
-export type MessagingChannel = Exclude<VeqiChannel, "web" | "voice">;
+/** The messaging channels a webhook serves (every channel but the web). */
+export type MessagingChannel = Exclude<VeqiChannel, "web">;
 
 /**
  * A phone number proven to be the owner's on a messaging channel: a channel

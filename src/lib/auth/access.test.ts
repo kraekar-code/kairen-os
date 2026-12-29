@@ -21,6 +21,7 @@ test("callback URLs preserve safe deep links and reject open redirects", () => {
   assert.equal(sanitizeCallbackPath("/login"), "/");
   assert.equal(sanitizeCallbackPath("/projectsevil"), "/");
   assert.equal(sanitizeCallbackPath("/api/auth/signout"), "/");
+  assert.equal(sanitizeCallbackPath("/connect/authorize?client_id=v1.a&state=b"), "/connect/authorize?client_id=v1.a&state=b", "connecting Claude comes back after /login");
   assert.equal(sanitizeCallbackPath("/desktop/connect?challenge=abc"), "/desktop/connect?challenge=abc", "the macOS app's sign-in comes back after /login");
   assert.equal(sanitizeCallbackPath("/desktop/other"), "/");
   assert.equal(sanitizeCallbackPath("/m"), "/m");

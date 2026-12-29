@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { requireAuthenticatedIdentity } from "@/lib/auth/server";
+import { redirect } from "next/navigation";
+import { type AuthenticatedIdentity, getAuthenticatedIdentity } from "@/lib/auth/server";
 import type { AssistantSeat } from "@/components/control/assistant-chat";
 import { agencySeats, type AgencySeat } from "@/components/control/settings-agency";
 import { attentionCardOf, type AttentionCard } from "@/lib/control-plane/attention-card";
@@ -13,7 +14,8 @@ import { workflowsView } from "@/lib/control-plane/workflows";
  * `cache` so the sidebar and the page read the store once.
  */
 
-export const currentUser = cache(requireAuthenticatedIdentity);
+/** Sends to the sign-in page whoever is not, or no longer, admitted: the proxy lets an old session through when accounts are separate. */
+export const currentUser = cache(async (): Promise<AuthenticatedIdentity> => (await getAuthenticatedIdentity()) ?? redirect("/login"));
 
 export const loadDashboard = cache(async (ownerId: string) => getControlPlane().service.dashboard(ownerId));
 

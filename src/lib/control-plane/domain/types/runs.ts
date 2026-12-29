@@ -82,8 +82,16 @@ export interface AgentRun {
   externalUrl?: string;
   /** The model calls the run made. Absent for runs that call no model (rules, hand-overs to GitHub agents). */
   usage?: TokenUsage;
+  /** The owner's skills and knowledge articles the agent was given, as they were then. Absent: none, or a run from before they were kept. */
+  articles?: RunArticle[];
   startedAt: ISODateTime;
   finishedAt?: ISODateTime;
+}
+
+/** An article of the owner's library as a run carried it: `version` is the date of the text it had. */
+export interface RunArticle {
+  id: string;
+  version: ISODateTime;
 }
 
 // ----- activity and decisions -------------------------------------------------------------

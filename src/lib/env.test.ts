@@ -43,6 +43,6 @@ test("Kairen's log names the old variables and the model entries it leaves out, 
 
 test("each provider's key is read from its own variable; only some have models", () => {
   for (const provider of AI_PROVIDERS) assert.equal(providerKey({ [keyVariable(provider)]: " key " }, provider), "key");
-  assert.deepEqual(MODEL_PROVIDERS, ["anthropic", "openai"]);
+  assert.deepEqual(MODEL_PROVIDERS, ["anthropic", "openai", "compatible"]);
   assert.equal(isModelProvider("elevenlabs"), false);
 });

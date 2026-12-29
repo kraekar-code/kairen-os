@@ -205,9 +205,9 @@ test("each Kairen tool has the access level of what it does", () => {
 test("Kairen admits an account as an owner only while that owner's email is allowed", async () => {
   const core = testCore();
   const account = await core.accounts.resolve(kairenIdentity({ id: "google_42", email: "owner@example.com" }));
-  assert.equal(kairenAdmits(account, "google_42", "owner@example.com"), true);
-  assert.equal(kairenAdmits(account, "google_42", "someone@example.com"), false);
-  assert.equal(kairenAdmits(account, "google_99", "owner@example.com"), false);
+  assert.equal(kairenAdmits(account, "google_42", { KAIREN_ALLOWED_EMAILS: "owner@example.com" }), true);
+  assert.equal(kairenAdmits(account, "google_42", { KAIREN_ALLOWED_EMAILS: "someone@example.com" }), false);
+  assert.equal(kairenAdmits(account, "google_99", { KAIREN_ALLOWED_EMAILS: "owner@example.com" }), false);
 });
 
 test("once Kairen no longer admits the email, Veqi stops reaching Kairen for that account", async () => {

@@ -1,17 +1,22 @@
+import type { AppConnection } from "@/lib/connector/connections";
+import type { Member } from "@/lib/auth/membership";
+import type { Erasure } from "./contract";
 import type { GitHubIdentity } from "../github/access";
 import { extensionSchema } from "@/extensions/registry";
 import { type DataMigration, migrateSchema } from "@/lib/council/schema-migration";
 import type { SqlClient } from "@/lib/council/sql";
 import { errorMessage } from "@/lib/error-message";
 import { CREATE_DESIGN_SYSTEM_TITLE } from "../design-system";
-import type { AgencyProfile } from "../domain/agency";
+import { type AgencyProfile, workspaceIdOf } from "../domain/agency";
 import type { AiConnectionRecord, PlanTask } from "../domain/ai";
-import { type Activity, type AgentRun, type AuditRole, type AuditRun, type BacklogItem, type BacklogJob, type BranchEvent, type ChannelNumber, type CoachRun, type Decision, type Deliverable, type DocumentationJob, type Exploration, type ExplorationListing, type FrictionReview, type Idea, type IdeaSession, type IdeaSessionLaunch, type IdeaSessionMessage, type IdeaSessionStatus, type IdeaStatus, type ISODateTime, type MessagingChannel, type Mission, type MissionStatus, type MockupScreen, mockupScreenKey, type MockupVersion, type MockupVersionDraft, type ModelCall, type Notification, type OwnerSettings, type OwnerTeam, PATCH_RELEASE_CADENCES, type Project, type ProjectProvisioningUpdate, type ProjectVisit, type PushSubscriptionRecord, type Release, type UsageEvent } from "../domain/types";
+import { type Activity, type AgentRole, type AgentRun, type AuditRole, type AuditRun, type BacklogItem, type BacklogJob, type BranchEvent, type ChannelNumber, type CoachRun, type Decision, type Deliverable, type DocumentationJob, type Exploration, type ExplorationListing, type FrictionReview, type Idea, type IdeaSession, type IdeaSessionLaunch, type IdeaSessionMessage, type IdeaSessionStatus, type IdeaStatus, type ISODateTime, type MessagingChannel, type Mission, type MissionStatus, type MockupScreen, mockupScreenKey, type MockupVersion, type MockupVersionDraft, type ModelCall, type Notification, type OwnerSettings, type OwnerTeam, PATCH_RELEASE_CADENCES, type Project, type ProjectProvisioningUpdate, type ProjectVisit, type PushSubscriptionRecord, type Release, type UsageEvent } from "../domain/types";
 import type { ProjectBrief } from "../project-brief";
 import type { Recommendation, RecommendationJob } from "../recommendations";
 import type { RunnerProgress } from "../runner-progress";
 import { runOutcome, type RunUsage } from "../usage";
 import { CONTROL_DATA_MIGRATIONS } from "./data-migrations";
+import type { ArticleRun } from "../agents/article-effect";
+import { teamWithLibrary } from "../agents/library";
 import { inferOwnerTeam } from "./owner-team";
 import { CONTROL_POSTGRES_SCHEMA_STATEMENTS, TITLE_KEY } from "./postgres-schema";
 import { type ControlStore, DuplicateDesignSystemMissionError, DuplicateIdeaMissionError, DuplicateRecommendationMissionError, DuplicateSlugError, type ExtensionStorage, groupMockupScreens, isOpenDesignSystemMission, type ListOptions, type MissionStatusCount, type ProjectCount, RevisionConflictError } from "./store";
@@ -76,6 +81,42 @@ export interface PostgresControlStoreOptions {
   /** The one-time data migrations to run with the schema. Defaults to `CONTROL_DATA_MIGRATIONS`. */
   migrations?: readonly DataMigration[];
 }
+
+/** Every table with an `owner_id`, but the projects, whose own rows go with them, the invitations and the erasures. A test compares this list with the schema. */
+export const OWNER_TABLES: readonly string[] = [
+  "kairen_idea_sessions",
+  "kairen_account_ai_connections",
+  "kairen_github_identities",
+  "kairen_app_connections",
+  "kairen_plan_tasks",
+  "kairen_friction_reviews",
+  "kairen_owner_teams",
+  "kairen_project_visits",
+  "kairen_owners",
+  "kairen_notifications",
+  "kairen_push_subscriptions",
+  "kairen_channel_numbers",
+  "kairen_usage_events",
+  "kairen_model_calls",
+  "kairen_mockup_versions",
+  "kairen_mockup_screens",
+];
+
+interface MemberRow extends Record<string, unknown> {
+  owner_id: string;
+  login: string;
+  invited_at: string | Date;
+  joined_at: string | Date | null;
+  leaving_at: string | Date | null;
+}
+
+const memberOf = (row: MemberRow): Member => ({
+  ownerId: row.owner_id,
+  login: row.login,
+  invitedAt: new Date(row.invited_at).toISOString(),
+  ...(row.joined_at ? { joinedAt: new Date(row.joined_at).toISOString() } : {}),
+  ...(row.leaving_at ? { leavingAt: new Date(row.leaving_at).toISOString() } : {}),
+});
 
 export class PostgresControlStore implements ControlStore {
   private readonly client: SqlClient;
@@ -247,7 +288,7 @@ export class PostgresControlStore implements ControlStore {
   /** The projects as read: with their owner's team. */
   private async hydrate(projects: Project[]): Promise<Project[]> {
     const teams = new Map<string, OwnerTeam["team"]>();
-    for (const ownerId of new Set(projects.map((project) => project.ownerId))) teams.set(ownerId, (await this.getOwnerTeam(ownerId))?.team ?? []);
+    for (const ownerId of new Set(projects.map((project) => project.ownerId))) teams.set(ownerId, teamWithLibrary(await this.getOwnerTeam(ownerId)));
     return projects.map((project) => ({ ...project, team: teams.get(project.ownerId)! }));
   }
 
@@ -803,6 +844,17 @@ export class PostgresControlStore implements ControlStore {
     }));
   }
 
+  async listArticleRuns(projectIds: readonly string[], role: AgentRole): Promise<ArticleRun[]> {
+    if (projectIds.length === 0) return [];
+    const rows = await (await this.sql()).query<{ mission_id: string; started_at: string; articles: unknown }>(
+      `SELECT mission_id, data->>'startedAt' AS started_at, data->'articles' AS articles
+       FROM kairen_agent_runs WHERE project_id = ANY($1::text[]) AND mission_id IS NOT NULL AND data->>'role' = $2
+       ORDER BY data->>'startedAt'`,
+      [[...projectIds], role],
+    );
+    return rows.map((row) => ({ missionId: row.mission_id, startedAt: row.started_at, articles: row.articles ? decode<ArticleRun["articles"]>(row.articles) : [] }));
+  }
+
   async appendActivity(activity: Activity): Promise<void> {
     await (await this.sql()).query(
       `INSERT INTO kairen_activities (id, project_id, mission_id, data) VALUES ($1, $2, $3, $4::jsonb)`,
@@ -1172,6 +1224,31 @@ export class PostgresControlStore implements ControlStore {
 
   // ----- AI connection and plan tasks ----------------------------------------
 
+  async createAppConnection(connection: AppConnection): Promise<boolean> {
+    const rows = await (await this.sql()).query(`INSERT INTO kairen_app_connections (id, owner_id, data) VALUES ($1, $2, $3::jsonb) ON CONFLICT (id) DO NOTHING RETURNING id`, [connection.id, connection.ownerId, encode(connection)]);
+    return rows.length > 0;
+  }
+
+  async getAppConnection(id: string): Promise<AppConnection | undefined> {
+    const rows = await (await this.sql()).query<DataRow>(`SELECT data FROM kairen_app_connections WHERE id = $1`, [id]);
+    return rows[0] && decode<AppConnection>(rows[0].data);
+  }
+
+  async listAppConnections(ownerId: string): Promise<AppConnection[]> {
+    const rows = await (await this.sql()).query<DataRow>(`SELECT data FROM kairen_app_connections WHERE owner_id = $1 ORDER BY data->>'createdAt' DESC, id`, [ownerId]);
+    return rows.map((row) => decode<AppConnection>(row.data));
+  }
+
+  async updateAppConnection(connection: AppConnection, refreshHash: string): Promise<boolean> {
+    const rows = await (await this.sql()).query(`UPDATE kairen_app_connections SET data = $2::jsonb WHERE id = $1 AND data->>'refreshHash' = $3 RETURNING id`, [connection.id, encode(connection), refreshHash]);
+    return rows.length > 0;
+  }
+
+  async deleteAppConnection(ownerId: string, id: string): Promise<boolean> {
+    const rows = await (await this.sql()).query(`DELETE FROM kairen_app_connections WHERE id = $1 AND owner_id = $2 RETURNING id`, [id, ownerId]);
+    return rows.length > 0;
+  }
+
   async getGitHubIdentity(ownerId: string): Promise<GitHubIdentity | undefined> {
     const rows = await (await this.sql()).query<DataRow>(`SELECT data FROM kairen_github_identities WHERE owner_id = $1`, [ownerId]);
     return rows[0] ? decode<GitHubIdentity>(rows[0].data) : undefined;
@@ -1181,8 +1258,57 @@ export class PostgresControlStore implements ControlStore {
     await (await this.sql()).query(`INSERT INTO kairen_github_identities (owner_id, data) VALUES ($1, $2::jsonb) ON CONFLICT (owner_id) DO UPDATE SET data = EXCLUDED.data`, [ownerId, encode(identity)]);
   }
 
-  async deleteGitHubIdentity(ownerId: string): Promise<void> {
-    await (await this.sql()).query(`DELETE FROM kairen_github_identities WHERE owner_id = $1`, [ownerId]);
+  async deleteOwner(ownerId: string): Promise<void> {
+    const sql = await this.sql();
+    // One statement each, any of them right to run again: a deletion cut off is started over.
+    await sql.query(`DELETE FROM kairen_projects WHERE owner_id = $1`, [ownerId]);
+    for (const table of OWNER_TABLES) await sql.query(`DELETE FROM ${table} WHERE owner_id = $1`, [ownerId]);
+    await sql.query(`DELETE FROM kairen_agency_profiles WHERE workspace_id = $1`, [workspaceIdOf(ownerId)]);
+  }
+
+  async saveErasure({ ownerId, at, host, veqiAccountId }: Erasure): Promise<void> {
+    await (await this.sql()).query(
+      `INSERT INTO kairen_erasures (owner_id, erased_at, host, veqi_account_id) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (owner_id) DO UPDATE SET erased_at = EXCLUDED.erased_at, host = EXCLUDED.host, veqi_account_id = COALESCE(EXCLUDED.veqi_account_id, kairen_erasures.veqi_account_id)`,
+      [ownerId, at, host, veqiAccountId ?? null],
+    );
+  }
+
+  async listErasures(): Promise<Erasure[]> {
+    const rows = await (await this.sql()).query<{ owner_id: string; erased_at: string | Date; host: boolean; veqi_account_id: string | null }>(`SELECT * FROM kairen_erasures ORDER BY erased_at`);
+    return rows.map((row) => ({ ownerId: row.owner_id, at: new Date(row.erased_at).toISOString(), host: row.host, ...(row.veqi_account_id ? { veqiAccountId: row.veqi_account_id } : {}) }));
+  }
+
+  async deleteErasure(ownerId: string): Promise<void> {
+    await (await this.sql()).query(`DELETE FROM kairen_erasures WHERE owner_id = $1`, [ownerId]);
+  }
+
+  async listMembers(): Promise<Member[]> {
+    const rows = await (await this.sql()).query<MemberRow>(`SELECT * FROM kairen_invitations ORDER BY invited_at DESC, login`);
+    return rows.map(memberOf);
+  }
+
+  async getMember(ownerId: string): Promise<Member | undefined> {
+    const rows = await (await this.sql()).query<MemberRow>(`SELECT * FROM kairen_invitations WHERE owner_id = $1`, [ownerId]);
+    return rows[0] && memberOf(rows[0]);
+  }
+
+  async inviteMember({ ownerId, login, invitedAt }: Member): Promise<boolean> {
+    const rows = await (await this.sql()).query(`INSERT INTO kairen_invitations (owner_id, login, invited_at) VALUES ($1, $2, $3) ON CONFLICT (owner_id) DO NOTHING RETURNING owner_id`, [ownerId, login, invitedAt]);
+    return rows.length > 0;
+  }
+
+  async joinMember(ownerId: string, login: string, at: string): Promise<Member | undefined> {
+    await (await this.sql()).query(`UPDATE kairen_invitations SET login = $2, joined_at = COALESCE(joined_at, $3) WHERE owner_id = $1 AND leaving_at IS NULL`, [ownerId, login, at]);
+    return this.getMember(ownerId);
+  }
+
+  async setMemberLeaving(ownerId: string, at: string): Promise<void> {
+    await (await this.sql()).query(`UPDATE kairen_invitations SET leaving_at = $2 WHERE owner_id = $1`, [ownerId, at]);
+  }
+
+  async removeMember(ownerId: string): Promise<void> {
+    await (await this.sql()).query(`DELETE FROM kairen_invitations WHERE owner_id = $1`, [ownerId]);
   }
 
   async listAccountAiConnections(): Promise<{ ownerId: string; record: AiConnectionRecord }[]> {

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { attachmentBadge, formatBytes, isImageAttachment } from "@/lib/control-plane/domain/attachments";
-import type { CheckState, MissionAttachment, MissionSize, ReviewVerdict, ValidationVerdict } from "@/lib/control-plane/domain/types";
+import type { CheckState, MissionAttachment, MissionSize, QaScreenshot, ReviewVerdict, ValidationVerdict } from "@/lib/control-plane/domain/types";
 import { sentBackReason, type SentBackReason } from "@/lib/control-plane/mission-notices";
 import type { MissionView } from "@/lib/control-plane/service";
+import { screenshotCaption, verdictScreenshots } from "@/lib/control-plane/verdict-screenshots";
 import type { StepOutcome } from "./panels";
 import { cx, ExternalLink, relativeTime } from "./ui";
 
@@ -53,7 +54,29 @@ function Heading({ children }: { children: React.ReactNode }) {
   return <h5 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{children}</h5>;
 }
 
-function Verdict({ verdict, passed, passLabel = "Passed", agentLabel, now, superseded }: { verdict: ValidationVerdict | ReviewVerdict; passed: boolean; passLabel?: string; agentLabel: string; now: number; superseded?: boolean }) {
+/** What QA saw when it used the application: each image opens full size. */
+function Screenshots({ shots }: { shots: readonly QaScreenshot[] }) {
+  return (
+    <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Screenshots QA took of the application">
+      {shots.map((shot) => {
+        const caption = screenshotCaption(shot.name);
+        return (
+          <li key={shot.url} className="min-w-0">
+            <a href={shot.url} target="_blank" rel="noreferrer" className="block rounded-lg focus-visible:outline-2 focus-visible:outline-accent">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a screenshot of the client's application, shown as it was taken */}
+              <img src={shot.url} alt="" loading="lazy" className="aspect-[8/5] w-full rounded-lg border border-surface-border bg-surface-alt object-cover object-top" />
+              <span className="mt-1 block truncate text-[11px] text-muted-foreground" title={caption}>
+                {caption}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Verdict({ verdict, passed, passLabel = "Passed", agentLabel, now, superseded, shots = [] }: { verdict: ValidationVerdict | ReviewVerdict; passed: boolean; passLabel?: string; agentLabel: string; now: number; superseded?: boolean; shots?: readonly QaScreenshot[] }) {
   return (
     <div className="text-xs">
       <p>
@@ -65,9 +88,7 @@ function Verdict({ verdict, passed, passLabel = "Passed", agentLabel, now, super
       </p>
       {superseded ? <p className="mt-0.5 text-[11px] font-medium text-warning-strong">On the version before the corrections — checked again once they are pushed.</p> : null}
       <p className="mt-0.5 leading-5 text-foreground">{verdict.summary}</p>
-      <Foldable summary="Show the full summary" text={verdict.summary}>
-        <p className="mt-0.5 leading-5 text-foreground">{verdict.summary}</p>
-      </Foldable>
+      {shots.length > 0 ? <Screenshots shots={shots} /> : null}
       {verdict.findings.length > 0 ? (
         <Foldable summary={`Show the ${verdict.findings.length} finding${verdict.findings.length === 1 ? "" : "s"}`} text={verdict.findings.join("\n")}>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
@@ -293,7 +314,7 @@ export function missionOutcomes(view: MissionView, now: number, agentLabel: (age
   }
   if (mission.qa) {
     const passed = mission.qa.verdict === "pass";
-    outcomes.qa = { label: "QA verdict", hint: passed ? (sentBack ? "passed, before corrections" : "passed") : "changes needed", content: <Verdict verdict={mission.qa} passed={passed} agentLabel={agentLabel(mission.qa.agentId)} now={now} superseded={Boolean(sentBack)} /> };
+    outcomes.qa = { label: "QA verdict", hint: passed ? (sentBack ? "passed, before corrections" : "passed") : "changes needed", content: <Verdict verdict={mission.qa} passed={passed} agentLabel={agentLabel(mission.qa.agentId)} now={now} superseded={Boolean(sentBack)} shots={verdictScreenshots(mission)} /> };
   }
   if (mission.review) {
     const passed = mission.review.verdict === "approve";

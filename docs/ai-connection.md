@@ -118,7 +118,3 @@ deployment sets the conversation model for everyone and hides the choice.
 `KAIREN_VEQI_VOICE_MODEL` and `KAIREN_VEQI_VOICE` are only the defaults for a
 voice left empty. ElevenLabs' own speech model is set by Kairen
 (`eleven_flash_v2_5`).
-
-The separate voice bridge (`voice-bridge-main.ts`), which carries phone calls,
-is its own process: with the app's database and `AUTH_SECRET`, it uses the
-OpenAI key entered on this screen. An `OPENAI_API_KEY` of its own wins.

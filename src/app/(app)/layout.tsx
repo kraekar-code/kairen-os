@@ -18,6 +18,7 @@ import { separateAccounts } from "@/lib/accounts";
 import { uploadFolder } from "@/lib/attachments/folder";
 import { UPLOAD_FOLDER_META } from "@/lib/control-plane/domain/attachments";
 import { attachmentsEnabled } from "@/lib/attachments/blob";
+import { isHost } from "@/lib/auth/membership";
 import { getAuthenticatedIdentity } from "@/lib/auth/server";
 import { OwnerThemeSync } from "@/lib/hooks/useTheme";
 import { confirmAssistantProposalAction, hasPushSubscriptionAction, markAllNotificationsReadAction, markNotificationReadAction, subscribePushAction, unsubscribePushAction } from "./actions";
@@ -58,8 +59,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     await signOut({ redirectTo: "/login" });
   };
 
-  const initial = (user.name || user.email).trim().charAt(0).toUpperCase() || "?";
-  const firstName = user.name?.split(" ")[0] || user.email;
+  const initial = (user.name || user.handle).trim().charAt(0).toUpperCase() || "?";
+  const firstName = user.name?.split(" ")[0] || user.handle;
   const notificationCenter: NotificationCenterProps = {
     notifications,
     unread,
@@ -87,7 +88,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <SidebarNav features={features} projects={nav} counts={tabCounts} initiallyExpanded={expandedSlug ? [expandedSlug] : []} saveExpanded={saveSidebarExpandedAction} />
         </SidebarScrollArea>
         <div className="mt-3 border-t border-surface-border pt-3">
-          <AccountMenu placement="above" initial={initial} firstName={firstName} email={user.email} signOutAction={signOutAction} agency={agency} macApp={!separate} />
+          <AccountMenu placement="above" initial={initial} firstName={firstName} handle={user.handle} signOutAction={signOutAction} agency={agency} macApp={!separate} account={separate} people={isHost(user.login)} />
         </div>
       </aside>
 
@@ -102,7 +103,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           controls={
             <>
               <NotificationCenter {...notificationCenter} />
-              <AccountMenu compact initial={initial} email={user.email} signOutAction={signOutAction} agency={agency} macApp={!separate} />
+              <AccountMenu compact initial={initial} handle={user.handle} signOutAction={signOutAction} agency={agency} macApp={!separate} account={separate} people={isHost(user.login)} />
             </>
           }
         />

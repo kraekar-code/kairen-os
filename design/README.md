@@ -360,7 +360,7 @@ listens and a `motion-safe:animate-spin` ring while it waits.
   attention strip (category "Design system", the PR numbers in the
   explanation) with a `primary` `ActionButton` "Create update mission"
   (`size="sm"`); see "Overview command center".
-- Sample-prompt notice (`PromptText`'s `notice`, `agent-detail.tsx`), inside
+- Sample-prompt notice (`PromptText`'s `notice`, `agent-setup.tsx`), inside
   the Developer's "Task template" preview, above the text: `<p role="note">`
   `mx-3.5 mb-2 rounded-lg bg-info-soft px-2.5 py-2 text-[11.5px] leading-snug
   text-info-strong`, with a `font-semibold` lead ("Example: a made-up
@@ -765,9 +765,9 @@ removed until they confirm.
 ### Workflows control center (`workflows.tsx`, `/workflows`)
 
 Workflows replaced the Missions board as the main screen of the sidebar and
-mobile header: `MAIN_NAV` (`nav-items.ts`) lists "Dashboard", "Projects",
-"Workflows" (`/workflows`, icon `workflows`), "Explorations", "Ideas", "Pull
-requests", "Agents", "Activity", "Costs"; there is no "Missions" entry. The
+mobile header: `MAIN_NAV` (`nav-items.ts`) lists "Focus with Veqi",
+"Dashboard", "Agents", "Projects", "Workflows" (`/workflows`, icon
+`workflows`), "Idea Lab", "Customers"; there is no "Missions" entry. The
 page (`workflows/page.tsx`) is `space-y-4 px-4 py-6
 sm:px-6 lg:px-8 lg:py-8`, with `PageHeader` (eyebrow "Control center", title
 "Workflows"), then in order: `WorkflowMetricCards`, `WorkflowTypeTabs`,
@@ -980,6 +980,11 @@ row of agent cards, with what the selected stage produced in a pane below.
   text-muted-foreground` line, the day then a `h-px flex-1 bg-surface-border`
   rule (`aria-label="Date: Oct 26"`), so each day shows once.
 
+**QA's screenshots** (`outcomes.tsx`, `Screenshots`), when QA opened the
+application: under the verdict's summary, a grid of 2 columns, 3 from `sm:`,
+each image `aspect-[8/5] object-cover object-top rounded-lg border`, opening
+full size, with a caption in `text-[11px]` read from the file's name.
+
 ### Critical question before Autopilot (`panels.tsx`, `DecisionCard`; Mission #430, PR #1115)
 
 Behaviour, not a new component. Before an Autopilot mission's first Developer
@@ -1152,7 +1157,60 @@ screens on them.
   text-muted-foreground` with the relative update time and `PR #N` link in
   `font-mono`, `ml-auto`.
 
-### Agent page KPI tiles (`agent-detail.tsx`)
+### Agents: the flow (`agent-flow.tsx`, `/agents`)
+
+The page opens on the flow; `?view=list` ("List") keeps one card per role
+(`AgentsTeam`) with its spend and the period switch. "Agents" is the second
+entry of the "Workspace" navigation group.
+
+- One `Card`: the orchestrator on top (a "Rules" badge, Ava's portrait, a
+  closed `<details>` "The rules it follows"), then the path, then the legend.
+- The path is three stages, "Define", "Build and check", "Ship"
+  (`FLOW_STAGES`, `agents/flow.ts`): a numbered dot, the title, the count of
+  missions and **one hairline** (`h-px bg-surface-border`) that runs into the
+  next stage. No boxes inside the card, no arrows between portraits, no dashed
+  or colored line: the way back is a line of text, "Anything to fix goes back
+  to Marcus". Each stage ends with one such line.
+- A node is the whole portrait (`RoleAvatar`, 72 px wide, 2:3), the first
+  name, the role, a `NatureBadge`, the model line and the current mission. An
+  agent at work has a `ring-2 ring-accent` around its portrait.
+- The three stages stand side by side from `@4xl` (container query); below,
+  they stack and each node becomes a row, its portrait on the left.
+- "When you ask" lists the agents outside the path, with 48 px portraits.
+- `NatureBadge` (`agent-nature.tsx`) says what really runs: "Autonomous"
+  (accent), "Specialist" (info), "Rules" (neutral), "Simulated" (warning), "Not
+  seated" (neutral). It reads the seat the work takes
+  (`AgentRuntime.runningSeats`), which on a Claude plan may differ from the
+  saved one.
+
+### Agent page (`agent-detail.tsx`, `/agents/[role]`)
+
+A header (portrait, first name, `NatureBadge`, model line) and three link tabs
+(`?tab=`): "Setup" (default), "Runs", "Performance".
+
+- **Setup** (`agent-setup.tsx`): a strip "Receives / Produces / Hands to", then
+  two columns from `lg:`. Left: "Prompt" (Kairen's role, locked, then the
+  owner's instructions, then what the settings add, as sent), "Skills" and
+  "Knowledge" (`agent-library.tsx`). Right: "Engine" (`SeatEditor`, which
+  stacks below `@lg`) and "Tools and limits".
+- **Skills and knowledge** come from one library for the whole team
+  (`agents/library.ts`): an article is written once, given to several agents
+  with checkboxes, and turned on or off agent by agent. It is edited in place,
+  under its row. Deleting asks first, since it removes it for everyone. Under
+  each given article, its effect (`agents/article-effect.ts`): "Too early to
+  tell: 2 of the 5 merged missions needed", then the missions sent back by QA
+  or review with it and before it, with a pill ("Fewer sent back", "More sent back", "No difference").
+- **Suggested skills** (Developer only, `skill-learning.ts`): a card above
+  "Skills" with each suggestion's title, reason, the missions it was seen on,
+  its full text, then "Give it to Marcus" (`secondary`), "Edit first" and
+  "Dismiss" (`ghost`). "Look for repeated defects" asks now; its empty state
+  says what it costs. The Agents page links to a waiting suggestion.
+- **Runs** (`agent-runs.tsx`): the last 25 runs, each with its mission, what it
+  concluded, its duration and a state pill.
+- **Performance** (`agent-performance.tsx`): the figures below and the
+  recommendations.
+
+### Agent page KPI tiles (`agent-performance.tsx`)
 
 `Kpi`: `rounded-xl border px-3.5 py-3`; label `text-[11px] font-semibold
 uppercase tracking-wide text-muted-foreground`, value `text-xl font-semibold
@@ -1163,13 +1221,12 @@ rounded-full bg-accent-soft` track with a `bg-accent` fill). Plain tiles use
 `border-transparent bg-surface-alt`. The grid is `grid content-start gap-3 p-5
 sm:grid-cols-2 xl:grid-cols-3`.
 
-The page's copy is in English (PR #639): section titles "Measures",
-"Settings" and "Reference", the cards "Seat and instructions" and
-"Recommendations" (empty: "No recommendations"; unavailable: "Unavailable",
+The page's copy is in English (PR #639): the cards "Performance · Last 7 days"
+and "Recommendations" (empty: "No recommendations"; unavailable: "Unavailable",
 "Usage unavailable"), a recommendation's "To do: " lead and "Tune the seat →"
-link, "Kairen's prompts · read-only", and the seat editor's "Seat" heading.
+link, and the seat editor's "Seat" heading.
 
-Trends and period (`agent-detail.tsx`, `charts.tsx`, `control-center.tsx`):
+Trends and period (`agent-performance.tsx`, `charts.tsx`, `control-center.tsx`):
 
 - `PeriodSwitch`: `<nav aria-label="Usage period" className="inline-flex
   rounded-lg border border-surface-border bg-surface-alt/60 p-0.5">` of links
@@ -1179,8 +1236,8 @@ Trends and period (`agent-detail.tsx`, `charts.tsx`, `control-center.tsx`):
   dark:ring-1 dark:ring-surface-border-strong`, the others
   `text-muted-foreground hover:text-foreground`. The default period is "7d"
   (`DEFAULT_USAGE_PERIOD`, "Last 7 days"; its link has no `?period=`); the
-  others link to `/agents/<role>?period=24h|30d`. It sits in the page header
-  next to "Edit the seat".
+  others link to `/agents/<role>?tab=performance&period=24h|30d`. It sits beside the
+  tabs, on "Performance" only.
 - `Sparkline` (`charts.tsx`): `role="img"`, `flex h-9 items-end gap-[2px]`
   overridable by `className`; one thin column per bucket, `min-w-0 flex-1
   rounded-t-[2px]`, `bg-accent/30` and the latest `bg-accent`; a bucket with no
@@ -2492,7 +2549,8 @@ project overview lists it as a shortcut: title "Assistant", tone
   roles' 256 px files and scaled by next/image). Ava (`coordinator`) is the
   attached portrait `/agents/ava.png` (PR #1096). On the Agents role list only,
   `ROLE_LIST_PORTRAIT` (PR #1124) maps `assistant` to `/agents/veqi.png`, the
-  new Veqi portrait, which `RoleAvatar` uses when its `list` prop is set; the
+  new Veqi portrait, which `RoleAvatar` uses when its `list` prop is set, framed
+  on the face (`object-position: left center`, the file is a square); the
   orb, the dock and chats keep the mascot. `RoleAvatar` is decorative (`alt=""`), `shrink-0 object-cover`;
   `size` is required and is set inline (`width`, `height`, `min-width`,
   `min-height` in px), so a portrait never grows with the screen or its
@@ -3069,6 +3127,22 @@ outside Kairen. Idle stretches over two hours shrink to a 44 px
   below the two label lines (name + "main · n open").
 - Dashboard: tabs "All projects" and one per project. Project overview: no tabs.
 - Empty: "No branch activity yet", with how to add the GitHub webhook.
+
+### Connected apps (`connected-apps.tsx`, `/settings/apps`, `/connect/authorize`)
+
+- `/settings/apps`, from the account menu: the card "Connect Claude" (numbered
+  steps, `text-sm`; the address in a `font-mono text-xs` box with **Copy
+  address**, the screen's only `primary` action, and a `role="status"` line
+  that says "Copied"), then the card "Connected" with one row for each app: its
+  name, "Connected <date>, last used <date>", and **Disconnect** (`secondary`
+  `sm`, confirmed). Empty: "No app yet".
+- `/connect/authorize` uses the centred card of `/login`: the question as the
+  title, who the app will act as, what it can and cannot do in one bordered
+  box, then **Allow** (`primary` `lg`) above **Cancel** (`ghost` `lg`), both
+  full width. An app on the person's computer is never presented under the name
+  it gives itself: the title says "an app on this computer", and the name comes
+  after as its own claim. An invalid request shows one `danger-soft` line and
+  no button.
 
 ### Navigation
 

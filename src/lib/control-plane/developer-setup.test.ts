@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createGitHubCodingAgent } from "./agents/github-coding-agent";
-import { acceptsBot, claudeWorkflow, credentialSecrets, MANAGED_MARKER, prepareClaudeCode, SETUP_BRANCH } from "./github/developer-setup";
+import { acceptsBot, claudeWorkflow, newVariableUrl, credentialSecrets, MANAGED_MARKER, prepareClaudeCode, SETUP_BRANCH } from "./github/developer-setup";
 import { FakeGitHub } from "./github/fake";
 import { RestGitHubClient } from "./github/rest-client";
 import { createHarness, OWNER, simulationTeam } from "./test-harness";
@@ -165,4 +165,10 @@ test("the REST client reads and writes files through the contents API and only a
   // Neither the repository's nor a shared organization secret.
   assert.equal(await client.hasActionsSecret("CLAUDE_CODE_OAUTH_TOKEN"), false);
   assert.equal(requests.at(-1)?.path, "/repos/acme/snapnotes/actions/organization-secrets?per_page=100");
+});
+
+test("both jobs of the workflow run on the machine the repository's variable names, GitHub's without it", () => {
+  const lines = claudeWorkflow({ apiKeyOnly: true }).split("\n").filter((line) => line.includes("runs-on:")).map((line) => line.trim());
+  assert.deepEqual(lines, Array(2).fill("runs-on: ${{ vars.KAIREN_RUNS_ON || 'ubuntu-latest' }}"));
+  assert.equal(newVariableUrl({ owner: "acme", name: "shop" }), "https://github.com/acme/shop/settings/variables/actions/new");
 });

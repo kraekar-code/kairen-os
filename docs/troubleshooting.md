@@ -4,8 +4,11 @@
 
 | What you see | What to do |
 | --- | --- |
-| "Google authentication is not configured for this environment yet" | One of `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_SECRET` or `KAIREN_ALLOWED_EMAILS` is missing. Restart `npm run dev`, or redeploy, after adding it. |
+| "Signing in is not configured yet" | Set the variables the message names. Restart `npm run dev`, or redeploy, after adding them. |
 | "This Google account is not authorized to access Kairen" | Add the address to `KAIREN_ALLOWED_EMAILS`. |
+| "This GitHub account has no invitation to this Kairen" | A host invites the GitHub username: account menu, People. Hosts themselves are named in `KAIREN_HOSTS`. |
+| GitHub says the `redirect_uri` is not associated with this application | Add the exact address, `https://<your site>/api/auth/callback/github`, to the GitHub App's callback URLs. |
+| Kairen refuses a repository after you changed your GitHub username | Sign out, then sign in again: Kairen then reads the new one. |
 | Google's `redirect_uri_mismatch` | Add the exact address, `https://<your site>/api/auth/callback/google`, to the OAuth client. Preview deployments have their own address. |
 | Google says the app is being tested | Add the address as a test user on the consent screen, or publish the app. |
 

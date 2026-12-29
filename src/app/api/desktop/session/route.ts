@@ -1,6 +1,8 @@
 import { encode } from "next-auth/jwt";
 import { NextResponse, type NextRequest } from "next/server";
 import { redeemDesktopCode } from "@/lib/auth/desktop-handoff";
+import { memberStore } from "@/lib/auth/member-store";
+import { isAdmitted } from "@/lib/auth/membership";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +20,8 @@ export async function GET(request: NextRequest) {
   const secret = process.env.AUTH_SECRET;
   const failed = NextResponse.redirect(new URL("/login?error=Desktop", request.nextUrl.origin));
   if (!secret) return failed;
-  const identity = redeemDesktopCode({ code: params.get("code") ?? "", verifier: params.get("verifier") ?? "", secret, now: Date.now(), allowedEmails: process.env.KAIREN_ALLOWED_EMAILS });
-  if (!identity) return failed;
+  const identity = redeemDesktopCode({ code: params.get("code") ?? "", verifier: params.get("verifier") ?? "", secret, now: Date.now() });
+  if (!identity || !(await isAdmitted(identity, memberStore))) return failed;
 
   const secure = request.nextUrl.protocol === "https:";
   const cookieName = `${secure ? "__Secure-" : ""}authjs.session-token`;

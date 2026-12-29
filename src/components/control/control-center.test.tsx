@@ -5,7 +5,7 @@ import test from "node:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { describeAgents, roleDisplayName, ROLE_INFO } from "@/lib/control-plane/agents/catalog";
+import { describeAgents, roleDisplayName, ROLE_INFO, TEAM_ROLES } from "@/lib/control-plane/agents/catalog";
 import { seatModelLabel } from "@/lib/control-plane/agents/model-label";
 import { developerTaskPreview } from "@/lib/control-plane/agents/github-coding-agent";
 import { rolePrompts } from "@/lib/control-plane/agents/language-model";
@@ -20,7 +20,8 @@ import { nextPatchReleaseLabel } from "@/lib/control-plane/release-cadence";
 import { firstSentences, AgentCards, AgentsTeam, PeriodSwitch, teamRoster,CompactActivity, MissionDescription, MissionHeading, MissionProgress, MissionRelationships, MissionsBoard, MissionStats, ModelUsage, NextPatchRelease, ProjectCard, PullRequestTable, UsageTable } from "./control-center";import { ROLE_PORTRAIT } from "./role-avatar";
 import { FilterSelect } from "./filters";
 import { STALE_AFTER_HOURS } from "@/lib/control-plane/control-center";
-import { AgentDetail, agentRoleParam } from "./agent-detail";
+import { AgentDetail, agentRoleParam, agentTabParam } from "./agent-detail";
+import { AgentFlow, type FlowSeat } from "./agent-flow";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { ProjectTabs } from "./navigation";
 
@@ -253,13 +254,13 @@ test("an agent page only opens for the team's roles: any other is a 404", () => 
 test("an agent page shows the seat, the period's cost and tokens with a sparkline, and only the run KPIs its runs recorded", () => {
   const report: UsageReport = { period: "7d", total: tokenUsage({ costUsd: 30 }), previous: tokenUsage({ costUsd: 20 }), change: { ratio: 0.5, basis: "cost" }, series: [{ from: "2026-09-01T00:00:00.000Z", usage: tokenUsage({ costUsd: 30 }) }] };
   const full = render(
-    <AgentDetail role="qa" modelLine="Claude · Sonnet 5 · effort medium" report={report} period="7d" kpis={{ missions: 3, averageCostPerMission: 4, reworkShare: 0.25, mergedWithoutCorrection: { share: 0.5, merged: 2 }, averageRunDurationMs: 125_000, runFailureRate: { rate: 0.1, runs: 10 } }} />,
+    <AgentDetail tab="performance" role="qa" modelLine="Claude · Sonnet 5 · effort medium" report={report} period="7d" kpis={{ missions: 3, averageCostPerMission: 4, reworkShare: 0.25, mergedWithoutCorrection: { share: 0.5, merged: 2 }, averageRunDurationMs: 125_000, runFailureRate: { rate: 0.1, runs: 10 } }} />,
   );
   assert.ok(full.includes("Claude · Sonnet 5 · effort medium"));
   assert.ok(full.includes("$30.00") && full.includes("160k tokens"));
   assert.match(full, /role="img" aria-label="QA[^"]*: \$30\.00 · 160k tokens, last 7 days"/);
   for (const text of ["Average cost per mission", "$4.00", "Rework share", "25%", "Merged without correction", "50%", "Average run duration", "2m 05s", "Run failure rate", "10%"]) assert.ok(full.includes(text), text);
-  const bare = render(<AgentDetail role="developer" report={report} period="7d" kpis={{ missions: 0 }} />);
+  const bare = render(<AgentDetail tab="performance" role="developer" report={report} period="7d" kpis={{ missions: 0 }} />);
   assert.ok(bare.includes("Not seated"));
   assert.ok(bare.includes("Rework share") && bare.includes("Merged without correction"));
   assert.ok(!bare.includes("Average run duration") && !bare.includes("Run failure rate"), "no run KPIs without runs that recorded them");
@@ -267,7 +268,7 @@ test("an agent page shows the seat, the period's cost and tokens with a sparklin
   assert.ok(!full.includes("Average turns per run") && !full.includes("Permission denials"), "no Developer tiles without data");
   assert.ok(!bare.includes("Average turns per run") && !bare.includes("Permission denials"));
 
-  const developer = render(<AgentDetail role="developer" report={report} period="7d" kpis={{ missions: 1, averageRunDurationMs: 125_000, averageTurnsPerRun: 12.5, permissionDenials: 0 }} />);
+  const developer = render(<AgentDetail tab="performance" role="developer" report={report} period="7d" kpis={{ missions: 1, averageRunDurationMs: 125_000, averageTurnsPerRun: 12.5, permissionDenials: 0 }} />);
   for (const text of ["Average run duration", "2m 05s", "Average turns per run", "12.5", "Permission denials"]) assert.ok(developer.includes(text), text);
   assert.match(developer, /Permission denials<\/dt>\s*<dd[^>]*>0</, "a total of 0 is displayed");
 });
@@ -276,9 +277,9 @@ test("without a period in the URL the agent page, the Agents cards and the dashb
   const period = parseUsagePeriod(undefined);
   assert.equal(period, "7d");
   const active = (html: string) => [...html.matchAll(/<a [^>]*aria-current="true"[^>]*>([^<]*)</g)].map((match) => match[1]);
-  const agent = render(<AgentDetail role="qa" report={{ ...usageReportOf("7d") }} period={period} kpis={{ missions: 0 }} />);
+  const agent = render(<AgentDetail tab="performance" role="qa" report={{ ...usageReportOf("7d") }} period={period} kpis={{ missions: 0 }} />);
   assert.deepEqual(active(agent), ["7d"]);
-  assert.ok(agent.includes('href="/agents/qa"') && agent.includes('href="/agents/qa?period=30d"'), "the week is the bare URL");
+  assert.ok(agent.includes('href="/agents/qa?tab=performance"') && agent.includes('href="/agents/qa?tab=performance&amp;period=30d"'), "the week is the bare URL");
   const team = render(<PeriodSwitch period={period} href={(option) => `/agents?period=${option}`} />);
   assert.deepEqual(active(team), ["7d"]);
   const explicit = render(<PeriodSwitch period={parseUsagePeriod("30d")} href={(option) => `/costs?period=${option}`} />);
@@ -294,14 +295,14 @@ test("an agent page draws a sparkline, with gaps, and a change badge on every vi
   const trend = { values: [2, null], previous: 4, change: { ratio: -0.5, basis: "value" as const } };
   const trends = { averageCostPerMission: trend, reworkShare: trend, mergedWithoutCorrection: trend, averageRunDurationMs: trend, averageTurnsPerRun: trend, permissionDenials: { ...trend, values: [2, 0] }, runFailureRate: trend };
   const kpis = { missions: 1, averageCostPerMission: 2, reworkShare: 0.2, mergedWithoutCorrection: { share: 0.5, merged: 2 }, averageRunDurationMs: 125_000, averageTurnsPerRun: 12.5, permissionDenials: 2, runFailureRate: { rate: 0.1, runs: 10 } };
-  const full = render(<AgentDetail role="developer" report={report} period="7d" kpis={kpis} trends={trends} />);
+  const full = render(<AgentDetail tab="performance" role="developer" report={report} period="7d" kpis={kpis} trends={trends} />);
   assert.equal(count(full, /<dt /g), 7, "seven tiles");
   assert.equal(count(full, /aria-label="[^"]*, last 7 days"/g), 7 + 1, "a sparkline on each tile, beside the cost one");
   assert.equal(count(full, /data-gap/g), 6, "the empty bucket is a gap on the six average tiles, 0 on denials");
   assert.equal(count(full, /title="-50% vs previous 7 days"/g), 7, "a change badge on each tile");
   assert.doesNotMatch(full, /\b(undefined|NaN|Infinity)\b/);
 
-  const omitted = render(<AgentDetail role="qa" report={report} period="7d" kpis={{ missions: 0 }} trends={trends} />);
+  const omitted = render(<AgentDetail tab="performance" role="qa" report={report} period="7d" kpis={{ missions: 0 }} trends={trends} />);
   assert.ok(!omitted.includes("Average run duration") && !omitted.includes("Run failure rate"), "tiles omitted today stay omitted");
   assert.equal(count(omitted, /<dt /g), 3, "only the cost, rework and merged tiles");
 });
@@ -343,7 +344,7 @@ test("an agent page lists the role's recommendations, each with “Start explora
     rationale: "The QA's seat runs at high effort.",
     createdAt: "2026-09-28T10:00:00.000Z",
   };
-  const html = render(<AgentDetail role="qa" period="7d" recommendations={[recommendation, { ...recommendation, id: "mission-2:send_backs:developer", missionId: "mission-2", category: "send_backs" as const, title: "Tune the Developer's seat to cut send-backs" }]} />);
+  const html = render(<AgentDetail tab="performance" role="qa" period="7d" recommendations={[recommendation, { ...recommendation, id: "mission-2:send_backs:developer", missionId: "mission-2", category: "send_backs" as const, title: "Tune the Developer's seat to cut send-backs" }]} />);
   assert.ok(html.includes("Lower the QA&#x27;s effort") && html.includes("Seat effort"));
   assert.ok(html.includes("Lower the QA seat&#x27;s effort from high to medium"));
   assert.equal(count(html, /Start exploration/g), 2);
@@ -351,36 +352,77 @@ test("an agent page lists the role's recommendations, each with “Start explora
   assert.ok(html.includes("To do: "));
   assert.doesNotMatch(html, /Create mission|Start mission/);
 
-  assert.ok(render(<AgentDetail role="qa" period="7d" recommendations={[]} />).includes("No recommendations"));
-  assert.ok(render(<AgentDetail role="qa" period="7d" />).includes("Unavailable"));
+  assert.ok(render(<AgentDetail tab="performance" role="qa" period="7d" recommendations={[]} />).includes("No recommendations"));
+  assert.ok(render(<AgentDetail tab="performance" role="qa" period="7d" />).includes("Unavailable"));
 });
 
-test("an agent page is laid out as a header, Measures, Settings then Reference, with the role named once", () => {
+test("an agent page is a header and three tabs: Setup by default, Runs, Performance, with the role named once", () => {
   const action = async () => ({});
   const report: UsageReport = { period: "7d", total: tokenUsage({ costUsd: 30 }), previous: tokenUsage({ costUsd: 20 }), change: { ratio: 0.5, basis: "cost" }, series: [{ from: "2026-09-01T00:00:00.000Z", usage: tokenUsage({ costUsd: 30 }) }] };
   const seat = { role: "qa" as const, agentId: "claude", model: "claude.sonnet-5", effort: "high" as const };
-  const html = render(
-    <AgentDetail role="qa" modelLine="Claude · Sonnet 5 · effort high" report={report} kpis={{ missions: 3, reworkShare: 0.25 }} period="7d" prompts={rolePrompts("qa")} seatEditor={{ action, agents: AGENTS, seat, revision: 12 }} seatInstructions={{ action, revision: 12 }} recommendations={[]} />,
-  );
-  assert.equal(count(html, /<h1\b/g), 1);
+  const library = { library: [], revision: 12, save: action, setRole: action, remove: action };
+  const props = { role: "qa" as const, nature: "specialist" as const, modelLine: "Claude · Sonnet 5 · effort high", report, kpis: { missions: 3, reworkShare: 0.25 }, period: "7d" as const, prompts: rolePrompts("qa"), seatEditor: { action, agents: AGENTS, seat, revision: 12 }, seatInstructions: { action, revision: 12 }, library, recommendations: [] };
+  const html = render(<AgentDetail {...props} />);
   assert.equal(count(html, /<h1[^>]*>Nina<\/h1>/g), 1, "the agent's first name is the one heading");
-  assert.match(html, /<header>[\s\S]*aria-label="Usage period"[\s\S]*<a[^>]*href="\/agents\/qa#seat"[^>]*>Edit the seat<\/a>[\s\S]*<\/header>/);
+  assert.equal(count(html, /<h1\b/g), 1);
+  assert.deepEqual([...html.matchAll(/<a[^>]*role="tab"[^>]*>/g)].map(([tag]) => [/href="([^"]*)"/.exec(tag)?.[1], /aria-selected="true"/.test(tag)]), [["/agents/qa", true], ["/agents/qa?tab=runs", false], ["/agents/qa?tab=performance", false]]);
   assert.ok(html.includes('data-field="seat"') && html.includes("Claude · Sonnet 5 · effort high"));
-  const order = [">Measures</h2>", "Performance · ", ">Settings</h2>", 'id="seat"', 'data-field="seat-editor"', 'data-field="seat-instructions"', "No recommendations", ">Reference</h2>", "s prompts · read-only"].map((marker) => html.indexOf(marker));
-  assert.ok(order.every((index) => index >= 0), "every zone renders");
-  assert.deepEqual([...order].sort((a, b) => a - b), order, "performance, then seat, instructions, recommendations, then prompts");
+  assert.match(html, /<header>[\s\S]*data-nature="specialist"[\s\S]*<\/header>/, "what is really behind the seat, beside the name");
+  const order = ['data-field="handoff"', ">Prompt</h2>", 'data-field="prompt"', 'data-field="seat-instructions"', 'id="skills"', 'id="knowledge"', 'id="seat"', 'data-field="seat-editor"', 'id="limits"'].map((marker) => html.indexOf(marker));
+  assert.ok(order.every((index) => index >= 0), "every card renders");
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "the handover, then prompt, skills, knowledge, engine and limits");
   assert.equal(count(html, /<details\b/g), rolePrompts("qa").length);
   assert.doesNotMatch(html, /<details[^>]*\bopen\b/, "prompts are closed by default");
   assert.equal(count(html, /<form\b/g), 2, "the seat and the instructions are two forms");
-  assert.doesNotMatch(html, /placeholder=/, "no placeholder");
+  assert.ok(!html.includes("Usage period") && !html.includes("Rework share"), "the figures are on their own tab");
 
-  const developer = render(<AgentDetail role="developer" report={report} kpis={{ missions: 1 }} period="7d" taskPreview={developerTaskPreview()} />);
-  assert.ok(developer.includes("Task template (preview with a sample mission)"));
-  assert.ok(!developer.includes("Average run duration") && !developer.includes("Run failure rate"));
-  assert.ok(!developer.includes("Usage unavailable"));
-  assert.ok(render(<AgentDetail role="developer" period="7d" />).includes("Usage unavailable"));
-  const noKpis = render(<AgentDetail role="developer" report={report} period="7d" />);
-  assert.ok(noKpis.includes("Usage unavailable") && !noKpis.includes("KPIs unavailable") && !noKpis.includes("Spent over the period"), "unreadable KPIs replace the whole band");
+  const performance = render(<AgentDetail {...props} tab="performance" />);
+  assert.ok(performance.includes('aria-label="Usage period"') && performance.includes("Rework share") && performance.includes("No recommendations"));
+  assert.ok(!performance.includes('data-field="seat-editor"'));
+  assert.ok(render(<AgentDetail role="developer" period="7d" tab="performance" />).includes("Usage unavailable"));
+  assert.ok(render(<AgentDetail role="developer" report={report} period="7d" tab="performance" />).includes("Usage unavailable"), "unreadable KPIs replace the whole band");
+  assert.deepEqual([undefined, "runs", "performance", "nope", ["runs"]].map(agentTabParam), ["setup", "runs", "performance", "setup", "setup"]);
+});
+
+test("the Setup tab says when the owner's plan runs the seat on another engine, what the settings add, and when rules leave skills unused", () => {
+  const action = async () => ({});
+  const article = { id: "a1", kind: "skill" as const, title: "Accessibility", content: "Tab through the page.", roles: ["qa" as const, "code_review" as const], updatedAt: "2026-12-01T00:00:00.000Z" };
+  const other = { ...article, id: "a2", kind: "knowledge" as const, title: "Our customers", roles: ["product_owner" as const] };
+  const library = { library: [article, other], revision: 4, save: action, setRole: action, remove: action };
+  const html = render(<AgentDetail role="qa" nature="autonomous" period="7d" runsAs="Claude Code · claude-sonnet-5" additions="## Skills" library={library} />);
+  assert.match(html, /data-field="runs-as"[^>]*>[^]*Claude Code · claude-sonnet-5/);
+  assert.ok(html.includes("What your settings add, as sent"));
+  assert.match(html, /data-field="skill-given"[^]*Accessibility[^]*also given to Victor/);
+  assert.match(html, /data-field="knowledge-others"[^]*Our customers[^]*Turn on/, "another agent's article can be turned on here");
+  assert.ok(html.includes("Open the whole repository, read-only"), "on Claude Code, QA reads the code around the change");
+  assert.ok(html.includes('data-field="library-weight"'));
+  assert.ok(!html.includes('data-field="developer-note"'));
+  assert.ok(render(<AgentDetail role="developer" nature="autonomous" period="7d" library={library} />).includes('data-field="developer-note"'), "the Developer's texts are written on GitHub");
+  assert.match(render(<AgentDetail role="release_manager" nature="rules" period="7d" library={library} />), /skills and knowledge are not used/);
+  assert.ok(!render(<AgentDetail role="merge" nature="rules" period="7d" />).includes('id="skills"'));
+});
+
+test("the Runs tab lists each run with its mission, its state and what it concluded, and says why it is empty", () => {
+  const now = Date.parse("2026-12-01T12:00:00.000Z");
+  const run = { id: "r1", projectId: "p", missionId: "m", role: "qa" as const, agentId: "claude", status: "failed" as const, activity: "Checking the pull request", error: "The model did not answer", startedAt: "2026-12-01T11:00:00.000Z", finishedAt: "2026-12-01T11:02:00.000Z" };
+  const html = render(<AgentDetail role="qa" period="7d" tab="runs" now={now} runs={[{ run, projectName: "Atlas", projectSlug: "atlas", missionNumber: 7, missionTitle: "Export" }]} />);
+  assert.match(html, /href="\/projects\/atlas\/missions\/7"/);
+  for (const text of ["Export", "Failed", "The model did not answer", "1 h ago"]) assert.ok(html.includes(text), text);
+  assert.ok(render(<AgentDetail role="qa" period="7d" tab="runs" runs={[]} />).includes("No run yet"));
+  assert.ok(render(<AgentDetail role="qa" period="7d" tab="runs" />).includes("Unavailable"));
+});
+
+test("the flow draws every role once, in the order a mission meets them, with what is behind each and whole portraits", () => {
+  const seats = new Map<AgentRole, FlowSeat>([["developer", { nature: "autonomous", modelLine: "Claude Code · claude-sonnet-5" }], ["qa", { nature: "specialist", modelLine: "Claude · Sonnet 5" }], ["coordinator", { nature: "rules" }]]);
+  const html = render(<AgentFlow roster={roster} seats={seats} statusCounts={{ in_progress: 2, testing: 1, merged: 1 }} />);
+  assert.deepEqual([...html.matchAll(/data-flow-role="(\w+)"/g)].map((match) => match[1]).slice(0, 7), ["product_owner", "product_design", "developer", "qa", "code_review", "merge", "release_manager"]);
+  for (const role of TEAM_ROLES) assert.equal(count(html, new RegExp(`href="/agents/${role}"`, "g")), 1, `${role} opens its page`);
+  for (const [, width, height] of html.matchAll(/<img\b[^>]*style="[^"]*\bwidth:(\d+)px;height:(\d+)px/g)) assert.equal(Number(height), Number(width) * 1.5, "portraits keep their 2:3 shape");
+  assert.match(html, /Build and check<\/h2>[^]*?>3 missions<\//);
+  assert.match(html, /data-flow-role="developer"[^]*?data-nature="autonomous"/);
+  assert.match(html, /data-flow-role="product_owner"[^]*?Not seated/);
+  assert.ok(html.includes("Anything to fix goes back to Marcus"));
+  assert.doesNotMatch(html, /border-dashed|stroke-dasharray|warning-emphasis/, "the return is a line of text, no dashed link");
 });
 
 test("a seat without an instructions editor says so, in the seat card", () => {

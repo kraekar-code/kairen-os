@@ -1,13 +1,17 @@
+import type { AppConnection } from "@/lib/connector/connections";
+import type { Member } from "@/lib/auth/membership";
 import type { GitHubIdentity } from "../github/access";
-import type { AgencyProfile } from "../domain/agency";
+import { type AgencyProfile, workspaceIdOf } from "../domain/agency";
 import type { AiConnectionRecord, PlanTask } from "../domain/ai";
 import { isIntegrated } from "../domain/mission-machine";
-import { type Activity, type AgentRun, type AuditRole, type AuditRun, type BacklogItem, type BacklogJob, type BranchEvent, type ChannelNumber, type CoachRun, type Decision, type Deliverable, type DocumentationJob, type Exploration, type ExplorationListing, type FrictionReview, type Idea, type IdeaSession, type IdeaSessionLaunch, type IdeaSessionMessage, type IdeaSessionStatus, type IdeaStatus, type ISODateTime, type MessagingChannel, type Mission, type MissionStatus, type MockupScreen, mockupScreenKey, type MockupVersion, type MockupVersionDraft, type ModelCall, type Notification, type OwnerSettings, type OwnerTeam, type Project, type ProjectProvisioningUpdate, type ProjectVisit, type PushSubscriptionRecord, type Release, type UsageEvent } from "../domain/types";
+import { type Activity, type AgentRole, type AgentRun, type AuditRole, type AuditRun, type BacklogItem, type BacklogJob, type BranchEvent, type ChannelNumber, type CoachRun, type Decision, type Deliverable, type DocumentationJob, type Exploration, type ExplorationListing, type FrictionReview, type Idea, type IdeaSession, type IdeaSessionLaunch, type IdeaSessionMessage, type IdeaSessionStatus, type IdeaStatus, type ISODateTime, type MessagingChannel, type Mission, type MissionStatus, type MockupScreen, mockupScreenKey, type MockupVersion, type MockupVersionDraft, type ModelCall, type Notification, type OwnerSettings, type OwnerTeam, type Project, type ProjectProvisioningUpdate, type ProjectVisit, type PushSubscriptionRecord, type Release, type UsageEvent } from "../domain/types";
 import type { ProjectBrief } from "../project-brief";
 import type { Recommendation, RecommendationJob } from "../recommendations";
 import type { RunnerProgress } from "../runner-progress";
 import { runOutcome, type RunUsage } from "../usage";
-import { type ControlStore, DuplicateDesignSystemMissionError, DuplicateIdeaMissionError, DuplicateRecommendationMissionError, DuplicateSlugError, type ExtensionRecord, type ExtensionStorage, groupMockupScreens, isOpenDesignSystemMission, type ListOptions, type MissionStatusCount, type MockupScreenState, mockupScreenStateKey, type ProjectCount, RevisionConflictError, type Snapshot } from "./contract";
+import { type Erasure, type ControlStore, DuplicateDesignSystemMissionError, DuplicateIdeaMissionError, DuplicateRecommendationMissionError, DuplicateSlugError, type ExtensionRecord, type ExtensionStorage, groupMockupScreens, isOpenDesignSystemMission, type ListOptions, type MissionStatusCount, type MockupScreenState, mockupScreenStateKey, type ProjectCount, RevisionConflictError, type Snapshot } from "./contract";
+import type { ArticleRun } from "../agents/article-effect";
+import { teamWithLibrary } from "../agents/library";
 import { inferOwnerTeam } from "./owner-team";
 
 /** Keeps everything in memory: tests, and the base of the file store. */
@@ -60,6 +64,9 @@ export class MemoryControlStore implements ControlStore {
   protected aiConnection: AiConnectionRecord | undefined;
   protected accountAiConnections = new Map<string, AiConnectionRecord>();
   protected githubIdentities = new Map<string, GitHubIdentity>();
+  protected appConnections = new Map<string, AppConnection>();
+  protected erasures = new Map<string, Erasure>();
+  protected members = new Map<string, Member>();
   protected planTasks = new Map<string, PlanTask>();
   /** By endpoint. */
   protected pushSubscriptions = new Map<string, PushSubscriptionRecord>();
@@ -115,6 +122,9 @@ export class MemoryControlStore implements ControlStore {
       aiConnections: this.aiConnection ? [this.aiConnection] : [],
       accountAiConnections: [...this.accountAiConnections].map(([ownerId, record]) => ({ ownerId, record })),
       githubIdentities: [...this.githubIdentities].map(([ownerId, identity]) => ({ ownerId, identity })),
+      appConnections: [...this.appConnections.values()],
+      erasures: [...this.erasures.values()],
+      members: [...this.members.values()],
       planTasks: [...this.planTasks.values()],
     };
   }
@@ -162,6 +172,9 @@ export class MemoryControlStore implements ControlStore {
     this.aiConnection = snapshot.aiConnections?.[0];
     this.accountAiConnections = new Map((snapshot.accountAiConnections ?? []).map(({ ownerId, record }) => [ownerId, record]));
     this.githubIdentities = new Map((snapshot.githubIdentities ?? []).map(({ ownerId, identity }) => [ownerId, identity]));
+    this.appConnections = new Map((snapshot.appConnections ?? []).map((connection) => [connection.id, connection]));
+    this.erasures = new Map((snapshot.erasures ?? []).map((erasure) => [erasure.ownerId, erasure]));
+    this.members = new Map((snapshot.members ?? []).map((member) => [member.ownerId, member]));
     this.planTasks = new Map((snapshot.planTasks ?? []).map((task) => [task.id, task]));
   }
 
@@ -237,7 +250,7 @@ export class MemoryControlStore implements ControlStore {
 
   /** The project as read: with its owner's team. */
   private async hydrate(project: Project): Promise<Project> {
-    return { ...clone(project), team: (await this.getOwnerTeam(project.ownerId))?.team ?? [] };
+    return { ...clone(project), team: teamWithLibrary(await this.getOwnerTeam(project.ownerId)) };
   }
 
   async createProject(project: Project): Promise<void> {
@@ -261,7 +274,7 @@ export class MemoryControlStore implements ControlStore {
   }
 
   async listProjects(ownerId: string): Promise<Project[]> {
-    const team = (await this.getOwnerTeam(ownerId))?.team ?? [];
+    const team = teamWithLibrary(await this.getOwnerTeam(ownerId));
     return [...this.projects.values()]
       .filter((project) => project.ownerId === ownerId)
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -714,6 +727,12 @@ export class MemoryControlStore implements ControlStore {
       );
   }
 
+  async listArticleRuns(projectIds: readonly string[], role: AgentRole): Promise<ArticleRun[]> {
+    return [...this.runs.values()]
+      .flatMap((run) => (projectIds.includes(run.projectId) && run.role === role && run.missionId ? [clone({ missionId: run.missionId, startedAt: run.startedAt, articles: run.articles ?? [] })] : []))
+      .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  }
+
   async appendActivity(activity: Activity): Promise<void> {
     this.activities.push(clone(activity));
     this.changed();
@@ -959,6 +978,39 @@ export class MemoryControlStore implements ControlStore {
     return { job: clone(this.backlogJobs.get(job.id)!), created: true };
   }
 
+  async createAppConnection(connection: AppConnection): Promise<boolean> {
+    if (this.appConnections.has(connection.id)) return false;
+    this.appConnections.set(connection.id, clone(connection));
+    this.changed();
+    return true;
+  }
+
+  async getAppConnection(id: string): Promise<AppConnection | undefined> {
+    const connection = this.appConnections.get(id);
+    return connection && clone(connection);
+  }
+
+  async listAppConnections(ownerId: string): Promise<AppConnection[]> {
+    return [...this.appConnections.values()]
+      .filter((connection) => connection.ownerId === ownerId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+      .map(clone);
+  }
+
+  async updateAppConnection(connection: AppConnection, refreshHash: string): Promise<boolean> {
+    if (this.appConnections.get(connection.id)?.refreshHash !== refreshHash) return false;
+    this.appConnections.set(connection.id, clone(connection));
+    this.changed();
+    return true;
+  }
+
+  async deleteAppConnection(ownerId: string, id: string): Promise<boolean> {
+    if (this.appConnections.get(id)?.ownerId !== ownerId) return false;
+    this.appConnections.delete(id);
+    this.changed();
+    return true;
+  }
+
   async getGitHubIdentity(ownerId: string): Promise<GitHubIdentity | undefined> {
     const identity = this.githubIdentities.get(ownerId);
     return identity && clone(identity);
@@ -969,9 +1021,67 @@ export class MemoryControlStore implements ControlStore {
     this.changed();
   }
 
-  async deleteGitHubIdentity(ownerId: string): Promise<void> {
-    this.githubIdentities.delete(ownerId);
+  async deleteOwner(ownerId: string): Promise<void> {
+    for (const project of [...this.projects.values()]) if (project.ownerId === ownerId) await this.deleteProject(project.id);
+    const owned = <T extends { ownerId?: string }>(records: Map<string, T>) => {
+      for (const [key, record] of records) if (record.ownerId === ownerId) records.delete(key);
+    };
+    for (const records of [this.ideaSessions, this.frictionReviews, this.notifications, this.pushSubscriptions, this.channelNumbers, this.mockupVersions, this.mockupScreens, this.projectVisits, this.planTasks, this.appConnections]) owned<{ ownerId?: string }>(records as Map<string, { ownerId?: string }>);
+    for (const records of [this.ownerTeams, this.ownerSettings, this.expandedProjects, this.ownerActivity, this.accountAiConnections, this.githubIdentities]) records.delete(ownerId);
+    this.agencyProfiles.delete(workspaceIdOf(ownerId));
+    this.usageEvents = this.usageEvents.filter((event) => event.ownerId !== ownerId);
+    this.modelCalls = this.modelCalls.filter((call) => call.ownerId !== ownerId);
     this.changed();
+  }
+
+  async saveErasure(erasure: Erasure): Promise<void> {
+    const veqiAccountId = erasure.veqiAccountId ?? this.erasures.get(erasure.ownerId)?.veqiAccountId;
+    this.erasures.set(erasure.ownerId, { ...erasure, ...(veqiAccountId ? { veqiAccountId } : {}) });
+    this.changed();
+  }
+
+  async listErasures(): Promise<Erasure[]> {
+    return [...this.erasures.values()].map(clone);
+  }
+
+  async deleteErasure(ownerId: string): Promise<void> {
+    if (this.erasures.delete(ownerId)) this.changed();
+  }
+
+  async listMembers(): Promise<Member[]> {
+    return [...this.members.values()].sort((a, b) => b.invitedAt.localeCompare(a.invitedAt) || a.login.localeCompare(b.login)).map(clone);
+  }
+
+  async getMember(ownerId: string): Promise<Member | undefined> {
+    const member = this.members.get(ownerId);
+    return member && clone(member);
+  }
+
+  async inviteMember(member: Member): Promise<boolean> {
+    if (this.members.has(member.ownerId)) return false;
+    this.members.set(member.ownerId, clone(member));
+    this.changed();
+    return true;
+  }
+
+  async joinMember(ownerId: string, login: string, at: string): Promise<Member | undefined> {
+    const member = this.members.get(ownerId);
+    if (member && !member.leavingAt) {
+      this.members.set(ownerId, { ...member, login, joinedAt: member.joinedAt ?? at });
+      this.changed();
+    }
+    return this.getMember(ownerId);
+  }
+
+  async setMemberLeaving(ownerId: string, at: string): Promise<void> {
+    const member = this.members.get(ownerId);
+    if (!member) return;
+    this.members.set(ownerId, { ...member, leavingAt: at });
+    this.changed();
+  }
+
+  async removeMember(ownerId: string): Promise<void> {
+    if (this.members.delete(ownerId)) this.changed();
   }
 
   async listAccountAiConnections(): Promise<{ ownerId: string; record: AiConnectionRecord }[]> {
@@ -1201,7 +1311,7 @@ export class MemoryControlStore implements ControlStore {
     const matches = [...this.projects.values()].filter(
       (project) => project.repository?.owner.toLowerCase() === owner.toLowerCase() && project.repository?.name.toLowerCase() === name.toLowerCase(),
     );
-    return Promise.all(matches.map(async (project) => ({ ...clone(project), team: clone((await this.getOwnerTeam(project.ownerId))?.team ?? []) })));
+    return Promise.all(matches.map(async (project) => ({ ...clone(project), team: clone(teamWithLibrary(await this.getOwnerTeam(project.ownerId))) })));
   }
 
   // ----- push subscriptions ---------------------------------------------------

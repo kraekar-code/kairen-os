@@ -260,6 +260,23 @@ export interface FrictionReviewOutput {
   leads: FrictionLeadOutput[];
 }
 
+// ----- Skills learned from send-backs -----------------------------------------------
+
+/** What QA and Code Review sent back, and what the Developer already has. */
+export interface SkillSuggestionInput {
+  missions: { ref: string; title: string; findings: string[] }[];
+  /** The Developer's skills and knowledge articles. */
+  skills: { title: string; content: string }[];
+  /** Titles already suggested or dismissed. */
+  refused: string[];
+  max: number;
+}
+
+export interface SkillSuggestionOutput {
+  /** Empty when no defect repeats. Checked by Kairen before anything is stored. */
+  skills: { title: string; content: string; reason: string; missions: string[] }[];
+}
+
 // ----- Product Design ----------------------------------------------------------
 
 export interface DesignInput {
@@ -780,6 +797,8 @@ export interface AgentProvider extends Partial<BusinessCoach>, Partial<Auditor> 
   groomBacklog?(context: AgentCallContext, input: BacklogGroomInput): Promise<BacklogGroomOutput>;
   /** The Product Owner reviews the owner's friction digest and proposes leads. Optional: a friction review fails explicitly on an agent without it. */
   reviewFriction?(context: AgentCallContext, input: FrictionReviewInput): Promise<FrictionReviewOutput>;
+  /** The Product Owner writes skills for the Developer from the defects sent back several times. Optional: without it, nothing is suggested. */
+  suggestSkills?(context: AgentCallContext, input: SkillSuggestionInput): Promise<SkillSuggestionOutput>;
   design?(context: AgentCallContext, input: DesignInput): Promise<DesignOutput>;
   /** Product Design draws the screen the Explorer promised: one self-contained HTML page (markup and CSS, no script), bounded by Kairen. */
   drawMockup?(context: AgentCallContext, input: MockupInput): Promise<MockupDraft>;

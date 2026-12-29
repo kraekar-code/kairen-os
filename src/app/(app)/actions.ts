@@ -35,6 +35,30 @@ export async function createDesignSystemUpdateMissionAction(...args: Parameters<
   return track("createDesignSystemUpdateMissionAction", { projectSlug: args[0] }, () => commands.createDesignSystemUpdateMissionAction(...args));
 }
 
+export async function saveArticleAction(...args: Parameters<typeof commands.saveArticleAction>): Promise<ActionState> {
+  return track("saveArticleAction", {}, () => commands.saveArticleAction(...args));
+}
+
+export async function suggestSkillsAction(...args: Parameters<typeof commands.suggestSkillsAction>): Promise<ActionState> {
+  return track("suggestSkillsAction", {}, () => commands.suggestSkillsAction(...args));
+}
+
+export async function addSuggestedSkillAction(...args: Parameters<typeof commands.addSuggestedSkillAction>): Promise<ActionState> {
+  return track("addSuggestedSkillAction", {}, () => commands.addSuggestedSkillAction(...args));
+}
+
+export async function dismissSuggestedSkillAction(...args: Parameters<typeof commands.dismissSuggestedSkillAction>): Promise<ActionState> {
+  return track("dismissSuggestedSkillAction", {}, () => commands.dismissSuggestedSkillAction(...args));
+}
+
+export async function setArticleRoleAction(...args: Parameters<typeof commands.setArticleRoleAction>): Promise<ActionState> {
+  return track("setArticleRoleAction", {}, () => commands.setArticleRoleAction(...args));
+}
+
+export async function deleteArticleAction(...args: Parameters<typeof commands.deleteArticleAction>): Promise<ActionState> {
+  return track("deleteArticleAction", {}, () => commands.deleteArticleAction(...args));
+}
+
 export async function updateSeatInstructionsAction(...args: Parameters<typeof commands.updateSeatInstructionsAction>): Promise<ActionState> {
   return track("updateSeatInstructionsAction", {}, () => commands.updateSeatInstructionsAction(...args));
 }
@@ -515,8 +539,16 @@ export async function removeCompatibleAction(...args: Parameters<typeof commands
   return track("removeCompatibleAction", {}, () => commands.removeCompatibleAction(...args));
 }
 
-export async function disconnectGitHubAction(...args: Parameters<typeof commands.disconnectGitHubAction>): Promise<ActionState> {
-  return track("disconnectGitHubAction", {}, () => commands.disconnectGitHubAction(...args));
+export async function invitePersonAction(...args: Parameters<typeof commands.invitePersonAction>): Promise<ActionState> {
+  return track("invitePersonAction", {}, () => commands.invitePersonAction(...args));
+}
+
+export async function disconnectAppAction(...args: Parameters<typeof commands.disconnectAppAction>): Promise<ActionState> {
+  return track("disconnectAppAction", {}, () => commands.disconnectAppAction(...args));
+}
+
+export async function removePersonAction(...args: Parameters<typeof commands.removePersonAction>): Promise<ActionState> {
+  return track("removePersonAction", {}, () => commands.removePersonAction(...args));
 }
 
 export async function removeAiKeyAction(...args: Parameters<typeof commands.removeAiKeyAction>): Promise<ActionState> {

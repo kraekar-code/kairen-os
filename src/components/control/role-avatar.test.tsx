@@ -55,10 +55,11 @@ test("only the list variant of Veqi uses the list portrait, at the same size as 
   const other = img(renderToStaticMarkup(<RoleAvatar role="assistant" size={112} />));
   const qa = img(renderToStaticMarkup(<RoleAvatar role="qa" size={112} list />));
   assert.match(list, /veqi\.png/);
+  assert.match(list, /object-position:left center/, "framed on the face: the file is a square with two of them");
   assert.match(other, /assistant-mascot\.webp/);
   assert.match(qa, /qa\.webp/);
   const style = (tag: string) => tag.match(/style="([^"]*)"/)?.[1];
-  assert.equal(style(list), style(qa));
+  assert.equal(style(list)?.replace(";object-position:left center", ""), style(qa));
   assert.match(list, /rounded-\[5px\]/);
 });
 

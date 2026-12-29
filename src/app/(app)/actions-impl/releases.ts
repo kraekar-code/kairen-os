@@ -93,7 +93,7 @@ export async function toggleFeatureFlagAction(slug: string, flag: string, enable
   }
   try {
     if (environment !== undefined && !isFlagEnvironment(environment)) return { error: `Unknown environment ${environment}` };
-    await getControlPlane().service.toggleFeatureFlag(identity.id, slug, flag, enabled, identity.name || identity.email, repository, environment, option || undefined);
+    await getControlPlane().service.toggleFeatureFlag(identity.id, slug, flag, enabled, identity.name || identity.handle, repository, environment, option || undefined);
   } catch (error) {
     return failure(error);
   }
@@ -189,7 +189,7 @@ export async function acceptFlagAdditionProposalAction(slug: string, _previous: 
     throw error;
   }
   try {
-    await getControlPlane().service.acceptFlagAdditionProposal(identity.id, slug, parseProjectRevision(form.get("revision")), identity.name || identity.email);
+    await getControlPlane().service.acceptFlagAdditionProposal(identity.id, slug, parseProjectRevision(form.get("revision")), identity.name || identity.handle);
   } catch (error) {
     refresh();
     return failure(error);

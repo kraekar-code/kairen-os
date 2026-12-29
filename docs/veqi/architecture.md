@@ -14,7 +14,7 @@ Phase 1 reversed the relationship: **Veqi Core owns the account, the
 personality, memory, conversations, orchestration, connections and
 permissions; Kairen is its first connected application.** Veqi Core is now
 the only engine Veqi runs on: Kairen's web chat, its idea sessions, WhatsApp
-and phone calls all answer through it. The `veqi-core` flag that guarded the
+and Telegram all answer through it. The `veqi-core` flag that guarded the
 switch, and Kairen's own assistant behind it, are gone.
 
 ## 1. What the review found
@@ -27,7 +27,7 @@ switch, and Kairen's own assistant behind it, are gone.
 | Model choice | Kairen's Assistant seat (agent, model, effort) | Veqi decides (`VEQI_MODEL`), falling back to the seat |
 | Project tools (30: reads, cards, `draw_mockup`, `execute_*`) | Kairen-specific | Stay in Kairen, served to Veqi by the Kairen connector, unchanged |
 | Conversations | Kept in the browser (web chat), in the project thread (WhatsApp, `ren-multi-channel`), in idea sessions | A project has one thread, Veqi's conversation `kairen-project:<slug>`, shared by the web chat, WhatsApp and calls; idea sessions are Veqi conversations too, their thread also kept with the session by Kairen |
-| Identity | Kairen's Auth.js session (Google), owner id `google_<id>` | Veqi account, with Kairen as a linked identity |
+| Identity | Kairen's Auth.js session, owner id `google_<id>` (`github_<id>` with separate accounts) | Veqi account, with Kairen as a linked identity |
 | Live voice (`/api/assistant/voice`, `useRenVoice`) | Delegates to the text assistant | Unchanged; it reads Veqi's personality and its answers come from Veqi through `/api/assistant` |
 | Browser extension | Kairen session cookie or `KAIREN_API_TOKEN` | Removed since |
 | Visual identity (orb, organism, `RenVoicePanel`) | Kairen components | Unchanged; packaging as an SDK is phase 4 |
@@ -76,7 +76,8 @@ process, Kairen's session as an identity.
   and nothing in Kairen changes.
 - **Kairen keeps the last word on Kairen.** The Kairen connector (and the model
   choice through the Kairen seat) is opened only while the email the Kairen
-  identity was linked with is still in `KAIREN_ALLOWED_EMAILS`.
+  identity was linked with is still in `KAIREN_ALLOWED_EMAILS`. With separate
+  accounts, the signed-in session was already checked against the invitations.
 
 ### Personality and instructions
 
@@ -167,7 +168,7 @@ project with its usage) work as before.
 
 **One thread per project.** A project's thread is the Veqi conversation
 `projectThreadId(slug)` (`kairen-project:<slug>`), which the web chat,
-WhatsApp and calls all continue: `POST /api/assistant` takes
+WhatsApp and Telegram all continue: `POST /api/assistant` takes
 `{ project, message, pageItem? }` (the message alone: Veqi keeps the thread),
 `GET /api/assistant?project=<slug>` returns its last 40 messages, which the
 dock loads when it opens the project's one conversation, and the channels
@@ -290,7 +291,7 @@ with the browser extension, the only client this repository had for them. Git hi
   `src/veqi/kairen/idea-session.test.ts`: a session's turn runs on Veqi Core
   with the brief's tools, and its thread appears in Veqi's conversations
   under the session's id.
-- ✅ Bring the WhatsApp/voice channels onto Veqi conversations, one thread per
+- ✅ Bring the messaging channels onto Veqi conversations, one thread per
   project. Checked by `src/veqi/kairen/kairen.test.ts`: WhatsApp and the web
   chat continue the same Veqi conversation, which the dock reads.
 

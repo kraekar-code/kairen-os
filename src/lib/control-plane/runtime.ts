@@ -7,6 +7,7 @@ import { createNeonSqlClient } from "@/lib/council/neon-sql";
 import { readDeclaredModels } from "@/lib/council/provider-config";
 import { createModelGatewayFromEnv, type GatewayAccount, modelAdaptersFromEnv, type ModelGateway, ModelRegistry } from "@/lib/council/providers";
 import { deploymentEnvironment, separateAccounts } from "@/lib/accounts";
+import { accountLimits } from "@/lib/account-limits";
 import type { AiConnection } from "./ai-connection";
 import { AiConnections } from "./ai-connections";
 import { PlanDesk } from "./plan-tasks";
@@ -25,7 +26,6 @@ import { prepareClaudeCode, type DeveloperSetupOptions } from "./github/develope
 import { inspectClaudeCode, startSetupCheck } from "./github/setup-check";
 import { GitHubAppCredentials, StaticTokenCredentials, type GitHubCredentials } from "./github/credentials";
 import { RepositoryAccess } from "./github/access";
-import { githubConnectConfig, type GitHubConnectConfig } from "./github/connect";
 import { RestGitHubClient } from "./github/rest-client";
 import { createRepositoryCreator } from "./github/repository-creation";
 import { provisioningClientsFromEnv } from "./provisioning";
@@ -38,7 +38,6 @@ import type { ProactiveSenders } from "./channels/escalation";
 import { DEFAULT_TELEGRAM_BOT, TelegramBotProvider, telegramBots } from "./channels/telegram";
 import type { TelegramNotificationSender } from "./channels/telegram-notifications";
 import { twilioConfig, TwilioSmsSender, TwilioWhatsAppProvider } from "./channels/twilio";
-import { twilioVoiceConfig, TwilioVoiceCaller } from "./channels/voice";
 import { veqiMultiChannelEnabled } from "@/lib/feature-flags";
 import { ControlService, parseRepository } from "./service";
 import { PostgresControlStore } from "./store/postgres-store";
@@ -69,9 +68,8 @@ export interface ControlPlane {
   /** What each extension of this build started, by its id (`ServerExtension.start`). */
   extensions: ReadonlyMap<string, unknown>;
   logger: CouncilLogger;
-  /** With separate accounts: which repositories each may work on, and how a person connects their GitHub account. */
+  /** With separate accounts: which repositories each may work on. */
   githubAccess?: RepositoryAccess;
-  githubConnect?: GitHubConnectConfig;
 }
 
 export function controlDatabaseUrl(env: NodeJS.ProcessEnv): string | undefined {
@@ -204,8 +202,7 @@ function publicUrlFromEnv(env: NodeJS.ProcessEnv, path: string, without: string,
 /**
  * Veqi's proactive WhatsApp and SMS messages (Mission #362): undefined while
  * the `ren-multi-channel` flag is off, as before it, or without Twilio's
- * configuration. SMS needs TWILIO_SMS_FROM as well; Veqi's calls for a
- * critical event (Mission #363) TWILIO_VOICE_FROM and TWILIO_VOICE_STREAM_URL.
+ * configuration. SMS needs TWILIO_SMS_FROM as well.
  */
 export function proactiveFromEnv(env: NodeJS.ProcessEnv, fetchImpl?: typeof fetch, logger?: CouncilLogger): { senders: ProactiveSenders; baseUrl?: string } | undefined {
   if (!veqiMultiChannelEnabled(env)) return undefined;
@@ -213,8 +210,6 @@ export function proactiveFromEnv(env: NodeJS.ProcessEnv, fetchImpl?: typeof fetc
   if (!config) return undefined;
   const senders: ProactiveSenders = { whatsapp: new TwilioWhatsAppProvider(config, fetchImpl) };
   if (config.smsFrom) senders.sms = new TwilioSmsSender({ ...config, smsFrom: config.smsFrom }, fetchImpl);
-  const voice = twilioVoiceConfig(env);
-  if (voice?.from) senders.phone = new TwilioVoiceCaller({ ...voice, from: voice.from }, fetchImpl);
   const baseUrl = publicUrlFromEnv(env, "", "proactive messages carry relative links", logger);
   return { senders, ...(baseUrl ? { baseUrl } : {}) };
 }
@@ -356,8 +351,6 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
   });
   const credentials = githubCredentialsFromEnv(env, { fetchImpl: options.fetchImpl, logger, perRepository: separate });
   const githubAccess = separate ? new RepositoryAccess({ store, credentials, fetchImpl: options.fetchImpl }) : undefined;
-  const githubConnect = separate ? githubConnectConfig(env) : undefined;
-  if (separate && !githubConnect) logger.log("error", "control.github_connect_config", { message: "KAIREN_ACCOUNTS=separate needs KAIREN_GITHUB_APP_CLIENT_ID, KAIREN_GITHUB_APP_CLIENT_SECRET and AUTH_SECRET: without them nobody can connect a repository" });
   const languageModels = createLanguageModelProvider(gateway, { explorerWebSearches: explorerWebSearchesFromEnv(env, logger) });
   const delay = Number.parseInt(env.KAIREN_SIMULATION_DELAY_MS ?? "", 10);
   const githubFor = (repository: RepositoryRef) => (credentials ? new RestGitHubClient(repository, credentials, options.fetchImpl) : undefined);
@@ -429,6 +422,7 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
     agentEnvironment,
     separate ? (ownerId) => (ownerId ? accounts.get(ownerId)?.environment : undefined) ?? withoutKey : undefined,
   );
+  const perAccount = accountLimits(env);
   const orchestrator = new Orchestrator({
     store,
     agents,
@@ -446,6 +440,7 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
     analysisRunner,
     plan,
     patchReleaseCadence: featureFlagEnabled("patch-release-cadence"),
+    ...(perAccount ? { limits: perAccount } : {}),
   });
   // The applications' customers tokens: the names a project may choose; the tokens stay in the environment.
   const customers = customersConnectionsFromEnv(env, options.fetchImpl);
@@ -454,6 +449,7 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
   const vapid = pushSender ? vapidFromEnv(env) : undefined;
   const service = new ControlService(store, orchestrator, agents, {
     logger,
+    ...(perAccount ? { limits: perAccount } : {}),
     push: pushSender && vapid ? { sender: pushSender, publicKey: vapid.publicKey } : undefined,
     proactive: proactiveFromEnv(env, options.fetchImpl, logger),
     telegram: telegramNotificationsFromEnv(env, options.fetchImpl, logger),
@@ -475,7 +471,7 @@ export function createControlPlane(options: { env?: NodeJS.ProcessEnv; store?: C
     github: credentials?.kind ?? "none",
     runner: runner ? `${runner.repository.owner}/${runner.repository.name} ${runner.workflow} on ${runner.ref}` : "none",
   });
-  return { store, storeKind, agents, gateway, connections, connection, plan, orchestrator, service, extensions, logger, ...(githubAccess ? { githubAccess } : {}), ...(githubConnect ? { githubConnect } : {}) };
+  return { store, storeKind, agents, gateway, connections, connection, plan, orchestrator, service, extensions, logger, ...(githubAccess ? { githubAccess } : {}) };
 }
 
 const KEY = "__kairenControlPlane";

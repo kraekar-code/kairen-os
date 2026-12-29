@@ -7,6 +7,7 @@ import { designSystemOf } from "../design-system";
 import { MAX_ATTACHMENTS } from "../domain/attachments";
 import { classifyRequest } from "../domain/intake";
 import type { MissionMarathon } from "../domain/marathon";
+import { openMissions } from "../account-usage";
 import type { ReleaseReadiness } from "../domain/release";
 import { diagnosticSummary, type RefinementDiagnostics } from "../domain/run-diagnostics";
 import type { AgentRun, Mission, MissionAttachment, MissionSpec, MissionSplitProposal, MissionTrack, MissionType, Project, Release } from "../domain/types";
@@ -62,6 +63,8 @@ export abstract class Refinement extends BackgroundJobs {
       idea?: { id: string; launch: string };
       recommendation?: { id: string };
       dependsOn?: readonly string[];
+      /** Repairs the base branch, which the open missions wait on: never refused for their number. */
+      repair?: boolean;
       /** A marathon launched from its brief: it carries its own specification, so the Product Owner is not asked for one. */
       marathon?: { run: MissionMarathon; spec: MissionSpec };
     },
@@ -78,6 +81,7 @@ export abstract class Refinement extends BackgroundJobs {
       const { release, readiness, message } = await this.prepareRelease(project.id);
       return { kind: "release", release, readiness, message };
     }
+    if (this.limits && !origin?.repair && actorId !== "autopilot") await this.requireRoomForMission(project.ownerId, this.limits.missions);
     const at = this.now();
     const number = await this.store.allocateMissionNumber(project.id);
     const mission: Mission = {
@@ -108,6 +112,12 @@ export abstract class Refinement extends BackgroundJobs {
     await this.store.createMission(mission);
     await this.record(project, mission, "human", origin?.exploration ? `New request from Exploration #${origin.exploration.number}: “${mission.title}”` : origin?.recommendation ? `New request from a cost recommendation: “${mission.title}”` : `New request: “${mission.title}”`, "info");
     return { kind: "mission", mission };
+  }
+
+  /** Refuses one more open mission than the account may have, over all its projects. */
+  private async requireRoomForMission(ownerId: string, limit: number): Promise<void> {
+    const open = await openMissions(this.store, ownerId);
+    if (open >= limit) throw new CommandError(`You have ${open} open mission${open === 1 ? "" : "s"}, the most an account can have here. Finish or cancel one first`);
   }
 
   private async refinementInput(project: Project, mission: Mission): Promise<RefinementInput> {

@@ -11,6 +11,8 @@ import { IdentityTakenError, type MemoryItem, type LinkedIdentity, type VeqiAcco
 export interface VeqiStore {
   createAccount(account: VeqiAccount): Promise<void>;
   getAccount(accountId: string): Promise<VeqiAccount | undefined>;
+  /** Erases the account and everything it holds: identities, profile, connections, memory, conversations. */
+  deleteAccount(accountId: string): Promise<void>;
   /** The account an identity is linked to. */
   findAccountByIdentity(provider: string, subject: string): Promise<VeqiAccount | undefined>;
   /** Links one more identity to an account; a no-op when it is linked to that account already, `IdentityTakenError` when to another. */
@@ -64,6 +66,13 @@ export class MemoryVeqiStore implements VeqiStore {
     const account = this.accounts.get(accountId);
     if (!account || owner) return;
     account.identities.push(copy(identity));
+  }
+
+  async deleteAccount(accountId: string): Promise<void> {
+    this.accounts.delete(accountId);
+    this.profiles.delete(accountId);
+    for (const [id, item] of this.memory) if (item.accountId === accountId) this.memory.delete(id);
+    for (const records of [this.connections, this.conversations, this.messages]) for (const key of records.keys()) if (key.startsWith(`${accountId}\n`)) records.delete(key);
   }
 
   async getAccount(accountId: string): Promise<VeqiAccount | undefined> {

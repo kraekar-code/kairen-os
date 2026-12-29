@@ -103,6 +103,8 @@ export type AnalysisRunnerInputs = {
   /** A diagnosis's analysis (flag unblock-plan): the pull request whose head it reads, and that head. Both or neither. */
   pull_request?: string;
   head_sha?: string;
+  /** "true" when QA starts the application and uses it (`ProjectSettings.qaOpensApp`); absent otherwise, for a runner whose workflow predates the input. */
+  live?: "true";
   /** "overflow" when the primary runner is full (`runnerChoice`); absent otherwise, for a runner whose workflow predates the input. */
   runner?: "overflow";
 };

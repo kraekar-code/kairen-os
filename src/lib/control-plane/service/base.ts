@@ -1,3 +1,4 @@
+import type { AccountLimits } from "@/lib/account-limits";
 import type { RepositoryAccess } from "../github/access";
 import { randomUUID } from "node:crypto";
 import { deleteAttachments as deleteAttachmentsFromBlob } from "@/lib/attachments/blob";
@@ -46,6 +47,8 @@ export abstract class ServiceBase {
   protected readonly repositoryCreator?: RepositoryCreator;
   /** Set when accounts are separate: which repositories each may work on. */
   protected readonly repositoryAccess?: RepositoryAccess;
+  /** Set when accounts are separate: what each may use. */
+  protected readonly limits?: AccountLimits;
   protected readonly provisioning?: ProvisioningClients;
   /** The applications' customers routes (KAIREN_CUSTOMERS_TOKENS and each project's URL). */
   readonly customers: CustomersDesk;
@@ -74,6 +77,8 @@ export abstract class ServiceBase {
       repositoryCreator?: RepositoryCreator;
       /** Which repositories each account may work on, when accounts are separate (`github/access.ts`). */
       repositoryAccess?: RepositoryAccess;
+      /** What each account may use, when accounts are separate (`account-limits.ts`). */
+      limits?: AccountLimits;
       /** Vercel and Neon, for provisioning a project's hosting; absent without KAIREN_VERCEL_TOKEN. */
       provisioning?: ProvisioningClients;
       /** The applications' customers tokens, from KAIREN_CUSTOMERS_TOKENS; `problem` when it is set but unusable. */
@@ -85,6 +90,7 @@ export abstract class ServiceBase {
     this.telegram = options.telegram;
     this.repositoryCreator = options.repositoryCreator;
     this.repositoryAccess = options.repositoryAccess;
+    this.limits = options.limits;
     this.provisioning = options.provisioning;
     this.now = () => (options.now ?? (() => new Date()))().toISOString();
     const newId = options.newId ?? randomUUID;

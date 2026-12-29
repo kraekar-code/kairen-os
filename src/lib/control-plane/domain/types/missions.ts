@@ -2,7 +2,7 @@ import type { MissionMarathon } from "../marathon";
 import type { AgentRole } from "./agents";
 import type { ISODateTime } from "./common";
 import type { MissionTrack } from "./projects";
-import type { DecisionKind, DeveloperUsage, LaunchQuestionRecord, TokenUsage } from "./runs";
+import type { DecisionKind, DeveloperUsage, LaunchQuestionRecord, RunArticle, TokenUsage } from "./runs";
 
 /** Missions, from request to merge. */
 
@@ -165,7 +165,17 @@ export interface PendingVerdict {
   /** Once reported: why there is no verdict. */
   failure?: string;
   usage?: TokenUsage;
+  /** The owner's skills and articles in the brief, for the run's record. */
+  articles?: RunArticle[];
   runUrl?: string;
+  /** QA was asked to start the application and use it (`ProjectSettings.qaOpensApp`): its screenshots are taken. */
+  live?: boolean;
+}
+
+/** A screenshot QA took of the application, stored in Vercel Blob (verdict-screenshots.ts). */
+export interface QaScreenshot extends MissionAttachment {
+  /** The verdict's run it belongs to (`PendingVerdict.dispatchId`). */
+  dispatchId: string;
 }
 
 /** What an active mission is waiting for. Resolves on its own; not a block. */
@@ -282,6 +292,8 @@ export interface ValidationVerdict {
   notes?: string[];
   agentId: string;
   at: ISODateTime;
+  /** QA was asked to start the application and use it: the run its screenshots belong to. */
+  live?: { dispatchId: string };
 }
 
 export interface ReviewVerdict {
@@ -357,6 +369,8 @@ export interface InstructionThreadEntry {
 export interface CorrectionHistoryEntry {
   findings: string[];
   headSha?: string;
+  /** What sent it back. Absent on older missions. */
+  source?: "qa" | "ci" | "review" | "conflict";
   /** The developer's answer or report to these findings, bounded by DEVELOPER_ANSWER_MAX_CHARS. Absent when it gave neither, and on older missions. */
   answer?: string;
 }
@@ -425,6 +439,8 @@ export interface Mission {
   branch?: string;
   pullRequest?: PullRequestRef;
   qa?: ValidationVerdict;
+  /** What QA saw of the application, over every round: the current verdict's are `verdictScreenshots`. */
+  qaScreenshots?: QaScreenshot[];
   review?: ReviewVerdict;
   dispatch?: DevelopmentDispatchRecord;
   /** Rework rounds requested by QA or review. */

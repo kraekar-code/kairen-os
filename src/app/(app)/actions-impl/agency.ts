@@ -135,19 +135,6 @@ export async function removeCompatibleAction(): Promise<ActionState> {
   return { ok: true, message: "Service removed" };
 }
 
-/** Forgets who the account's owner is on GitHub: Kairen then opens none of their repositories. */
-export async function disconnectGitHubAction(): Promise<ActionState> {
-  const owner = await ownerId();
-  const { store } = getControlPlane();
-  try {
-    await store.deleteGitHubIdentity(owner);
-  } catch (error) {
-    return failure(error);
-  }
-  refresh();
-  return { ok: true, message: "GitHub disconnected" };
-}
-
 /** The agency's name and the defaults its projects inherit. */
 export async function updateAgencyDefaultsAction(_previous: ActionState, form: FormData): Promise<ActionState> {
   const owner = await ownerId();

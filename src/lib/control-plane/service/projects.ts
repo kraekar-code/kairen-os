@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { errorMessage } from "@/lib/error-message";
 import { type AvailableAgent, defaultModelFor, defaultTeam, MODEL_ID_PATTERN, ROLE_INFO, roleDisplayName } from "../agents/catalog";
-import { CommunicationPreferencesError, defaultCommunicationPreferences, normalizePhoneNumber, validateCommunicationPreferences } from "../agents/communication-preferences";
+import { CommunicationPreferencesError, normalizePhoneNumber, savedCommunicationPreferences, validateCommunicationPreferences } from "../agents/communication-preferences";
+import { type ArticleInput, LibraryError, teamWithLibrary, withArticle, withArticleRole } from "../agents/library";
 import { seatTakesInstructions } from "../agents/seat-instructions";
 import { designSystemPathOf, normalizeDesignSystemPath, readDesignSystem } from "../design-system";
 import { isTerminal } from "../domain/mission-machine";
 import { isValidVersion } from "../domain/release";
-import { AGENT_EFFORTS, AGENT_ROLES, type AgentEffort, type AgentRole, BUSINESS_CONTEXT_FIELD_MAX_CHARS, BUSINESS_STAGES, type BusinessContext, type CommunicationPreferences, type CoreProjectSettings, DEVELOPER_BILLINGS, MISSION_TRACKS, type MissionTrack, type OwnerTeam, PATCH_RELEASE_CADENCES, patchReleaseCadenceOf, type Project, PROJECT_IMAGE_FIELD, type ProjectImageKind, type ProjectSettings, provisioningOf, SEAT_INSTRUCTIONS_MAX_CHARS, type TeamAssignment } from "../domain/types";
+import { AGENT_EFFORTS, AGENT_ROLES, type AgentArticle, type AgentEffort, type AgentRole, BUSINESS_CONTEXT_FIELD_MAX_CHARS, BUSINESS_STAGES, type BusinessContext, type CommunicationPreferences, type CoreProjectSettings, DEVELOPER_BILLINGS, MISSION_TRACKS, type MissionTrack, type OwnerTeam, PATCH_RELEASE_CADENCES, patchReleaseCadenceOf, type Project, PROJECT_IMAGE_FIELD, type ProjectImageKind, type ProjectSettings, provisioningOf, SEAT_INSTRUCTIONS_MAX_CHARS, type TeamAssignment } from "../domain/types";
 import { bootstrapRepository, INITIAL_README_PATH, type RepositoryBootstrap } from "../github/bootstrap";
 import type { DeveloperSetup } from "../github/developer-setup";
 import type { SetupInspection } from "../github/setup-check";
@@ -15,7 +16,8 @@ import type { CommandResult } from "../orchestrator";
 import { type ProvisioningResult, provisionProject as runProvisioning, VERCEL_NOT_CONFIGURED } from "../provisioning";
 import { DuplicateSlugError, RevisionConflictError } from "../store/store";
 import { AgencyService } from "./agency";
-import { stableJson, ValidationError } from "./shared";
+import { withoutSuggestion } from "../skill-learning";
+import { NotFoundError, stableJson, ValidationError } from "./shared";
 import type { BusinessContextInput, ProjectInput, ProjectSettingsInput, ProvisioningStatusView } from "./views";
 
 /** Every setting Kairen itself knows. The others belong to an extension, in this build or in the one that stored them. */
@@ -31,6 +33,7 @@ const CORE_SETTINGS: Record<keyof CoreProjectSettings, true> = {
   maxCorrectionRounds: true,
   developerBilling: true,
   designSystemPath: true,
+  qaOpensApp: true,
   productionBranch: true,
   customersUrl: true,
   customersConnection: true,
@@ -211,9 +214,19 @@ export abstract class ProjectService extends AgencyService {
     };
   }
 
+  /** Refuses one more active project than the account may have, where accounts are separate. */
+  private async requireRoomForProject(ownerId: string, field?: string): Promise<void> {
+    if (!this.limits) return;
+    const active = (await this.store.listProjects(ownerId)).filter((project) => project.status !== "archived").length;
+    if (active >= this.limits.projects) {
+      throw new ValidationError(`You have ${active} active project${active === 1 ? "" : "s"}, the most an account can have here. Archive one first`, field);
+    }
+  }
+
   /** The project joins its owner's team (`ownerTeam`): it stores none of its own. */
   async createProject(ownerId: string, input: ProjectInput): Promise<Project> {
     const fields = this.normalizeProjectInput(input);
+    await this.requireRoomForProject(ownerId, "name");
     if (fields.repository) await this.requireRepository(ownerId, fields.repository);
     const creation = input.createRepository ? await this.createRepositoryOnGitHub(fields.repository, fields.description || fields.name) : undefined;
     const at = this.now();
@@ -228,7 +241,7 @@ export abstract class ProjectService extends AgencyService {
       updatedAt: at,
       revision: 1,
     };
-    const { team } = await this.ownerTeam(ownerId);
+    const team = teamWithLibrary(await this.ownerTeam(ownerId));
 
     // Read the default branch from GitHub when the repository is reachable.
     const github = this.orchestrator.github(project);
@@ -377,6 +390,7 @@ export abstract class ProjectService extends AgencyService {
         : project.settings.revertDelayMinutes === undefined
           ? {}
           : { revertDelayMinutes: project.settings.revertDelayMinutes }),
+      ...((input.qaOpensApp ?? project.settings.qaOpensApp) ? { qaOpensApp: true } : {}),
       ...trackSetting(input.defaultTrack, project.settings.defaultTrack),
       ...costLimitSetting(input.missionCostLimitUsd, project.settings.missionCostLimitUsd),
       ...productionBranchSetting(input.productionBranch, project.settings.productionBranch, fields.repository?.defaultBranch),
@@ -500,6 +514,7 @@ export abstract class ProjectService extends AgencyService {
   async unarchiveProject(ownerId: string, slug: string): Promise<Project> {
     const project = await this.project(ownerId, slug);
     if (project.status !== "archived") return project;
+    await this.requireRoomForProject(ownerId);
     const at = this.now();
     const saved = await this.store.updateProject({ ...project, status: "active", archivedAt: undefined, updatedAt: at });
     await this.store.appendActivity({ id: this.newId(), projectId: project.id, actor: "human", message: `${project.name} unarchived`, tone: "info", at });
@@ -526,7 +541,7 @@ export abstract class ProjectService extends AgencyService {
     const explorations = await this.store.listExplorations(project.id);
     // A mission converted from an exploration shares its images' URLs: each file is deleted once.
     const attachmentUrls = new Set([
-      ...missions.flatMap((mission) => mission.attachments?.map((attachment) => attachment.url) ?? []),
+      ...missions.flatMap((mission) => [...(mission.attachments ?? []), ...(mission.qaScreenshots ?? [])].map((file) => file.url)),
       ...explorations.flatMap((exploration) => exploration.messages.flatMap((message) => message.attachments?.map((attachment) => attachment.url) ?? [])),
       ...[project.logoUrl, project.faviconUrl].filter((url): url is string => Boolean(url)),
     ]);
@@ -621,7 +636,7 @@ export abstract class ProjectService extends AgencyService {
       return { ...seat, ...(instructions !== undefined ? { instructions } : {}), ...(communication ? { communication } : {}) };
     });
     const validated = this.validateTeam(ownerId, merged, current.team);
-    return this.store.saveOwnerTeam({ ownerId, team: validated, updatedAt: this.now(), revision: current.revision });
+    return this.store.saveOwnerTeam({ ...current, team: validated, updatedAt: this.now() });
   }
 
   /** Veqi's conversation model, from Veqi's settings: its seat on the team, created when the team has none. */
@@ -674,6 +689,50 @@ export abstract class ProjectService extends AgencyService {
     );
   }
 
+  /** Adds a skill or a knowledge article to the owner's library, or replaces the one `input.id` names; `suggestionId`: the suggestion it was written from, which is then settled. */
+  async saveArticle(ownerId: string, input: ArticleInput, revision: number, suggestionId?: string): Promise<OwnerTeam> {
+    return this.updateLibrary(ownerId, revision, (library) => withArticle(library, input, { id: this.newId(), now: this.now() }), suggestionId);
+  }
+
+  /** Adds a suggested skill to the Developer as it was written. */
+  async addSuggestedSkill(ownerId: string, suggestionId: string, revision: number): Promise<OwnerTeam> {
+    const suggestion = (await this.ownerTeam(ownerId)).learning?.suggestions.find((candidate) => candidate.id === suggestionId);
+    if (!suggestion) throw new NotFoundError("This suggestion was already added or dismissed");
+    return this.saveArticle(ownerId, { kind: "skill", title: suggestion.title, content: suggestion.content, roles: ["developer"] }, revision, suggestionId);
+  }
+
+  /** Drops a suggested skill; the same one is not made again. */
+  async dismissSuggestedSkill(ownerId: string, suggestionId: string, revision: number): Promise<OwnerTeam> {
+    const current = await this.ownerTeam(ownerId);
+    if (revision !== current.revision) throw new RevisionConflictError("team", ownerId);
+    return this.store.saveOwnerTeam({ ...current, learning: withoutSuggestion(current.learning, suggestionId, true), updatedAt: this.now() });
+  }
+
+  /** Gives an article of the library to one more role, or takes it from that role. */
+  async setArticleRole(ownerId: string, id: string, role: AgentRole, given: boolean, revision: number): Promise<OwnerTeam> {
+    return this.updateLibrary(ownerId, revision, (library) => withArticleRole(library, id, role, given));
+  }
+
+  /** Deletes an article for every role; one already gone is fine. */
+  async deleteArticle(ownerId: string, id: string, revision: number): Promise<OwnerTeam> {
+    return this.updateLibrary(ownerId, revision, (library) => library.filter((article) => article.id !== id));
+  }
+
+  /** The library is part of the team's record: a save over a newer team is refused, as a seat's is. */
+  private async updateLibrary(ownerId: string, revision: number, change: (library: readonly AgentArticle[]) => AgentArticle[], suggestionId?: string): Promise<OwnerTeam> {
+    const current = await this.ownerTeam(ownerId);
+    if (revision !== current.revision) throw new RevisionConflictError("team", ownerId);
+    let library: AgentArticle[];
+    try {
+      library = change(current.library ?? []);
+    } catch (error) {
+      if (error instanceof LibraryError) throw new ValidationError(error.message, error.field);
+      throw error;
+    }
+    const learning = suggestionId ? withoutSuggestion(current.learning, suggestionId, false) : current.learning;
+    return this.store.saveOwnerTeam({ ...current, library, ...(learning ? { learning } : {}), updatedAt: this.now() });
+  }
+
   /**
    * Veqi's Communication settings as the page shows them: the saved ones (the
    * defaults before the first save), whether the connected number is verified
@@ -682,7 +741,7 @@ export abstract class ProjectService extends AgencyService {
    */
   async communicationSettings(ownerId: string): Promise<{ preferences: CommunicationPreferences; numberStatus: "not_connected" | "pending" | "verified"; revision: number }> {
     const { team, revision } = await this.teamEditor(ownerId);
-    const preferences = team.find((assignment) => assignment.role === "assistant")?.communication ?? defaultCommunicationPreferences();
+    const preferences = savedCommunicationPreferences(team.find((assignment) => assignment.role === "assistant")?.communication);
     const numberStatus = !preferences.number ? "not_connected" : (await this.numberVerified(ownerId, preferences.number)) ? "verified" : "pending";
     return { preferences, numberStatus, revision };
   }
@@ -705,7 +764,7 @@ export abstract class ProjectService extends AgencyService {
     const verified = number ? await this.numberVerified(ownerId, number) : false;
     let valid: CommunicationPreferences;
     try {
-      valid = validateCommunicationPreferences(connectOnly ? { ...(seat.communication ?? defaultCommunicationPreferences()), number: (input as { number?: unknown }).number } : input, verified);
+      valid = validateCommunicationPreferences(connectOnly ? { ...savedCommunicationPreferences(seat.communication), number: (input as { number?: unknown }).number } : input, verified);
     } catch (error) {
       if (error instanceof CommunicationPreferencesError) throw new ValidationError(error.message, error.field);
       throw error;

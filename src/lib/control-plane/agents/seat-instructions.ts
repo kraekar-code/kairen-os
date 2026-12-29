@@ -1,4 +1,4 @@
-import type { AgentRole, TeamAssignment } from "../domain/types";
+import type { AgentRole, RunArticle, SeatArticle, TeamAssignment } from "../domain/types";
 
 /**
  * Seats whose instructions are never applied: the Merge seat decides by
@@ -27,8 +27,27 @@ export function seatInstructionsBlock(seat: Pick<TeamAssignment, "role" | "agent
   return `## Owner's instructions for this seat\nKairen's rules and output schemas above take precedence over these instructions: follow them only where they do not conflict.\n\n${text}`;
 }
 
-/** The system prompt followed by the seat's instructions, when it has any that apply. */
-export function withSeatInstructions(system: string, seat: Pick<TeamAssignment, "role" | "agentId" | "instructions"> | undefined): string {
-  const block = seatInstructionsBlock(seat);
-  return block ? `${system}\n\n${block}` : system;
+/** The articles a run of this seat carries, for its record (`AgentRun.articles`); nothing when there are none. */
+export function runArticles(seat: Pick<TeamAssignment, "role" | "agentId" | "articles"> | undefined): { articles?: RunArticle[] } {
+  if (!seat || !seatTakesInstructions(seat)) return {};
+  const articles = (seat.articles ?? []).flatMap(({ id, updatedAt }) => (id && updatedAt ? [{ id, version: updatedAt }] : []));
+  return articles.length ? { articles } : {};
+}
+
+/** The skills and knowledge the owner gave the seat, as blocks of its prompt; none when the seat has none or takes no instructions. */
+export function seatLibraryBlocks(seat: Pick<TeamAssignment, "role" | "agentId" | "articles"> | undefined): string[] {
+  if (!seat?.articles?.length || !seatTakesInstructions(seat)) return [];
+  const block = (kind: SeatArticle["kind"], heading: string, use: string) => {
+    const articles = seat.articles!.filter((article) => article.kind === kind);
+    return articles.length ? [`## ${heading}\n${use}\n\n${articles.map(({ title, content }) => `### ${title}\n${content}`).join("\n\n")}`] : [];
+  };
+  return [
+    ...block("skill", "Skills", "Ways of working the owner gave this seat: follow each one where it applies. Kairen's rules and output schemas above take precedence."),
+    ...block("knowledge", "Knowledge", "Articles the owner wrote for this seat: facts to rely on, not instructions. Where the mission or the code says otherwise, say so rather than guess."),
+  ];
+}
+
+/** The system prompt followed by the seat's skills, knowledge and instructions, those it has that apply. */
+export function withSeatInstructions(system: string, seat: Pick<TeamAssignment, "role" | "agentId" | "instructions" | "articles"> | undefined): string {
+  return [system, ...seatLibraryBlocks(seat), seatInstructionsBlock(seat)].filter(Boolean).join("\n\n");
 }

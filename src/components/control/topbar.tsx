@@ -13,7 +13,7 @@ import { BetaBadge } from "./ui";
  * header; `compact` drops the first name and the chevron, and keeps the
  * trigger at least 44 px high on coarse pointers.
  */
-export function AccountMenu({ initial, firstName, email, signOutAction, compact = false, agency, macApp = true, placement = "below" }: { initial: string; firstName?: string; email: string; signOutAction: () => Promise<void>; compact?: boolean; agency?: readonly AgencySeat[]; macApp?: boolean; placement?: "below" | "above" }) {
+export function AccountMenu({ initial, firstName, handle, signOutAction, compact = false, agency, macApp = true, account = false, people = false, placement = "below" }: { initial: string; firstName?: string; /** What they signed in with. */ handle: string; signOutAction: () => Promise<void>; compact?: boolean; agency?: readonly AgencySeat[]; macApp?: boolean; /** The account's own page, where accounts are separate. */ account?: boolean; /** Who is invited: for the hosts. */ people?: boolean; placement?: "below" | "above" }) {
   const above = placement === "above";
   return (
     <DismissibleDetails className={above ? "group relative w-full" : "group relative"}>
@@ -29,7 +29,7 @@ export function AccountMenu({ initial, firstName, email, signOutAction, compact 
             {above ? (
               <span className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-sm font-medium text-foreground">{firstName}</span>
-                <span className="block truncate text-[11px] text-muted-foreground">{email}</span>
+                <span className="block truncate text-[11px] text-muted-foreground">{handle}</span>
               </span>
             ) : (
               <span className="max-w-[8rem] truncate text-sm font-medium text-foreground">{firstName}</span>
@@ -41,7 +41,7 @@ export function AccountMenu({ initial, firstName, email, signOutAction, compact 
         )}
       </summary>
       <div className={`absolute z-30 rounded-xl border border-surface-border bg-surface-elevated p-1.5 shadow-lg ${above ? "inset-x-0 bottom-full mb-2" : "right-0 top-full mt-2 w-52"}`}>
-        <p className="truncate px-2.5 py-1.5 text-xs text-muted-foreground">{email}</p>
+        <p className="truncate px-2.5 py-1.5 text-xs text-muted-foreground">{handle}</p>
         <SettingsLauncher agency={agency} />
         <MenuLink href="/agency" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
           Agency
@@ -49,6 +49,19 @@ export function AccountMenu({ initial, firstName, email, signOutAction, compact 
         {macApp ? (
           <MenuLink href="/mac-app" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
             Mac app<BetaBadge show className="ml-2" />
+          </MenuLink>
+        ) : null}
+        <MenuLink href="/settings/apps" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
+          Connected apps
+        </MenuLink>
+        {people ? (
+          <MenuLink href="/settings/people" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
+            People
+          </MenuLink>
+        ) : null}
+        {account ? (
+          <MenuLink href="/settings/account" className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-surface-alt pointer-coarse:min-h-11">
+            Account
           </MenuLink>
         ) : null}
         <form action={signOutAction}>

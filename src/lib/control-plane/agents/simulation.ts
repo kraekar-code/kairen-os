@@ -237,6 +237,19 @@ export function createSimulationProvider(options: SimulationOptions = {}): Agent
         })),
       };
     },
+    async suggestSkills(context, input) {
+      await sleep(delay, context.signal);
+      return {
+        skills: [
+          {
+            title: "Simulated skill",
+            content: "Simulated: no model read what was sent back.",
+            reason: "Simulated suggestion: connect an AI model to get real ones.",
+            missions: input.missions.slice(0, 2).map((mission) => mission.ref),
+          },
+        ],
+      };
+    },
     async design(context, input) {
       await sleep(delay, context.signal);
       return {

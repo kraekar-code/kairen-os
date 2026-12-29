@@ -37,13 +37,13 @@ export function SeatEditor({ role, agents, seat, revision, action }: SeatEditorP
   const [agentId, setAgentId] = useState(seat?.agentId ?? "");
   const agent = eligible.find((candidate) => candidate.id === agentId);
   return (
-    <form action={formAction} onSubmit={onSubmit} className="space-y-3 px-5 py-4" data-field="seat-editor">
+    <form action={formAction} onSubmit={onSubmit} className="@container space-y-3 px-5 py-4" data-field="seat-editor">
       <input type="hidden" name="revision" value={revision} />
       <div className="flex items-baseline justify-between">
         <h3 className="text-[13px] font-semibold text-foreground">Seat</h3>
         <span className="text-[11px] tabular-nums text-muted-foreground">Revision {revision}</span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3 sm:items-start">
+      <div className="grid gap-3 @lg:grid-cols-3 @lg:items-start">
         <div>
           <label className="mb-1 block text-xs font-medium text-muted-foreground" htmlFor={`agent-${role}`}>
             Agent
@@ -115,7 +115,7 @@ function ModelFields({ role, label, agent, seat }: { role: AgentRole; label: str
   }
   if (agent?.modelChoice === "hint" && agent.modelSuggestions?.length) {
     return (
-      <div className="sm:col-span-2">
+      <div className="@lg:col-span-2">
         <p className={FIELD_LABEL}>Model</p>
         <CodingModelField role={role} label={label} agentLabel={agent.label} suggestions={agent.modelSuggestions} model={seat?.model} className={SELECT} />
       </div>
@@ -123,7 +123,7 @@ function ModelFields({ role, label, agent, seat }: { role: AgentRole; label: str
   }
   if (agent?.modelChoice === "hint") {
     return (
-      <div className="space-y-1 sm:col-span-2">
+      <div className="space-y-1 @lg:col-span-2">
         <label className={FIELD_LABEL} htmlFor={`model-${role}`}>
           Model
         </label>
@@ -133,7 +133,7 @@ function ModelFields({ role, label, agent, seat }: { role: AgentRole; label: str
     );
   }
   return (
-    <div className="sm:col-span-2">
+    <div className="@lg:col-span-2">
       <p className={FIELD_LABEL}>Model</p>
       <p className="px-1 py-1.5 text-xs text-muted-foreground">{agent ? "No model — deterministic" : "—"}</p>
     </div>

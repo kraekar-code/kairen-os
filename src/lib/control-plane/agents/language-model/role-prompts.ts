@@ -1,7 +1,7 @@
 import type { AgentRole } from "../../domain/types";
 import { CISO_SYSTEM, DPO_SYSTEM } from "./audits";
 import { BACKLOG_ASSESS_SYSTEM, BACKLOG_GROOM_SYSTEM } from "./backlog";
-import { ASSISTANT_SYSTEM, BUSINESS_COACH_SYSTEM, FRICTION_REVIEW_SYSTEM, LAUNCH_QUESTION_SYSTEM } from "./business";
+import { ASSISTANT_SYSTEM, BUSINESS_COACH_SYSTEM, FRICTION_REVIEW_SYSTEM, LAUNCH_QUESTION_SYSTEM, SKILL_SUGGESTION_SYSTEM } from "./business";
 import { COORDINATOR_SYSTEM } from "./coordinator";
 import { DOCUMENTATION_REVIEW_SYSTEM } from "./documentation-review";
 import { EXPLORER_ANALYSIS_RULE, EXPLORER_MOCKUP_SYSTEM, EXPLORER_MORE_FILES_SYSTEM, EXPLORER_RESEARCH_SYSTEM, EXPLORER_SYSTEM, explorerPlanSystem, IDEA_SUMMARY_SYSTEM, MARATHON_BRIEF_SYSTEM, MARATHON_CHALLENGE_SYSTEM, MARATHON_REVISION_SYSTEM, MISSION_DRAFT_SYSTEM, MVP_PLAN_SYSTEM } from "./explorer";
@@ -30,6 +30,7 @@ const ROLE_PROMPTS: Record<AgentRole, readonly RolePrompt[]> = {
     { label: "Documentation review after a release", text: DOCUMENTATION_REVIEW_SYSTEM },
     { label: "Backlog grooming", text: BACKLOG_GROOM_SYSTEM },
     { label: "Friction review", text: FRICTION_REVIEW_SYSTEM },
+    { label: "Skills from repeated defects", text: SKILL_SUGGESTION_SYSTEM },
     { label: "Critical question before an Autopilot launch", text: LAUNCH_QUESTION_SYSTEM },
   ],
   product_design: [
