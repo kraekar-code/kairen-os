@@ -140,7 +140,9 @@ You choose who pays for the agents, in **Settings, AI connection**:
 
 - **Claude plan**: every mission runs on your own Pro or Max plan, with no API
   key. Each step takes a few minutes.
-- **API keys**: Anthropic, and OpenAI if you want its models, paid by use. Answers come right away.
+- **API keys**: Anthropic, OpenAI, or another service such as OpenRouter,
+  Mistral or your own Ollama for open models, paid by use. Answers come right
+  away. The Developer, who writes the code, stays on Claude Code or Codex.
 
 Veqi answers live, so it always uses its own API key. One OpenAI key covers its
 conversation, its voice and dictation. The [AI connection guide](docs/ai-connection.md)
