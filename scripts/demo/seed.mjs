@@ -17,6 +17,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { PAW_SCREENS } from "./pawbook.mjs";
 
 const [folder, OWNER = "demo_owner"] = process.argv.slice(2);
 if (!folder) {
@@ -235,16 +236,6 @@ mission(clock, 65, "Single sign-on for company accounts", { status: "in_progress
 
 // ----- Pawbook: the app the film follows ------------------------------------------------------
 
-
-/** What QA photographed in the application it opened: a window 800 wide and 500 high, drawn here. */
-const text = (x, y, size, value, color = "#2b1520", weight = 600, anchor = "start") => `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" font-weight="${weight}" text-anchor="${anchor}">${value}</text>`;
-const box = (x, y, width, height, fill = "#fff", stroke = "#f3cfda") => `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="2"/>`;
-const appScreen = (content) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif"><rect width="800" height="500" fill="#fff7f9"/><rect width="800" height="64" fill="#fff"/><rect x="32" y="16" width="32" height="32" rx="9" fill="#c93d74"/>${text(76, 41, 23, "Pawbook")}${content}</svg>`).toString("base64")}`;
-const PAW_SCREENS = [
-  ["01-pick-a-free-slot.png", appScreen(text(32, 120, 32, "Book Bella’s next groom") + box(32, 146, 352, 74, "#fdeaf1", "#c93d74") + text(56, 191, 23, "Full groom") + text(360, 191, 23, "$65", "#7a5564", 400, "end") + box(416, 146, 352, 74) + text(440, 191, 23, "Bath and brush") + text(744, 191, 23, "$40", "#7a5564", 400, "end") + ["9:00", "10:30", "11:15", "2:00", "3:30", "4:45"].map((slot, index) => box(32 + (index % 3) * 252, 246 + (index > 2 ? 76 : 0), 232, 60, index === 1 ? "#c93d74" : "#fff", index === 1 ? "#c93d74" : "#f3cfda") + text(148 + (index % 3) * 252, 284 + (index > 2 ? 76 : 0), 23, slot, index === 1 ? "#fff" : "#2b1520", 600, "middle")).join("") + box(32, 408, 736, 64, "#c93d74", "#c93d74") + text(400, 448, 25, "Book for 10:30", "#fff", 600, "middle"))],
-  ["02-booking-confirmed.png", appScreen(`<circle cx="400" cy="172" r="50" fill="#1f8a5b"/><path d="m378 173 16 16 30-32" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>${text(400, 280, 36, "See you Thursday, Bella", "#2b1520", 600, "middle")}${text(400, 322, 23, "Full groom at 10:30. A text reminds you the day before.", "#7a5564", 400, "middle")}${box(270, 366, 260, 62)}${text(400, 405, 23, "Add to my calendar", "#c93d74", 600, "middle")}`)],
-  ["03-the-day-ahead.png", appScreen(text(32, 120, 32, "Thursday") + text(768, 120, 23, "4 dogs", "#7a5564", 400, "end") + [["9:00", "Milo", "Bath and brush"], ["10:30", "Bella", "Full groom"], ["2:00", "Oscar", "Nail trim"], ["3:30", "Luna", "Full groom"]].map(([hour, dog, service], index) => box(32, 146 + index * 82, 736, 68, index === 1 ? "#fdeaf1" : "#fff", index === 1 ? "#c93d74" : "#f3cfda") + text(56, 188 + index * 82, 23, hour, "#7a5564", 400) + text(156, 188 + index * 82, 23, dog) + text(744, 188 + index * 82, 23, service, "#7a5564", 400, "end")).join(""))],
-];
 
 if (paw) {
   const stage = process.env.DEMO_STAGE;
